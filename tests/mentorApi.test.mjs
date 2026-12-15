@@ -241,6 +241,17 @@ test('broadcast resolves addresses on the server, personalises, and escapes HTML
   assert.match(amina.html, /https:\/\/app\.test/)
 })
 
+test('a full batch of 25 stays inside a free Cloudflare Worker\'s limit of 50 outgoing calls', async () => {
+  const many = Array.from({ length: 25 }, (_, i) => ({ id: `00000000-0000-4000-8000-${String(1000 + i).padStart(12, '0')}`, email: `student${i}@example.com`, email_confirmed_at: '2026-01-01', created_at: iso(10), user_metadata: { full_name: `Student ${i}` }, app_metadata: {} }))
+  boot({}, { users: [MENTOR, ...many] })
+  const r = await read(await call('broadcast', { userIds: many.map(u => u.id), subject: 's', message: 'Hi {name}' }))
+  assert.deepEqual([r.status, r.body.sent, r.body.failed.length], [200, 25, 0])
+  const lookups = backend.calls.filter(c => c.path.startsWith('/auth/v1/admin/users'))
+  assert.equal(lookups.length, 1, 'one list call, not one call per recipient')
+  assert.equal(lookups[0].path, '/auth/v1/admin/users')
+  assert.ok(backend.calls.length <= 40, `made ${backend.calls.length} outgoing calls`)
+})
+
 test('broadcast refuses unknown ids, mentors, empty messages and big batches', async () => {
   boot()
   const unknown = await read(await call('broadcast', { userIds: ['00000000-0000-4000-8000-0000000000ff', MENTOR.id], subject: 's', message: 'm' }))

@@ -7,10 +7,10 @@ export default function Setup({ meta }) {
   const full = meta.mode === 'full'
   const items = [
     { on: full, title: 'See every student, with names and emails', env: 'SUPABASE_SERVICE_ROLE_KEY',
-      how: 'In Supabase open Project Settings, then API, and copy the service_role key. In Vercel open your project, Settings, Environment Variables, add it with that name, then redeploy. Keep it secret: never paste it in chat or in code.' },
+      how: 'In Supabase open Project Settings, then API, and copy the service_role key. In your hosting dashboard add it with that name (Vercel: Settings, Environment Variables. Cloudflare: Settings, Variables and Secrets), then redeploy. Keep it secret: never paste it in chat or in code.' },
     { on: full, title: "Pin notes on a student's Today screen", env: 'SUPABASE_SERVICE_ROLE_KEY', how: 'Switches on with the same key.' },
     { on: meta.canBroadcast, title: 'Send email from ELLTPulse', env: 'APPS_SCRIPT_URL and APPS_SCRIPT_SECRET',
-      how: 'These are the web-app address and the shared secret of the Google Apps Script that sends your reminder emails. Add both in Vercel the same way. Gmail limits how many emails a script can send each day.' },
+      how: 'These are the web-app address and the shared secret of the Google Apps Script that sends your reminder emails. Add both in your hosting dashboard the same way. Gmail limits how many emails a script can send each day.' },
     { on: true, title: 'Add more mentors (optional)', env: 'MENTOR_EMAILS', how: 'A comma-separated list of confirmed email addresses, for example ada@example.com, kofi@example.com. Until you set it, only the original admin address has access.' },
   ]
   const allOn = items.every(i => i.on)

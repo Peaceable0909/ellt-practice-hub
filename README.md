@@ -7,6 +7,10 @@ Live at: https://ellt-practice-hub.vercel.app
 Supabase project: elltpulse (eu-west-1, dedicated)
 Last updated: 2026-05-24 09:24 UTC
 
+## Hosting
+
+The app runs on Vercel today and is ready to run on Cloudflare as a single Worker (the website, the `/api/*` routes and the daily reminder emails). Both hosts use the same code, so you can switch either way. Step by step: [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md).
+
 ## Duolingo English Test (DET) practice
 
 `/det` has practice for every DET question type: Read and Complete, Read and Select, Fill in the Blanks, Listen and Type, Interactive Reading, Interactive Listening, Read Aloud, Write/Speak About the Photo, Interactive Writing, Read Then Speak, Listen Then Speak, Writing Sample and Speaking Sample, plus a Quick Check mix.

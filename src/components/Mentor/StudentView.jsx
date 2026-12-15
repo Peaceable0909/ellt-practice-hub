@@ -147,7 +147,7 @@ function NoteEditor({ student, current, canNote, onSaved, earlier }) {
         A short focus and note, pinned at the top of their Today screen. One clear thing to do works better than a long list.
       </div>
       {!canNote && (
-        <Banner tone="amber" title="Pinned notes are switched off">Add SUPABASE_SERVICE_ROLE_KEY in your Vercel settings (see Setup on the Today tab) to turn them on.</Banner>
+        <Banner tone="amber" title="Pinned notes are switched off">Add SUPABASE_SERVICE_ROLE_KEY in your hosting settings (see Setup on the Today tab) to turn them on.</Banner>
       )}
       <label htmlFor="mentor-focus" style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)' }}>This week's focus</label>
       <input id="mentor-focus" value={focus} maxLength={160} disabled={!canNote || busy} onChange={e => { setFocus(e.target.value); setMsg(null) }}

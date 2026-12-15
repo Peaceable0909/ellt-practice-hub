@@ -1,7 +1,7 @@
 import { supabase } from './supabase'
 
 /**
- * POST to /api/feedback (Vercel edge function -> Gemini) with the signed-in
+ * POST to /api/feedback (edge function -> Gemini) with the signed-in
  * user's token. The endpoint rejects anonymous callers. The AI key never
  * reaches the browser. Returns the raw Response.
  */
