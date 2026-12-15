@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { WRITING, WRITING_TASK1, WRITING_IELTS, WRITING_IELTS_2, WRITING_OFFICIAL_2023, WRITING_IELTS_3, WRITING_IELTS_4 } from '../../data/writing'
 import { saveResult } from '../../lib/supabase'
+import { postFeedback } from '../../lib/ai'
 import { Card, Btn, Chip, FeedbackBlock } from '../ui'
 import { Camera, Upload, X, Image, PenLine, ChevronLeft, Eye, EyeOff, FileText } from 'lucide-react'
 import DiagramRenderer from './DiagramRenderer'
@@ -92,13 +93,9 @@ GRAMMAR TIP: [One specific grammar correction from the actual text]
 VOCABULARY TIP: [One specific vocabulary suggestion]
 EXAMINER NOTE: [One practical exam strategy tip — 2 sentences max]`
 
-      const res = await fetch('/api/feedback', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          images: images.map(img => ({ data: img.base64, mimeType: img.mimeType })),
-          messages: [{ role: 'user', content: prompt }]
-        })
+      const res = await postFeedback({
+        images: images.map(img => ({ data: img.base64, mimeType: img.mimeType })),
+        messages: [{ role: 'user', content: prompt }]
       })
       const data = await res.json()
       const text = data.content?.[0]?.text || 'Could not analyse the image. Please try again.'
@@ -304,7 +301,7 @@ Student essay:
 """
 ${essay}
 """`
-      const res = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', content: prompt }] }) })
+      const res = await postFeedback({ messages: [{ role: 'user', content: prompt }] })
       const data = await res.json()
       const text = data.content?.[0]?.text || 'Could not generate feedback.'
       setFeedback(text)

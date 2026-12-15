@@ -40,7 +40,7 @@ export default function MockTests({ results, addResult, userId, embedded = false
     <div className={embedded ? undefined : 'app-container'}>
       <h2 style={{ fontSize:22, fontWeight:700, color:'var(--text)', marginBottom:4 }}>Mock Tests</h2>
       <p style={{ color:'var(--textM)', fontSize:13, marginBottom:24 }}>
-        Full Oxford ELLT simulation — all 4 sections back to back, scores revealed at the end only.
+        Full ELLT-style simulation — all 4 sections back to back, scores revealed at the end only.
       </p>
 
       {/* Main CTA */}
@@ -49,7 +49,7 @@ export default function MockTests({ results, addResult, userId, embedded = false
         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:14 }}>
           <div>
             <div style={{ fontSize:18, fontWeight:700, color:'var(--text)', marginBottom:6 }}>
-              Oxford ELLT Full Mock Test
+              ELLT Full Mock Test
             </div>
             <div style={{ fontSize:13, color:'var(--textM)', marginBottom:10 }}>
               🎧 Listening · 📖 Reading · ✍️ Writing · 🎤 Speaking

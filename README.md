@@ -1,4 +1,6 @@
-# ELLTPulse — Oxford ELLT Practice Hub
+# ELLTPulse — English exam practice (ELLT & IELTS)
+
+Independent study tool. Not affiliated with, endorsed by, or sponsored by Oxford University Press, Cambridge, IELTS or any exam board.
 
 Live at: https://ellt-practice-hub.vercel.app
 
