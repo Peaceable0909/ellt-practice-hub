@@ -9,6 +9,8 @@ import { LISTENING, LISTENING_IELTS, LISTENING_CAM17_T1, LISTENING_CAM17_T2,
 import { READING, READING_IELTS } from '../data/reading'
 import { skillScores, lowestSkill, highestSkill, formatSkillScore, averageBand, averagePct, isTestResult } from '../lib/skillStats'
 import { detStats } from '../lib/det/stats'
+import { todayOnDevice } from '../lib/daily5Days'
+import LevelCard from './game/LevelCard'
 
 const ALL_L = [...LISTENING, ...(LISTENING_IELTS||[]), ...(LISTENING_CAM17_T1||[]),
   ...(LISTENING_CAM17_T2||[]), ...(LISTENING_CAM17_T3||[]), ...(LISTENING_CAM17_T4||[]),
@@ -364,7 +366,7 @@ function WritingSpeakingTab({ results, skill }) {
   )
 }
 
-function OverviewTab({ results, streak }) {
+function OverviewTab({ results, streak, top = null }) {
   const skills = ['listening','reading','writing','speaking']
   const now = new Date()
 
@@ -381,6 +383,8 @@ function OverviewTab({ results, streak }) {
 
   return (
     <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
+      {top}
+
       {/* Top stats */}
       <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:10 }}>
         <StatChip label="Tests Done"   value={results.length}              color="var(--blue)"   icon={BarChart2}   />
@@ -535,7 +539,7 @@ export default function Progress({ results = [], loading, streak = 0 }) {
       </div>
 
       {/* Tab content */}
-      {tab === 'overview' && <OverviewTab results={tests} streak={streak} />}
+      {tab === 'overview' && <OverviewTab results={tests} streak={streak} top={<LevelCard results={results} todayKey={todayOnDevice()} />} />}
       {tab === 'listening' && <ListeningReadingTab results={bySkill.listening} skill="listening" />}
       {tab === 'reading'   && <ListeningReadingTab results={bySkill.reading}   skill="reading"   />}
       {tab === 'writing'   && <WritingSpeakingTab  results={bySkill.writing}   skill="writing"   />}

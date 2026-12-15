@@ -1,9 +1,10 @@
 import { CalendarCheck, Dumbbell, ClipboardList, TrendingUp,
          Flame, Zap, Sun, Moon, LogOut, User, ChevronDown,
-         Calendar, ShieldCheck, Languages } from 'lucide-react'
-import { useState, useRef, useEffect } from 'react'
+         Calendar, ShieldCheck, Languages, Lock } from 'lucide-react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { signOut } from '../lib/supabase'
+import { totalXp } from '../lib/game'
 
 // The five destinations, same order in the desktop top nav and the mobile bottom bar.
 // NavLink matches by path prefix, so Today stays highlighted on /today/plan,
@@ -21,7 +22,8 @@ export default function Nav({ dark, setDark, user, profile, results = [], streak
   const dropRef = useRef(null)
   const triggerRef = useRef(null)
 
-  const xp = results.reduce((s, r) => s + (r.score || 0) * 10, 0)
+  // XP follows the game rules (src/lib/game.js): the same number the level card and the reminder email use
+  const xp = useMemo(() => totalXp(results), [results])
   const displayName = profile?.full_name || user?.email?.split('@')[0] || 'Student'
   const initials = displayName.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
 
@@ -111,6 +113,7 @@ export default function Nav({ dark, setDark, user, profile, results = [], streak
                   {[
                     { icon: User,     label: 'My Profile',   to: '/progress' },
                     { icon: Calendar, label: 'Edit My Plan', to: '/today/plan/edit' },
+                    { icon: Lock,     label: 'Privacy',      to: '/privacy' },
                   ].map(({ icon: Icon, label, to }) => (
                     <Link key={label} to={to} onClick={() => setDropdownOpen(false)} style={{ width: '100%', boxSizing: 'border-box', padding: '12px 16px', border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', fontFamily: 'Nunito, sans-serif', fontSize: 14, fontWeight: 700, color: 'var(--text)', borderBottom: '1px solid var(--border)', textAlign: 'left', textDecoration: 'none', transition: 'background .15s' }}
                       onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}

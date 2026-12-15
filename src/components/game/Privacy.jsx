@@ -1,0 +1,86 @@
+import PublicShell, { usePageMeta } from './PublicShell'
+import { sponsorIsOn } from './AdSlot'
+import { contactAddress } from '../../lib/contact'
+import { quietCard } from '../PlanBits'
+
+// The privacy page, in plain language. It describes what the app really does (see the notes in docs/GAME.md);
+// if the app changes what it collects or who it sends data to, change this page in the same pull request.
+
+const UPDATED = '15 December 2026'
+const CONTACT = contactAddress(import.meta.env.VITE_CONTACT_EMAIL)
+
+const h2 = { fontSize: 19, fontWeight: 900, color: 'var(--text)', margin: '28px 0 8px', scrollMarginTop: 16 }
+const p = { fontSize: 15, fontWeight: 500, lineHeight: 1.7, color: 'var(--text)', margin: '0 0 10px' }
+const ul = { margin: '0 0 10px', paddingLeft: 22, fontSize: 15, fontWeight: 500, lineHeight: 1.7, color: 'var(--text)' }
+
+export default function Privacy({ loggedIn, dark, setDark }) {
+  usePageMeta('Privacy | ELLTPulse', 'What ELLTPulse stores about you, who can see it, and how to ask for it to be changed or deleted.')
+  return (
+    <PublicShell loggedIn={loggedIn} dark={dark} setDark={setDark} width={680}>
+      <h1 style={{ fontSize: 28, fontWeight: 900, color: 'var(--text)', lineHeight: 1.2, marginBottom: 6 }}>Privacy</h1>
+      <p style={{ ...p, color: 'var(--textM)', fontWeight: 700 }}>Last updated {UPDATED}</p>
+
+      <div style={{ ...quietCard, padding: '14px 16px', margin: '14px 0 4px' }}>
+        <div style={{ fontSize: 13, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--textM)', marginBottom: 6 }}>The short version</div>
+        <ul style={{ ...ul, marginBottom: 0 }}>
+          <li>We keep what is needed to run your practice: your account, your results and your study plan.</li>
+          <li>Your mentor (the teacher who looks after your progress) can see them.</li>
+          <li>We do not sell your information, and there are no advertising trackers on this site.</li>
+          <li>You can ask us to correct or delete your information at any time.</li>
+        </ul>
+      </div>
+
+      <h2 style={h2}>What we keep</h2>
+      <ul style={ul}>
+        <li><b>Your account:</b> your name, your email address and your password. The password is stored scrambled by our sign-in service, so nobody at ELLTPulse can read it. If you sign in with Google we receive your name and email address from Google.</li>
+        <li><b>Your practice:</b> your answers, scores and band estimates, the essays you write and the AI feedback on them, the date and time of each attempt, and your Daily 5 results. XP and levels are worked out from these results.</li>
+        <li><b>Your study plan:</b> the plan you chose, its start date, your session times and time zone, whether you want reminder emails, your exam date if you add one, and which sessions you have finished.</li>
+        <li><b>Messages:</b> notes and emails your mentor sends you through the site.</li>
+      </ul>
+      <p style={p}>We do not ask for payment details, your location or your contacts. We do not keep recordings of your voice: speaking practice turns your speech into text using your browser's own speech recognition, and only the text reaches us. In some browsers (Chrome, for example) the browser itself sends your voice to its maker to do this. That happens outside ELLTPulse.</p>
+
+      <h2 style={h2}>Who can see it</h2>
+      <ul style={ul}>
+        <li><b>You,</b> always, on your Progress page.</li>
+        <li><b>Mentors.</b> A mentor can see your name, email address, study plan, results (including written answers and feedback) and how often you practise. They can write you notes and send you emails. When you sign up the sign-up page tells you this.</li>
+        <li><b>The companies that run the site for us.</b> Supabase stores the database and handles sign-in. Vercel and Cloudflare serve the website and keep ordinary server logs (such as your IP address and the pages you open) to keep the site secure and running. Google provides the AI that gives feedback on writing and speaking (it receives the question and your answer, not your name or email address), sends our emails, and signs you in if you choose Google.</li>
+        <li><b>Nobody else.</b> We do not sell or rent your information and we do not share it with advertisers.</li>
+      </ul>
+
+      <h2 style={h2}>Cookies and storage on your device</h2>
+      <p style={p}>We use your browser's storage only for things you would expect: keeping you signed in, remembering light or dark theme, your daily goal, a DET timer, and (if you play the Daily 5 without an account) which days you played, so the page can show your result and streak. We do not use advertising or tracking cookies and we do not run analytics scripts. Clearing your browser data removes all of this from your device.</p>
+
+      <h2 id="sponsors" style={h2}>Sponsored links</h2>
+      <p style={p}>{sponsorIsOn
+        ? 'Some pages show one link marked "Sponsored" from a sponsor we deal with directly.'
+        : 'Right now there are no sponsored links. If we add one, it will be marked "Sponsored".'} It is an ordinary link: it does not know who you are, we do not give the sponsor any information about you, and no advertising network is involved. If you click it you leave ELLTPulse, and the sponsor's own site has its own privacy rules. Sponsored links never appear on practice or exam screens.</p>
+
+      <h2 style={h2}>Emails</h2>
+      <p style={p}>We email you for sign-up confirmation and password resets, for messages from your mentor, and (if you leave it switched on) for a daily study reminder. You can switch the reminders off any time in <b>Edit My Plan</b>.</p>
+
+      <h2 style={h2}>How long we keep it</h2>
+      <p style={p}>We keep your information while you have an account. If you ask us to delete your account we remove it along with your results and plan.</p>
+
+      <h2 style={h2}>Your choices</h2>
+      <ul style={ul}>
+        <li>Ask to see, correct or delete what we hold about you.</li>
+        <li>Switch off reminder emails in <b>Edit My Plan</b>.</li>
+        <li>Sign out, or clear your browser data, to remove ELLTPulse from a shared device.</li>
+      </ul>
+
+      <h2 style={h2}>Age</h2>
+      <p style={p}>ELLTPulse is for people aged 13 and over. If you are younger, please do not create an account.</p>
+
+      <h2 style={h2}>Who we are</h2>
+      <p style={p}>ELLTPulse is an independent study tool. It is not affiliated with, or endorsed by, Oxford, Cambridge, IELTS, Duolingo or any exam board. Those names are used only to describe the kind of practice you can do here. The Daily 5 questions are our own.</p>
+
+      <h2 id="contact" style={h2}>Contact</h2>
+      <p style={p}>{CONTACT
+        ? <>For any question about your information, or to ask for it to be corrected or deleted, write to <a href={`mailto:${CONTACT}`} style={{ color: 'var(--blueT)', fontWeight: 800 }}>{CONTACT}</a>.</>
+        : 'Our contact address is being set up. Until it is shown here, ask your mentor, who can pass your request on to us.'}</p>
+
+      <h2 style={h2}>Changes</h2>
+      <p style={{ ...p, marginBottom: 0 }}>If we change what we collect or who we share it with, we will update this page and the date at the top.</p>
+    </PublicShell>
+  )
+}

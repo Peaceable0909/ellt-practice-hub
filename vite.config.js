@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { FALLBACK_SITE } from './src/lib/email/brand.js'
+import { buildRobots, buildSitemap } from './src/lib/seo.js'
 
 // The public address of the site: SITE_URL, which you set when you connect your own domain. Vercel's own
 // "production domain" variable is not used on purpose, because it also names a domain that was added to the
@@ -32,8 +33,20 @@ function siteTags() {
   }
 }
 
+// robots.txt is always written. sitemap.xml needs full addresses, so it is only written once SITE_URL is set.
+function seoFiles() {
+  return {
+    name: 'ellt-seo-files',
+    generateBundle() {
+      const origin = publicOrigin()
+      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: buildRobots(origin) })
+      if (origin) this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: buildSitemap(origin) })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), siteTags()],
+  plugins: [react(), siteTags(), seoFiles()],
   build: {
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
