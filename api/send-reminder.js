@@ -10,7 +10,8 @@
 //
 // Env: VITE_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, APPS_SCRIPT_URL, APPS_SCRIPT_SECRET, CRON_SECRET,
 //      SITE_URL (optional: where the links and the logo in the email point), EMAIL_REPLY_TO (optional).
-import { planInfo, activityDays, streakFrom, dayKey } from '../src/lib/mentorInsights.js'
+import { planInfo, activityDays, streakFrom, dayKey, shiftDay } from '../src/lib/mentorInsights.js'
+import { weekXp } from '../src/lib/game.js'
 import { buildPlan } from '../src/data/timetable.js'
 import { getDaySlots } from '../src/lib/planSlots.js'
 import { dailyReminder } from '../src/lib/email/templates.js'
@@ -21,7 +22,7 @@ export const config = { runtime: 'edge' }
 
 const PAGE = 1000          // Supabase returns at most 1000 rows per request
 const IDS_PER_QUERY = 40   // students per lookup, so the request address stays short
-const LOOKBACK_DAYS = 90   // how far back a streak is counted
+const LOOKBACK_DAYS = 90   // how far back a streak is counted (XP only needs the last week of it)
 
 const text = (status, body) => new Response(body, { status })
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
@@ -80,7 +81,7 @@ export default async function handler(req) {
       const inList = `in.(${group.map(encodeURIComponent).join(',')})`
       const [profiles, results] = await Promise.all([
         getAll(SB_URL, headers, `profiles?select=id,full_name&id=${inList}`, 1).catch(() => []),
-        getAll(SB_URL, headers, `ellt_test_results?select=user_id,skill,test_id,completed_at&user_id=${inList}&completed_at=gte.${since}&order=completed_at.desc`, 3).catch(() => null),
+        getAll(SB_URL, headers, `ellt_test_results?select=user_id,skill,test_id,score,total,is_mock,mock_test_id,completed_at&user_id=${inList}&completed_at=gte.${since}&order=completed_at.desc`, 3).catch(() => null),
       ])
       for (const p of profiles) names.set(p.id, p.full_name)
       if (results) {
@@ -104,6 +105,7 @@ export default async function handler(req) {
         streak: known.has(s.user_id) ? streakFrom(days, today) : null,   // unknown beats wrong
         daysPracticed: [...days].filter(k => k >= start && k <= today).length,
         sessionsDone: plan.sessionsDone,
+        weekXp: known.has(s.user_id) ? weekXp(rowsBy.get(s.user_id) || [], shiftDay(today, -1), 0) : null,   // the seven full days before today's reminder
       })
       messages.push({ to: s.user_email, subject: mail.subject, html: mail.html, text: mail.text, replyTo })
       owners.push(s.user_id)

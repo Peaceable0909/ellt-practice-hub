@@ -16,6 +16,10 @@ import { useMentorAccess } from './lib/mentorApi'
 // The DET practice area and the mentor tools load on first visit, so they add nothing to the first page load
 const DET = lazy(() => import('./components/DET'))
 const Mentor = lazy(() => import('./components/Mentor'))
+// Pages anyone can open without signing in. They load on their own, so they add nothing to the app itself.
+const Play = lazy(() => import('./components/game/Play'))
+const Privacy = lazy(() => import('./components/game/Privacy'))
+const PUBLIC_PAGES = ['/play', '/privacy']
 
 // Redirect that keeps ?query and #hash so Supabase auth callbacks
 // (#access_token=..., ?code=...) survive the hop to the landing route.
@@ -53,13 +57,16 @@ function ScrollToTop() {
 export default function App() {
   const location = useLocation()
   const navigate = useNavigate()
-  const [dark, setDark] = useState(() => localStorage.getItem('ellt-theme') !== 'light')
+  // A browser that blocks storage (some privacy modes) must not stop the page from opening: dark is the default theme
+  const [dark, setDark] = useState(() => { try { return localStorage.getItem('ellt-theme') !== 'light' } catch { return true } })
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
   const [results, setResults] = useState([])
   const [loadingResults, setLoadingResults] = useState(false)
   const [authReady, setAuthReady] = useState(false)
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false)
+  const publicPath = location.pathname.replace(/\/+$/, '')
+  const isPublicPage = PUBLIC_PAGES.includes(publicPath)
   // The study plan (student_schedules) is loaded once here and shared with
   // Today, Plan and the session runner through <ScheduleProvider>.
   const scheduleStore = useScheduleStore(session?.user?.id, session?.user?.email, !isPasswordRecovery)
@@ -68,7 +75,7 @@ export default function App() {
 
   useEffect(() => {
     document.body.className = dark ? 'dark' : ''
-    localStorage.setItem('ellt-theme', dark ? 'dark' : 'light')
+    try { localStorage.setItem('ellt-theme', dark ? 'dark' : 'light') } catch { /* the choice just will not be remembered */ }
   }, [dark])
 
   // Legacy deep link: https://host/#admin  ->  /mentor
@@ -118,7 +125,7 @@ export default function App() {
   if (!authReady) return (
     <div style={{ minHeight:'100vh', background:'var(--bg)', display:'flex', alignItems:'center', justifyContent:'center', flexDirection:'column', gap:14 }}>
       <div style={{ width:48, height:48, borderRadius:14, background:'var(--green)', border:'4px solid var(--greenD)', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:900, fontSize:22, color:'#fff' }}>E</div>
-      <div style={{ color:'var(--textM)', fontSize:14, fontWeight:700 }}>Loading your plan...</div>
+      <div style={{ color:'var(--textM)', fontSize:14, fontWeight:700 }}>{isPublicPage ? 'Loading...' : 'Loading your plan...'}</div>
       <div style={{ width:160, height:6, background:'var(--bg3)', borderRadius:99, overflow:'hidden', border:'2px solid var(--border)' }}>
         <div style={{ height:'100%', background:'var(--green)', borderRadius:99, animation:'ind 1.4s ease-in-out infinite' }} />
       </div>
@@ -127,6 +134,15 @@ export default function App() {
   )
 
   if (isPasswordRecovery) return <Auth isPasswordRecovery={true} />
+
+  // The public Daily 5 and the privacy page need no account. Someone who is already signed in has the Daily 5 on Today instead.
+  if (isPublicPage) {
+    const page = publicPath === '/privacy'
+      ? <Privacy loggedIn={!!session} dark={dark} setDark={setDark} />
+      : session ? <RedirectTo to="/today" /> : <Play loggedIn={false} dark={dark} setDark={setDark} />
+    return <Suspense fallback={<div style={{ minHeight:'100vh', background:'var(--bg)' }} />}>{page}</Suspense>
+  }
+
   if (!session) return <Auth />
 
   const sharedProps = { results, addResult, userId: session.user.id, userEmail: session.user.email }

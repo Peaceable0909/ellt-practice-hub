@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Flame, PlayCircle, RotateCcw, Clock, CheckCircle, Trophy, ClipboardList, ChevronRight, CalendarDays, AlertTriangle } from 'lucide-react'
-import DailyChallenge from './DailyChallenge'
+import Daily5Card from './game/Daily5Card'
+import LevelCard from './game/LevelCard'
 import MentorNote from './MentorNote'
 import ExamCard from './ExamCard'
 import PlanSetup from './PlanSetup'
@@ -25,7 +26,7 @@ function useClock() {
   return now
 }
 
-export default function Today({ profile, userId, user, addResult }) {
+export default function Today({ profile, user, addResult, results = [] }) {
   const { schedule, loading, error, reload, status, plan, dayNum, totalDays, cfg, completed, streak, doneSessions, totalSessions, todayKey, syncError, retrySync } = useSchedule()
   const now = useClock()
   const nowMins = now.getHours() * 60 + now.getMinutes()
@@ -55,10 +56,11 @@ export default function Today({ profile, userId, user, addResult }) {
     </div>
   )
 
-  // Keyed by the day so the card rolls over at local midnight with the rest of Today
-  const dailyChallenge = (
-    <div style={{ marginBottom: 16 }}>
-      <DailyChallenge key={todayKey} todayKey={todayKey} userId={userId} addResult={addResult} compact />
+  // Level and daily goal, then the Daily 5. Keyed by the day so the Daily 5 rolls over at local midnight with the rest of Today
+  const play = (
+    <div style={{ marginBottom: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <LevelCard results={results} todayKey={todayKey} />
+      <Daily5Card key={todayKey} todayKey={todayKey} results={results} addResult={addResult} />
     </div>
   )
 
@@ -81,7 +83,7 @@ export default function Today({ profile, userId, user, addResult }) {
         </div>
         <button onClick={reload} style={outlineBtn}>Try again</button>
       </div>
-      {dailyChallenge}
+      {play}
     </Page>
   )
 
@@ -104,7 +106,7 @@ export default function Today({ profile, userId, user, addResult }) {
             {daysUntil === 1 ? 'That is tomorrow.' : `That is in ${daysUntil} days.`} Your {cfg?.label} plan begins then.
           </div>
         </div>
-        {dailyChallenge}
+        {play}
         <PlanFooter mock={findMock(plan, 1, startDate, dayNum)} note={`${totalDays} days, ${totalSessions} sessions`} />
       </Page>
     )
@@ -128,7 +130,7 @@ export default function Today({ profile, userId, user, addResult }) {
             <Link to="/today/plan/edit?new=1" style={{ fontSize: 12, fontWeight: 800, color: 'var(--textM)', textDecoration: 'underline', marginTop: 4 }}>Start a new plan</Link>
           </div>
         </div>
-        {dailyChallenge}
+        {play}
         <PlanFooter note={`Your plan ran for ${totalDays} days`} />
       </Page>
     )
@@ -190,7 +192,7 @@ export default function Today({ profile, userId, user, addResult }) {
         </div>
       )}
 
-      {dailyChallenge}
+      {play}
 
       <PlanFooter mock={findMock(plan, dayNum, startDate, dayNum)} note={`${totalDays - dayNum} ${totalDays - dayNum === 1 ? 'day' : 'days'} left in your plan`} />
     </Page>

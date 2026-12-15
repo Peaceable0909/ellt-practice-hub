@@ -1,0 +1,114 @@
+// The game rules: XP, levels and the daily goal.
+//
+// Everything is worked out from the result rows a student already has, so each number can be recomputed
+// from the database at any time and nothing extra has to be stored. Pure functions: no network, no
+// browser, no clock (callers pass `todayKey` and `tz`, the minutes east of UTC).
+
+import { dayKey, shiftDay, isLocalOnly } from './mentorInsights.js'
+
+/** What earns XP. Change a number here and every screen, email and test follows. */
+export const XP_RULES = Object.freeze({
+  attempt: 10,        // finishing any attempt
+  perCorrect: 2,      // each correct answer
+  writing: 30,        // extra for a written answer (no right/wrong count to reward)
+  speaking: 20,       // extra for a spoken answer
+  mock: 10,           // extra for a mock test section
+  perfectDaily5: 10,  // 5 out of 5 on the Daily 5
+})
+const MAX_ROW_XP = 300   // one corrupted row must not be able to give someone level 10
+
+export const DAILY5_PREFIX = 'game:daily5:'
+export const isDaily5 = r => typeof r?.test_id === 'string' && r.test_id.startsWith(DAILY5_PREFIX)
+
+const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0)
+
+/** XP for one saved result. Practice that only ever lives in the browser (the old daily quiz, vocab drills) earns nothing. */
+export function xpForRow(r) {
+  if (!r || isLocalOnly(r)) return 0
+  const total = Math.max(0, num(r.total))
+  const score = Math.max(0, Math.floor(num(r.score)))
+  const correct = total > 0 ? Math.min(score, Math.floor(total)) : Math.min(score, 200)
+  let xp = XP_RULES.attempt + XP_RULES.perCorrect * correct
+  if (r.skill === 'writing') xp += XP_RULES.writing
+  else if (r.skill === 'speaking') xp += XP_RULES.speaking
+  if (r.is_mock) xp += XP_RULES.mock
+  if (isDaily5(r) && total >= 5 && correct === total) xp += XP_RULES.perfectDaily5
+  return Math.min(xp, MAX_ROW_XP)
+}
+
+// A retake replaces the earlier attempt on screen but the database keeps both rows, so counting every row would make
+// XP jump after a reload. XP therefore counts each test once, by its latest attempt (the same rule the app uses on screen).
+const attemptKey = r => `${r.skill}|${r.test_id}|${r.is_mock ? 1 : 0}|${r.is_mock ? r.mock_test_id || '' : ''}`
+const stamp = r => { const t = Date.parse(r?.completed_at); return Number.isFinite(t) ? t : 0 }
+
+/** The rows XP is counted over: no browser-only practice, one row per test (the latest). */
+export function scoredRows(rows = []) {
+  const latest = new Map()
+  for (const r of rows) {
+    if (!r || isLocalOnly(r)) continue
+    const k = attemptKey(r)
+    const hit = latest.get(k)
+    if (!hit || stamp(r) >= stamp(hit)) latest.set(k, r)
+  }
+  return [...latest.values()]
+}
+
+export const totalXp = (rows = []) => scoredRows(rows).reduce((s, r) => s + xpForRow(r), 0)
+
+/** XP earned on one local day. */
+export function xpOnDay(rows = [], key, tz = 0) {
+  let xp = 0
+  for (const r of scoredRows(rows)) if (dayKey(r.completed_at, tz) === key) xp += xpForRow(r)
+  return xp
+}
+
+/** XP earned over the seven days that end on `todayKey`. */
+export function weekXp(rows = [], todayKey, tz = 0) {
+  const from = shiftDay(todayKey, -6)
+  let xp = 0
+  for (const r of scoredRows(rows)) {
+    const k = dayKey(r.completed_at, tz)
+    if (k && k >= from && k <= todayKey) xp += xpForRow(r)
+  }
+  return xp
+}
+
+// ── levels ───────────────────────────────────────────────────────────────────
+//
+// Reaching level n takes 50 x n x (n - 1) XP: 100, 300, 600, 1000, 1500 ... Early levels come quickly, then it slows.
+
+export const LEVEL_NAMES = ['Starter', 'Explorer', 'Climber', 'Challenger', 'Achiever', 'Strategist', 'Scholar', 'Expert', 'Master', 'Legend']
+export const xpToReach = level => 50 * level * (level - 1)
+
+export function levelFor(xp) {
+  const x = Math.max(0, Math.floor(num(xp)))
+  let level = Math.max(1, Math.floor((1 + Math.sqrt(1 + (4 * x) / 50)) / 2))
+  while (xpToReach(level + 1) <= x) level++     // guard against rounding at the edges
+  while (level > 1 && xpToReach(level) > x) level--
+  const floor = xpToReach(level), next = xpToReach(level + 1)
+  return {
+    level,
+    name: LEVEL_NAMES[Math.min(level, LEVEL_NAMES.length) - 1],
+    xp: x, floor, next,
+    into: x - floor, span: next - floor,
+    pct: Math.round(((x - floor) / (next - floor)) * 100),
+  }
+}
+
+// ── the daily goal ───────────────────────────────────────────────────────────
+
+export const GOAL_CHOICES = [20, 40, 80]
+export const DEFAULT_GOAL = 40
+export const GOAL_LABELS = { 20: 'Casual', 40: 'Regular', 80: 'Serious' }
+
+export function dailyGoal(rows = [], todayKey, tz = 0, goal = DEFAULT_GOAL) {
+  const g = GOAL_CHOICES.includes(goal) ? goal : DEFAULT_GOAL
+  const xp = xpOnDay(rows, todayKey, tz)
+  return { xp, goal: g, pct: Math.min(100, Math.round((xp / g) * 100)), done: xp >= g }
+}
+
+/** Everything a screen needs in one go. */
+export function gameSummary(rows = [], { todayKey, tz = 0, goal = DEFAULT_GOAL } = {}) {
+  const xp = totalXp(rows)
+  return { xp, ...levelFor(xp), today: todayKey ? dailyGoal(rows, todayKey, tz, goal) : null }
+}

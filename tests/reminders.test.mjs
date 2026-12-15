@@ -77,6 +77,24 @@ test('the streak is real: consecutive days of practice, ignoring practice that i
   assert.match(kofi, /Day streak: 1 /, 'a gap breaks it')
 })
 
+test('XP in the last 7 days is worked out from the same rows: each test counts once, only the seven days before today', async () => {
+  boot()
+  await run()
+  // Amina took the same test five days running and Kofi twice: a retake replaces the earlier attempt, so each counts once (10 + 2 x 5 = 20)
+  assert.match(backend.mail.find(m => m.to[0] === 'amina@example.com').text, /^XP: 20 XP in the last 7 days\.$/m)
+  assert.match(backend.mail.find(m => m.to[0] === 'kofi@example.com').text, /^XP: 20 XP in the last 7 days\.$/m)
+  // Different tests add up; a row older than a week, a mock bonus and browser-only practice are handled by the shared rules
+  boot({}, { results: [
+    { ...row(AMINA, 1, 'A') }, { ...row(AMINA, 2, 'B') }, { ...row(AMINA, 7, 'C') }, { ...row(AMINA, 8, 'D') }, { ...row(AMINA, 0, 'E'), score: 10, total: 10 },
+    { ...row(AMINA, 3, 'M'), is_mock: true, mock_test_id: 'm1', score: 8, total: 10 },
+    row(AMINA, 1, 'daily_challenge'),
+    { user_id: AMINA, skill: 'reading', test_id: `game:daily5:${day(2)}`, completed_at: at(2), score: 5, total: 5 },
+  ] })
+  await run()
+  // A 20, B 20, C 20 (7 days ago is inside), D is 8 days ago (outside), E is today (30, but not yet counted), mock 10 + 16 + 10 = 36, Daily 5 perfect 10 + 10 + 10 = 30
+  assert.match(backend.mail.find(m => m.to[0] === 'amina@example.com').text, /^XP: 126 XP in the last 7 days\.$/m)
+})
+
 test('names are first names only and are escaped; links use SITE_URL', async () => {
   boot()
   await run()
@@ -124,6 +142,15 @@ test('if recent practice cannot be read, the email still goes out and simply lea
   assert.equal(body.sent, 2)
   const amina = backend.mail.find(m => m.to[0] === 'amina@example.com')
   assert.ok(!/Day streak/.test(amina.text) && !/Day streak/i.test(amina.html), 'no guess is printed')
+  assert.ok(!/XP/.test(amina.text), 'and no XP figure either')
+})
+
+test('the results are asked for with the columns the XP rules need', async () => {
+  boot()
+  await run()
+  const select = backend.calls.filter(c => c.path.endsWith('ellt_test_results')).map(c => new URL(c.url).searchParams.get('select').split(','))
+  assert.ok(select.length > 0)
+  for (const cols of select) for (const need of ['user_id', 'skill', 'test_id', 'score', 'total', 'is_mock', 'mock_test_id', 'completed_at']) assert.ok(cols.includes(need), `missing ${need}`)
 })
 
 test('the response says how it went without listing anyone\'s email address', async () => {

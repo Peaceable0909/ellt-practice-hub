@@ -15,6 +15,10 @@ The app runs on Vercel today and is ready to run on Cloudflare as a single Worke
 
 Mentor messages and the daily study reminders go out through a Google Apps Script (`apps-script/Code.gs`), sharing one design from `src/lib/email/`. Reminders show the student's real sessions for the day and their real practice streak. Sign-up and password emails come from Supabase, and ready-made designs for them are in `docs/emails/`. Everything about setting it up, changing the sender and Gmail's daily limit is in [docs/EMAIL.md](docs/EMAIL.md).
 
+## Game layer: XP, levels and the Daily 5
+
+Every finished practice earns XP, XP builds levels, and a small daily goal keeps students coming back. The **Daily 5** is five original questions a day, the same for everyone, with a share card; `/play` lets anyone try it without an account, and `/privacy` explains in plain words what the app keeps. An optional, clearly labelled sponsor slot is off until you set `VITE_SPONSOR_URL` and `VITE_SPONSOR_TITLE`. XP rules, how to add questions, the sponsor and privacy notes, and the search-engine files are in [docs/GAME.md](docs/GAME.md).
+
 ## Duolingo English Test (DET) practice
 
 `/det` has practice for every DET question type: Read and Complete, Read and Select, Fill in the Blanks, Listen and Type, Interactive Reading, Interactive Listening, Read Aloud, Write/Speak About the Photo, Interactive Writing, Read Then Speak, Listen Then Speak, Writing Sample and Speaking Sample, plus a Quick Check mix.

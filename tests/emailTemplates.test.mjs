@@ -141,6 +141,19 @@ test('streak wording is honest: real streak, no streak, or unknown', () => {
   assert.ok(!/streak/i.test(unknown.html.replace(/<style[\s\S]*?<\/style>/, '')) && !/streak/i.test(unknown.text), 'nothing is shown when the streak is unknown')
 })
 
+test('XP in the last 7 days is shown when known, and left out when not (like the streak)', () => {
+  const r = rem({ weekXp: 126 })
+  assert.ok(r.html.includes('⚡ 126 XP in the last 7 days.'))
+  assert.match(r.text, /^XP: 126 XP in the last 7 days\.$/m)
+  assert.ok(rem({ weekXp: 0 }).html.includes('⚡ 0 XP in the last 7 days.'), 'zero is a real answer')
+  for (const none of [null, undefined, NaN]) {
+    const x = rem({ weekXp: none })
+    assert.ok(!/XP/.test(x.html.replace(/<style[\s\S]*?<\/style>/, '')) && !/XP/.test(x.text), `nothing is printed for ${none}`)
+  }
+  const noStats = rem({ streak: null, weekXp: 50 })
+  assert.ok(!/XP/.test(noStats.html.replace(/<style[\s\S]*?<\/style>/, '')) && !/XP/.test(noStats.text), 'no stats block, no XP line')
+})
+
 test('sessions are shown with their tasks and duration, and everything is escaped', () => {
   const r = rem()
   assert.ok(r.html.includes('Reading &amp; Strategy'))
@@ -175,6 +188,7 @@ test('the sample reminder is clearly a sample', () => {
   const s = sampleReminder({ name: 'Ada', origin: ORIGIN })
   assert.match(s.subject, /^\[Sample\] Day 6 of 30/)
   assert.ok(s.html.includes('Sample email') && s.html.includes('made-up numbers'))
+  assert.ok(s.html.includes('126 XP in the last 7 days'), 'the sample shows the XP line too')
 })
 
 // ── what every email has in common ───────────────────────────────────────────

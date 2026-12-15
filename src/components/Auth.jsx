@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Mail, Lock, User, Eye, EyeOff, Globe } from 'lucide-react'
 import { signIn, signUp, signInWithGoogle, sendPasswordReset, updatePassword } from '../lib/supabase'
 
@@ -55,7 +56,8 @@ function Alert({ msg, type }) {
 }
 
 export default function Auth({ isPasswordRecovery }) {
-  const [mode, setMode] = useState(isPasswordRecovery ? 'reset' : 'login')
+  // /today?signup=1 (the "Create a free account" button on the public Daily 5 page) opens the sign-up tab
+  const [mode, setMode] = useState(isPasswordRecovery ? 'reset' : new URLSearchParams(window.location.search).has('signup') ? 'signup' : 'login')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -191,6 +193,13 @@ export default function Auth({ isPasswordRecovery }) {
             </>
           )}
         </div>
+
+        {!isPasswordRecovery && (
+          <div style={{ display: 'flex', gap: 18, justifyContent: 'center', flexWrap: 'wrap', marginTop: 14 }}>
+            <Link to="/play" style={{ color: 'var(--greenT)', fontSize: 13, fontWeight: 800, minHeight: 32, display: 'inline-flex', alignItems: 'center' }}>Try today's Daily 5, no account needed</Link>
+            <Link to="/privacy" style={{ color: 'var(--textM)', fontSize: 13, fontWeight: 800, minHeight: 32, display: 'inline-flex', alignItems: 'center' }}>Privacy</Link>
+          </div>
+        )}
 
         <div style={{ textAlign:'center', marginTop:14, fontSize:12, color:'var(--textD)', fontWeight:600 }}>
           Your progress is saved securely to your account and shared with your mentor

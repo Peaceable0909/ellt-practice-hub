@@ -89,7 +89,7 @@ const tile = (emoji, value, label, bg, color) =>
  * The daily study reminder.
  *   slots: today's sessions in time order: [{ label: 'Morning', time: '09:00', title: 'Listening + Reading', tasks: ['Listening Test'], minutes: 120 }]
  */
-export function dailyReminder({ name, dayNum, totalDays, period = '', slots = [], streak = null, daysPracticed = 0, sessionsDone = 0, origin = '', test = false }) {
+export function dailyReminder({ name, dayNum, totalDays, period = '', slots = [], streak = null, daysPracticed = 0, sessionsDone = 0, weekXp = null, origin = '', test = false }) {
   const first = firstName(name)
   const pct = Math.max(0, Math.min(100, Math.round((dayNum / totalDays) * 100)))
   const daysLeft = Math.max(0, totalDays - dayNum)
@@ -97,6 +97,7 @@ export function dailyReminder({ name, dayNum, totalDays, period = '', slots = []
   const times = joinNice(slots.map(s => s.time).filter(Boolean))
   const hasStats = Number.isFinite(streak)   // null means we could not read the student's activity, so say nothing rather than guess
   const streakLine = !hasStats ? '' : streak >= 2 ? `${streak}-day streak. Practise today to keep it alive.` : streak === 1 ? 'You practised recently. Do it again today and start a streak.' : 'Practise today to start a new streak.'
+  const xpLine = hasStats && Number.isFinite(weekXp) ? `${weekXp} XP in the last 7 days.` : ''   // like the streak: left out when unknown
   const link = origin ? `${origin}/today` : ''
   const settings = origin ? `${origin}/today/plan/edit` : ''
 
@@ -133,7 +134,7 @@ ${tile('🔥', streak, 'Day streak', '#FFF1E6', '#C2410C')}<td width="10" style=
 ${tile('📅', daysPracticed, 'Days practised', BRAND.blueSoft, BRAND.blue)}<td width="10" style="width:10px;">&nbsp;</td>
 ${tile('✅', sessionsDone, 'Sessions done', BRAND.greenSoft, BRAND.greenText)}
 </tr></table>
-<div style="font-family:${FONT};font-size:13px;line-height:19px;color:${BRAND.muted};text-align:center;margin:0 0 20px;">${esc(streakLine)}</div>` : '<div style="height:8px;line-height:8px;font-size:0;">&nbsp;</div>'}
+<div style="font-family:${FONT};font-size:13px;line-height:19px;color:${BRAND.muted};text-align:center;margin:0 0 20px;">${esc(streakLine)}${xpLine ? `<br>⚡ ${esc(xpLine)}` : ''}</div>` : '<div style="height:8px;line-height:8px;font-size:0;">&nbsp;</div>'}
 ${callout('Study tip', esc(tipFor(dayNum)))}
 ${link ? `<div style="margin-top:22px;">${button(link, "Start today's practice")}</div>` : ''}`
 
@@ -144,7 +145,8 @@ ${link ? `<div style="margin-top:22px;">${button(link, "Start today's practice")
     h, sub, '',
     `Day ${dayNum} of ${totalDays} (${pct}%), ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} to go`, '',
     ...(slots.length ? ["Today's sessions", ...slots.map(s => `- ${s.label} ${s.time}: ${s.title}${s.tasks?.length ? ` (${s.tasks.join(', ')}${s.minutes ? `, ${minutesText(s.minutes)}` : ''})` : ''}`), ''] : []),
-    hasStats ? `Day streak: ${streak}   Days practised: ${daysPracticed}   Sessions done: ${sessionsDone}` : '', '',
+    hasStats ? `Day streak: ${streak}   Days practised: ${daysPracticed}   Sessions done: ${sessionsDone}` : '',
+    xpLine ? `XP: ${xpLine}` : '', '',
     `Study tip: ${tipFor(dayNum)}`, '',
     link ? `Start today's practice: ${link}` : '',
     '', 'You are getting this because email reminders are on in your study plan.',
@@ -161,7 +163,7 @@ ${link ? `<div style="margin-top:22px;">${button(link, "Start today's practice")
 /** A made-up reminder, for the mentor's "send me a sample" button. */
 export function sampleReminder({ name = 'there', origin = '' } = {}) {
   return dailyReminder({
-    name, dayNum: 6, totalDays: 30, period: '1_month', streak: 5, daysPracticed: 6, sessionsDone: 9, origin, test: true,
+    name, dayNum: 6, totalDays: 30, period: '1_month', streak: 5, daysPracticed: 6, sessionsDone: 9, weekXp: 126, origin, test: true,
     slots: [
       { label: 'Morning', time: '09:00', title: 'Listening + Reading', tasks: ['Listening Test', 'Reading Passage'], minutes: 120 },
       { label: 'Evening', time: '19:00', title: 'Writing + Speaking', tasks: ['Writing Task', 'Speaking Practice'], minutes: 120 },
