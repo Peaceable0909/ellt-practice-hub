@@ -125,7 +125,7 @@ export default function Broadcast() {
     <>
       {!mentor.canBroadcast && (
         <Banner tone="amber" title="Sending from ELLTPulse is not set up yet">
-          You can still write your message here and copy it, or open it in your email app. To send straight from ELLTPulse, add APPS_SCRIPT_URL and APPS_SCRIPT_SECRET in your Vercel settings (see Setup on the Today tab).
+          You can still write your message here and copy it, or open it in your email app. To send straight from ELLTPulse, add APPS_SCRIPT_URL and APPS_SCRIPT_SECRET in your hosting settings (see Setup on the Today tab).
         </Banner>
       )}
 

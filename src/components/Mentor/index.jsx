@@ -104,7 +104,7 @@ export default function Mentor({ user, info }) {
       {roster.status === 'error' && (
         <Banner tone="coral" title="Could not load your students" action={<Btn small onClick={load}>Try again</Btn>}>
           {roster.error?.message || 'Something went wrong.'}
-          {roster.error?.error === 'bad_service_key' && ' Open your Vercel settings and re-paste the Supabase service key.'}
+          {roster.error?.error === 'bad_service_key' && ' Open your hosting settings and re-paste the Supabase service key.'}
         </Banner>
       )}
       {roster.status === 'ready' && (

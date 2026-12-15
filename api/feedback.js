@@ -1,4 +1,4 @@
-// Vercel Edge Function — Gemini AI proxy for exam feedback.
+// Edge function — Gemini AI proxy for exam feedback. Runs unchanged on Vercel and on a Cloudflare Worker.
 //
 // Protections (this endpoint spends real money, so it must not be open):
 //   1. Requires a signed-in user (Supabase access token in the Authorization header).

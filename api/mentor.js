@@ -1,4 +1,4 @@
-// Vercel Edge Function: mentor tools.
+// Edge function: mentor tools. Runs unchanged on Vercel and on a Cloudflare Worker (see worker/index.js).
 //
 // Everything a mentor can see or do goes through this one endpoint, and every call is checked here,
 // on the server, never in the browser:
@@ -116,6 +116,25 @@ async function adminUsers(e) {
     if (users.length < PAGE) break
   }
   return out
+}
+
+// Finds several accounts at once by paging through the user list (one call for the first 1000 people),
+// instead of one call per person. That keeps a batch of 25 emails well inside a free Cloudflare Worker's
+// limit of 50 outgoing calls per request.
+async function adminUsersByIds(e, ids) {
+  const want = new Set(ids)
+  const found = new Map()
+  for (let page = 1; page <= 10 && found.size < want.size; page++) {
+    const res = await fetch(`${e.url}/auth/v1/admin/users?page=${page}&per_page=${PAGE}`, {
+      headers: { apikey: e.service, Authorization: `Bearer ${e.service}` },
+    })
+    if (!res.ok) throw new Error(`admin ${res.status}`)
+    const body = await res.json()
+    const users = Array.isArray(body) ? body : body.users || []
+    for (const u of users) if (want.has(u.id)) found.set(u.id, u)
+    if (users.length < PAGE) break
+  }
+  return found
 }
 
 async function adminUser(e, id) {
@@ -266,7 +285,7 @@ async function student(e, who, body) {
 }
 
 async function note(e, who, body) {
-  if (!e.service) return fail(409, 'needs_service_key', 'Saving notes needs SUPABASE_SERVICE_ROLE_KEY in your Vercel settings.')
+  if (!e.service) return fail(409, 'needs_service_key', 'Saving notes needs SUPABASE_SERVICE_ROLE_KEY in your hosting settings.')
   if (!validId(body.userId)) return fail(400, 'bad_request', 'Missing student.')
   const focus = typeof body.focus === 'string' ? body.focus.trim().slice(0, 160) : ''
   const text = typeof body.note === 'string' ? body.note.trim().slice(0, 400) : ''
@@ -309,7 +328,7 @@ function emailHtml({ subject, message, name, origin }) {
 }
 
 async function broadcast(e, who, body, req) {
-  if (!(e.gas && e.gasSecret)) return fail(409, 'needs_email', 'Email is not set up. Add APPS_SCRIPT_URL and APPS_SCRIPT_SECRET in your Vercel settings.')
+  if (!(e.gas && e.gasSecret)) return fail(409, 'needs_email', 'Email is not set up. Add APPS_SCRIPT_URL and APPS_SCRIPT_SECRET in your hosting settings.')
   const subject = typeof body.subject === 'string' ? body.subject.trim().slice(0, 120) : ''
   const message = typeof body.message === 'string' ? body.message.trim().slice(0, 3000) : ''
   const ids = Array.isArray(body.userIds) ? [...new Set(body.userIds.filter(validId))] : []
@@ -323,9 +342,10 @@ async function broadcast(e, who, body, req) {
 
   // Resolve addresses on the server: the browser never gets to choose an arbitrary recipient.
   const people = []
+  const accounts = e.service ? await adminUsersByIds(e, ids).catch(() => new Map()) : null
   for (const id of ids) {
     if (e.service) {
-      const u = await adminUser(e, id).catch(() => null)
+      const u = accounts.get(id)
       if (u?.email && !mentorEmails().includes(String(u.email).toLowerCase())) people.push({ id, email: u.email, name: u.user_metadata?.full_name || u.user_metadata?.name || '' })
     } else {
       const s = (await rest(e, who, `student_schedules?user_id=eq.${encodeURIComponent(id)}&select=user_email&limit=1`).catch(() => []))[0]
@@ -379,7 +399,7 @@ export default async function handler(req) {
     return fail(400, 'bad_request', 'Unknown action.')
   } catch (err) {
     if (e.service && /^(admin|rest) (401|403)/.test(String(err?.message))) {
-      return fail(502, 'bad_service_key', 'Supabase rejected the service key. Check SUPABASE_SERVICE_ROLE_KEY in your Vercel settings.')
+      return fail(502, 'bad_service_key', 'Supabase rejected the service key. Check SUPABASE_SERVICE_ROLE_KEY in your hosting settings.')
     }
     return fail(502, 'upstream', 'Could not reach the database. Please try again.')
   }
