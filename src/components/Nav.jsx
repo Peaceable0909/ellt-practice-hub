@@ -52,9 +52,9 @@ export default function Nav({ dark, setDark, user, profile, results = [], streak
         <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 16px', display: 'flex', alignItems: 'center', height: 62, gap: 8 }}>
 
           {/* Logo */}
-          <Link to="/today" style={{ display: 'flex', alignItems: 'center', gap: 8, marginRight: 16, cursor: 'pointer', flexShrink: 0, textDecoration: 'none' }}>
-            <div style={{ width: 36, height: 36, borderRadius: 11, background: 'var(--green)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 16, color: '#fff', border: '3px solid var(--greenD)' }}>E</div>
-            <span style={{ fontWeight: 900, fontSize: 16, color: 'var(--text)', letterSpacing: '-0.3px' }} className="hide-mobile">ELLTPulse</span>
+          <Link to="/today" aria-label="ELLTPulse, go to Today" style={{ display: 'flex', alignItems: 'center', gap: 8, marginRight: 16, cursor: 'pointer', flexShrink: 0, textDecoration: 'none' }}>
+            <img src="/brand/mascot.webp" alt="" width="45" height="36" style={{ display: 'block', width: 45, height: 36 }} />
+            <span style={{ fontWeight: 900, fontSize: 16, color: 'var(--text)', letterSpacing: '-0.3px' }} className="hide-mobile">ELLT<span style={{ color: 'var(--green)' }}>P</span>ulse</span>
           </Link>
 
           {/* Desktop nav */}

@@ -8,9 +8,10 @@ export const GAS_URL = 'https://script.test/exec'
 export const SERVICE = 'service-key-secret'
 export const ANON = 'anon-key'
 
-export function makeBackend({ tokens = {}, users = [], schedules = [], results = [], profiles = [], adminPolicy = null, gasFails = [] } = {}) {
+export function makeBackend({ tokens = {}, users = [], schedules = [], results = [], profiles = [], adminPolicy = null, gasFails = [], gasVersion = 2, gasSecret = 'gas-secret-xyz', gasQuota = 1000 } = {}) {
   const calls = []        // every request, for assertions
-  const mail = []         // emails the "Apps Script" accepted
+  const mail = []         // emails the "Apps Script" accepted, one entry per recipient
+  const gasCalls = []     // every request body the "Apps Script" received (one per call, however many emails it carried)
   const state = { users: users.map(u => ({ ...u, app_metadata: { ...(u.app_metadata || {}) } })) }
 
   const pick = (rows, params) => {
@@ -39,9 +40,23 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
 
     if (url.origin === new globalThis.URL(GAS_URL).origin) {
       const b = JSON.parse(init.body)
-      if (gasFails.includes(b.to[0])) return reply(200, { error: 'quota' })
-      mail.push(b)
-      return reply(200, { ok: true })
+      gasCalls.push(b)
+      if (b.secret !== gasSecret) return reply(200, gasVersion === 2 ? { ok: false, error: 'unauthorized' } : { error: 'Unauthorized' })
+      if (gasVersion === 1) {   // the original script: one message, { to: [address] }, no per-message results
+        if (!Array.isArray(b.to)) return reply(200, { error: "TypeError: Cannot read properties of undefined (reading 'join')" })
+        if (gasFails.includes(b.to[0])) return reply(200, { error: 'quota' })
+        mail.push({ secret: b.secret, to: b.to, subject: b.subject, html: b.html })
+        return reply(200, { success: true })
+      }
+      // version 2: a list of messages, one result each
+      const results = b.messages.map(m => {
+        if (gasFails.includes(m.to)) return { ok: false, error: 'send_failed' }
+        if (gasQuota - mail.length < 1) return { ok: false, error: 'quota' }
+        mail.push({ secret: b.secret, to: [m.to], subject: m.subject, html: m.html, text: m.text, name: m.name, replyTo: m.replyTo })
+        return { ok: true }
+      })
+      const okCount = results.filter(r => r.ok).length
+      return reply(200, { ok: true, version: 2, sent: okCount, failed: results.length - okCount, remaining: gasQuota - mail.length, results })
     }
 
     if (url.pathname === '/auth/v1/user') {
@@ -82,7 +97,7 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
     return reply(404, { message: 'unknown route' })
   }
 
-  return { fetch: fetchImpl, calls, mail, state }
+  return { fetch: fetchImpl, calls, mail, gasCalls, state }
 }
 
 export const iso = (daysAgo, hour = 10) => new Date(Date.parse(new Date().toISOString().slice(0, 10) + 'T00:00:00Z') - daysAgo * 86400000 + hour * 3600000).toISOString()

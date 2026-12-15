@@ -13,13 +13,19 @@
 //   student    one student's history, latest writing/speaking work and DET summary
 //   note       set the focus / note a student sees on their Today screen (needs the service key)
 //   broadcast  email up to 25 students per call through your Apps Script (needs APPS_SCRIPT_*)
+//   test_email send the mentor themself a test of a message (or a sample daily reminder); never anyone else
 //
 // Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (already used by the app),
 //      SUPABASE_SERVICE_ROLE_KEY (recommended), MENTOR_EMAILS (comma separated),
-//      APPS_SCRIPT_URL, APPS_SCRIPT_SECRET (for broadcast).
+//      APPS_SCRIPT_URL, APPS_SCRIPT_SECRET (for broadcast),
+//      SITE_URL (optional: the address links and the logo in emails point to),
+//      EMAIL_REPLY_TO (optional: where replies go; otherwise to the mentor who wrote the email).
 
 import { summarizeStudent, attentionScore, dayKey, shiftDay, cleanMentorNote, isELLT, SKILLS } from '../src/lib/mentorInsights.js'
 import { detStats } from '../src/lib/det/stats.js'
+import { sendMail, PROBLEM_TEXT } from '../src/lib/mailer.js'
+import { mentorMessage, sampleReminder } from '../src/lib/email/templates.js'
+import { siteOrigin, displayName, firstName, FALLBACK_SITE } from '../src/lib/email/brand.js'
 
 export const config = { runtime: 'edge' }
 
@@ -70,6 +76,9 @@ async function caller(req, e) {
     return null // cannot verify, so deny
   }
 }
+
+// True once SITE_URL (or Vercel's production address) says where links in emails should go.
+const siteIsSet = () => siteOrigin(process.env, '') !== FALLBACK_SITE
 
 const isMentor = u => !!u && u.confirmed && mentorEmails().includes(u.email)
 
@@ -155,10 +164,13 @@ async function whoami(e, who) {
     ok: true,
     mentor: true,
     name: who.name || who.email.split('@')[0],
+    signName: displayName(who.name),   // what emails are signed with (empty: "Your mentor"), so the preview matches
+    replyTo: replyAddress(who),
     email: who.email,
     mode: e.service ? 'full' : 'limited',
     canNote: !!e.service,
     canBroadcast: !!(e.gas && e.gasSecret),
+    siteSet: siteIsSet(),
     mentors: mentorEmails().length,
   })
 }
@@ -232,6 +244,7 @@ async function roster(e, who, body) {
       warning: onlySelf || (!e.service && students.length === 0) ? 'limited_view' : null,
       canNote: !!e.service,
       canBroadcast: !!(e.gas && e.gasSecret),
+      siteSet: siteIsSet(),
     },
   })
 }
@@ -310,22 +323,15 @@ async function note(e, who, body) {
   return json(200, { ok: true, mentor: mentor ? { focus, note: text, at: mentor.at } : null })
 }
 
-const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const firstName = n => String(n || '').trim().split(/\s+/)[0] || 'there'
+const validEmail = v => typeof v === 'string' && v.length <= 254 && /^[^\s@<>"',;:\\()]+@[^\s@<>"',;:\\()]+\.[^\s@<>"',;:\\()]+$/.test(v)
 
-function emailHtml({ subject, message, name, origin }) {
-  const body = esc(message.replace(/\{name\}/gi, name)).replace(/\n/g, '<br>')
-  const link = /^https:\/\/[\w.-]+$/.test(origin) ? origin : ''
-  return `<div style="font-family:Arial,sans-serif;max-width:540px;margin:0 auto;padding:20px">
-  <div style="background:#58CC02;padding:18px;border-radius:12px;text-align:center;margin-bottom:18px"><div style="font-size:22px;font-weight:900;color:#fff">ELLTPulse</div></div>
-  <div style="background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:22px">
-    <h2 style="color:#1A202C;margin-top:0;font-size:18px">${esc(subject)}</h2>
-    <p style="color:#4A5568;line-height:1.7;font-size:15px">${body}</p>
-    ${link ? `<a href="${link}" style="display:inline-block;background:#58CC02;color:#fff;padding:12px 26px;border-radius:10px;text-decoration:none;font-weight:700;margin-top:12px">Open ELLTPulse</a>` : ''}
-  </div>
-  <p style="color:#94A3B8;font-size:11px;text-align:center;margin-top:14px">You are getting this from your mentor on ELLTPulse. Reply to this email to reach them.</p>
-</div>`
-}
+// How the email appears in the student's inbox: "Coach Ada via ELLTPulse", and replies go to the mentor
+// (or to EMAIL_REPLY_TO when you want one shared address).
+const senderName = who => { const n = displayName(who.name); return n ? `${n} via ELLTPulse` : 'ELLTPulse' }
+const replyAddress = who => (validEmail((process.env.EMAIL_REPLY_TO || '').trim()) ? process.env.EMAIL_REPLY_TO.trim() : who.email)
+
+const usedToday = (who, today) => (sent.get(who.id)?.day === today ? sent.get(who.id).count : 0)
+const mailNotice = out => (out.problem ? { problem: out.problem, problemMessage: PROBLEM_TEXT[out.problem] } : {})
 
 async function broadcast(e, who, body, req) {
   if (!(e.gas && e.gasSecret)) return fail(409, 'needs_email', 'Email is not set up. Add APPS_SCRIPT_URL and APPS_SCRIPT_SECRET in your hosting settings.')
@@ -337,7 +343,7 @@ async function broadcast(e, who, body, req) {
   if (ids.length > MAX_BROADCAST) return fail(413, 'too_many', `Send to at most ${MAX_BROADCAST} students per request.`)
 
   const today = new Date().toISOString().slice(0, 10)
-  const used = sent.get(who.id)?.day === today ? sent.get(who.id).count : 0
+  const used = usedToday(who, today)
   if (used + ids.length > DAILY_EMAIL_CAP) return fail(429, 'rate_limited', 'Daily email limit reached. Try again tomorrow.')
 
   // Resolve addresses on the server: the browser never gets to choose an arbitrary recipient.
@@ -353,23 +359,42 @@ async function broadcast(e, who, body, req) {
     }
   }
 
-  const origin = new URL(req.url).origin
-  let ok = 0
-  const failed = []
-  for (let i = 0; i < people.length; i += 5) {
-    await Promise.all(people.slice(i, i + 5).map(async p => {
-      try {
-        const res = await fetch(e.gas, {
-          method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ secret: e.gasSecret, to: [p.email], subject, html: emailHtml({ subject, message, name: firstName(p.name || p.email.split('@')[0]), origin }) }),
-        })
-        const out = await res.json().catch(() => ({}))
-        if (res.ok && !out.error) ok++; else failed.push(p.id)
-      } catch { failed.push(p.id) }
-    }))
+  const origin = siteOrigin(process.env, req.url)
+  const from = senderName(who), replyTo = replyAddress(who), mentorName = displayName(who.name)
+  const messages = people.map(p => {
+    const m = mentorMessage({ subject, message, name: p.name, mentorName, origin })
+    return { to: p.email, subject: m.subject, html: m.html, text: m.text, name: from, replyTo }
+  })
+  const out = await sendMail({ url: e.gas, secret: e.gasSecret, messages })
+  sent.set(who.id, { day: today, count: used + out.sent })
+  return json(200, { ok: true, sent: out.sent, failed: out.failed.map(i => people[i].id), skipped: ids.length - people.length, remaining: out.remaining, ...mailNotice(out) })
+}
+
+// Sends the mentor a preview of what students will receive. The recipient is always the signed-in,
+// confirmed mentor's own address, never something the browser supplies.
+async function testEmail(e, who, body, req) {
+  if (!(e.gas && e.gasSecret)) return fail(409, 'needs_email', 'Email is not set up. Add APPS_SCRIPT_URL and APPS_SCRIPT_SECRET in your hosting settings.')
+  const today = new Date().toISOString().slice(0, 10)
+  const used = usedToday(who, today)
+  if (used + 1 > DAILY_EMAIL_CAP) return fail(429, 'rate_limited', 'Daily email limit reached. Try again tomorrow.')
+
+  const origin = siteOrigin(process.env, req.url)
+  const me = firstName(who.name)
+  let mail
+  if (body.kind === 'reminder') {
+    mail = sampleReminder({ name: me, origin })
+  } else {
+    const subject = typeof body.subject === 'string' ? body.subject.trim().slice(0, 120) : ''
+    const message = typeof body.message === 'string' ? body.message.trim().slice(0, 3000) : ''
+    if (!subject || !message) return fail(400, 'bad_request', 'Write a subject and a message first.')
+    mail = mentorMessage({ subject, message, name: me, mentorName: displayName(who.name), origin, test: true })
   }
-  sent.set(who.id, { day: today, count: used + ok })
-  return json(200, { ok: true, sent: ok, failed, skipped: ids.length - people.length })
+  const out = await sendMail({
+    url: e.gas, secret: e.gasSecret,
+    messages: [{ to: who.email, subject: mail.subject, html: mail.html, text: mail.text, name: body.kind === 'reminder' ? 'ELLTPulse' : senderName(who), replyTo: replyAddress(who) }],
+  })
+  sent.set(who.id, { day: today, count: used + out.sent })
+  return json(200, { ok: true, sent: out.sent, to: who.email, remaining: out.remaining, ...mailNotice(out) })
 }
 
 // ── entry point ──────────────────────────────────────────────────────────────
@@ -396,6 +421,7 @@ export default async function handler(req) {
     if (action === 'student') return await student(e, who, body)
     if (action === 'note') return await note(e, who, body)
     if (action === 'broadcast') return await broadcast(e, who, body, req)
+    if (action === 'test_email') return await testEmail(e, who, body, req)
     return fail(400, 'bad_request', 'Unknown action.')
   } catch (err) {
     if (e.service && /^(admin|rest) (401|403)/.test(String(err?.message))) {

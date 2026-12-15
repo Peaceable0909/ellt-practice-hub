@@ -2,6 +2,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { Check, Copy, Mail, Send } from 'lucide-react'
 import { callMentor } from '../../lib/mentorApi'
+import { mentorMessage } from '../../lib/email/templates'
+import { cleanOrigin } from '../../lib/email/brand'
 import { useMentor } from './context'
 import { Avatar, Banner, Btn, Empty, fieldStyle, quietCard, sectionLabel } from './ui'
 
@@ -39,6 +41,8 @@ export default function Broadcast() {
   const [progress, setProgress] = useState({ done: 0, total: 0 })
   const [result, setResult] = useState(null)
   const [copied, setCopied] = useState(null)
+  const [showEmail, setShowEmail] = useState(false)      // the real-email preview is only built while it is open
+  const [test, setTest] = useState({ busy: false, note: null })   // note: { tone: 'ok' | 'bad', text }
   const busy = useRef(false)
 
   const byId = useMemo(() => new Map(students.map(s => [s.id, s])), [students])
@@ -46,6 +50,10 @@ export default function Broadcast() {
   const counts = useMemo(() => Object.fromEntries(SEGMENTS.map(g => [g.key, students.filter(g.test).length])), [students])
   const ready = chosen.length > 0 && subject.trim() && message.trim()
   const preview = message.replace(/\{name\}/gi, firstName(chosen[0]?.name))
+  const emailHtml = useMemo(
+    () => (showEmail ? mentorMessage({ subject: subject || '(no subject)', message, name: chosen[0]?.name, mentorName: mentor.signName, origin: cleanOrigin(window.location.origin) }).html : ''),
+    [showEmail, subject, message, chosen, mentor.signName],
+  )
 
   function pickSegment(g) {
     setSegment(g.key)
@@ -66,7 +74,7 @@ export default function Broadcast() {
     if (busy.current) return
     busy.current = true
     const ids = chosen.map(s => s.id)
-    const out = { sent: 0, failed: [], skipped: 0, stopped: null, notTried: 0 }
+    const out = { sent: 0, failed: [], skipped: 0, stopped: null, notTried: 0, remaining: null }
     setPhase('sending'); setProgress({ done: 0, total: ids.length })
     for (let i = 0; i < ids.length; i += BATCH) {
       const res = await callMentor('broadcast', { userIds: ids.slice(i, i + BATCH), subject: subject.trim(), message: message.trim() })
@@ -74,10 +82,25 @@ export default function Broadcast() {
       out.sent += res.sent || 0
       out.failed.push(...(res.failed || []))
       out.skipped += res.skipped || 0
+      if (typeof res.remaining === 'number') out.remaining = res.remaining
       setProgress({ done: Math.min(ids.length, i + BATCH), total: ids.length })
+      // A wrong secret or a used-up daily limit will not fix itself on the next batch, so stop and say why.
+      if (['unauthorized', 'not_set_up', 'quota'].includes(res.problem)) {
+        out.stopped = res.problemMessage || 'Sending stopped.'
+        out.notTried = Math.max(0, ids.length - (i + BATCH))
+        break
+      }
     }
     busy.current = false
     setResult(out); setPhase('done')
+  }
+
+  async function sendTest(kind) {
+    if (test.busy) return
+    setTest({ busy: true, note: null })
+    const res = await callMentor('test_email', kind === 'reminder' ? { kind } : { kind, subject: subject.trim(), message: message.trim() })
+    if (res.ok && res.sent) setTest({ busy: false, note: { tone: 'ok', text: `Sent to ${res.to}. It can take a minute to arrive, and the first one may land in spam.` } })
+    else setTest({ busy: false, note: { tone: 'bad', text: res.problemMessage || res.message || 'The test email could not be sent.' } })
   }
 
   function retryFailed() {
@@ -109,7 +132,8 @@ export default function Broadcast() {
             Could not reach {result.failed.length}: {failedNames.slice(0, 8).join(', ')}{failedNames.length > 8 ? ` and ${failedNames.length - 8} more` : ''}.
           </div>
         )}
-        {result.stopped && <Banner tone="coral" title="Sending stopped early">{result.stopped} {result.notTried} {result.notTried === 1 ? 'student was' : 'students were'} not tried.</Banner>}
+        {result.stopped && <Banner tone="coral" title="Sending stopped early">{result.stopped}{result.notTried > 0 ? ` ${result.notTried} ${result.notTried === 1 ? 'student was' : 'students were'} not tried.` : ''}</Banner>}
+        {result.remaining != null && !result.stopped && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--textM)', marginTop: 8 }}>Google will let this sending account send about {result.remaining} more {result.remaining === 1 ? 'email' : 'emails'} today.</div>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
           {result.failed.length > 0 && <Btn tone="blue" small onClick={retryFailed}>Write again for the {result.failed.length} who failed</Btn>}
           <Btn small onClick={() => { setResult(null); setPhase('write') }}>Write another</Btn>
@@ -125,7 +149,7 @@ export default function Broadcast() {
     <>
       {!mentor.canBroadcast && (
         <Banner tone="amber" title="Sending from ELLTPulse is not set up yet">
-          You can still write your message here and copy it, or open it in your email app. To send straight from ELLTPulse, add APPS_SCRIPT_URL and APPS_SCRIPT_SECRET in your hosting settings (see Setup on the Today tab).
+          You can still write your message here and copy it, or open it in your email app. To send straight from ELLTPulse, set up the mailer script (see Setup on the Today tab) and add APPS_SCRIPT_URL and APPS_SCRIPT_SECRET in your hosting settings.
         </Banner>
       )}
 
@@ -176,6 +200,18 @@ export default function Broadcast() {
             <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--textD)', whiteSpace: 'pre-wrap', lineHeight: 1.6, marginTop: 6, overflowWrap: 'anywhere' }}>{preview}</div>
             <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--textM)', marginTop: 8 }}>As {firstName(chosen[0].name)} will see it.</div>
           </div>
+          <details onToggle={e => setShowEmail(e.currentTarget.open)} style={{ ...quietCard, padding: '8px 12px', marginTop: 8 }}>
+            <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>See how it will look in their inbox</summary>
+            {showEmail && mentor.canBroadcast && (
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--textM)', lineHeight: 1.5, marginTop: 8 }}>
+                It arrives from “{mentor.signName ? `${mentor.signName} via ELLTPulse` : 'ELLTPulse'}”.{mentor.replyTo ? ` When a student replies, it goes to ${mentor.replyTo}.` : ''}
+              </div>
+            )}
+            {showEmail && (
+              <iframe title="How the email will look" sandbox="" srcDoc={emailHtml}
+                style={{ display: 'block', width: '100%', height: 560, marginTop: 10, border: '1.5px solid var(--border)', borderRadius: 12, background: '#EEF2F7' }} />
+            )}
+          </details>
         </section>
       )}
 
@@ -196,6 +232,15 @@ export default function Broadcast() {
             </>
           )}
           {!ready && mentor.canBroadcast && <span style={{ fontSize: 12, color: 'var(--textM)', fontWeight: 700 }}>Choose who it is for, then add a subject and a message.</span>}
+        </div>
+      )}
+      {mentor.canBroadcast && phase !== 'confirm' && (
+        <div style={{ marginTop: 14 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <Btn small disabled={!subject.trim() || !message.trim() || test.busy} onClick={() => sendTest('message')}><Mail size={14} aria-hidden="true" /> {test.busy ? 'Sending...' : 'Send myself a test'}</Btn>
+            <Btn small tone="quiet" disabled={test.busy} onClick={() => sendTest('reminder')}>Send myself a sample daily reminder</Btn>
+          </div>
+          {test.note && <div role="status" style={{ fontSize: 12, fontWeight: 700, marginTop: 8, lineHeight: 1.5, color: test.note.tone === 'ok' ? 'var(--greenT)' : 'var(--coralT)' }}>{test.note.text}</div>}
         </div>
       )}
       <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--textM)', marginTop: 12, lineHeight: 1.5 }}>
