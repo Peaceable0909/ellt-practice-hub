@@ -43,7 +43,7 @@ export default function Privacy({ loggedIn, dark, setDark }) {
       <ul style={ul}>
         <li><b>You,</b> always, on your Progress page.</li>
         <li><b>Mentors.</b> A mentor can see your name, email address, study plan, results (including written answers and feedback) and how often you practise. They can write you notes and send you emails. When you sign up the sign-up page tells you this.</li>
-        <li><b>The companies that run the site for us.</b> Supabase stores the database and handles sign-in. Vercel and Cloudflare serve the website and keep ordinary server logs (such as your IP address and the pages you open) to keep the site secure and running. Google provides the AI that gives feedback on writing and speaking (it receives the question and your answer, not your name or email address), sends our emails, and signs you in if you choose Google.</li>
+        <li><b>The companies that run the site for us.</b> Supabase stores the database and handles sign-in. Vercel and Cloudflare serve the website and keep ordinary server logs (such as your IP address and the pages you open) to keep the site secure and running. Google Fonts supplies the site's typefaces, so your browser also asks Google's servers for them whenever a page opens, which shows Google your IP address. Google provides the AI that gives feedback on writing and speaking (it receives the question and your answer, not your name or email address), sends our emails, and signs you in if you choose Google.</li>
         <li><b>Nobody else.</b> We do not sell or rent your information and we do not share it with advertisers.</li>
       </ul>
 
