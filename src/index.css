@@ -102,8 +102,8 @@ body {
   padding-bottom: var(--bottom-nav-h);
 }
 
-/* The top nav needs about 790px; below 820px the bottom bar stays (keep in step with Nav.jsx) */
-@media (min-width: 820px) {
+/* The top nav (five tabs) needs about 860px; below 880px the bottom bar stays (keep in step with Nav.jsx and .det-bar) */
+@media (min-width: 880px) {
   body { padding-bottom: 0; }
 }
 
@@ -276,3 +276,86 @@ input:focus, select:focus, textarea:focus {
   border-color: var(--blue) !important;
   outline: none;
 }
+
+/* Disabled state for .duo-btn (it had none) */
+.duo-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+/* ─── DET PRACTICE ──────────────────────────────────── */
+.det-wrap { max-width: 720px; margin: 0 auto; }
+
+/* Sticky action bar: sits above the mobile bottom nav, at the viewport bottom on desktop */
+.det-bar {
+  position: sticky; bottom: var(--bottom-nav-h); z-index: 40;
+  margin: 22px -16px 0; padding: 12px 16px;
+  background: var(--bg); border-top: 2px solid var(--border);
+  transition: background .2s, border-color .2s;
+}
+@media (min-width: 768px) { .det-bar { margin-left: -24px; margin-right: -24px; padding-left: 24px; padding-right: 24px; } }
+@media (min-width: 880px) { .det-bar { bottom: 0; } }
+.det-bar[data-tone="ok"]  { background: color-mix(in srgb, var(--green) 16%, var(--bg)); border-top-color: var(--green); }
+.det-bar[data-tone="bad"] { background: color-mix(in srgb, var(--coral) 14%, var(--bg)); border-top-color: var(--coral); }
+.det-bar-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+@media (max-width: 479px) { .det-bar-btns { flex-direction: column-reverse; align-items: stretch; } }
+
+/* Gap inputs (Read and Complete, Fill in the Blanks): one underscore slot per missing letter */
+input[type="text"].det-gap {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 800; font-size: .95em; letter-spacing: .2ch;
+  padding: 0 0 2px; margin: 0 1px; border: 0; border-radius: 0;
+  background-color: transparent;
+  background-image: linear-gradient(90deg, var(--textM) 0 82%, transparent 82% 100%);
+  background-size: 1.2ch 2px; background-repeat: repeat-x; background-position: 0 100%;
+  color: var(--blueT); width: auto; min-width: 0; height: 1.45em; line-height: 1;
+  vertical-align: baseline; text-transform: none;
+}
+input[type="text"].det-gap:focus { background-color: color-mix(in srgb, var(--blue) 14%, transparent); border-radius: 4px 4px 0 0; }
+.det-gap-done { font-weight: 800; border-radius: 6px; padding: 0 3px; }
+.det-gap-done.ok  { color: var(--greenT); background: color-mix(in srgb, var(--green) 16%, transparent); }
+.det-gap-done.bad { color: var(--coralT); background: color-mix(in srgb, var(--coral) 14%, transparent); }
+.det-gap-done s { opacity: .75; margin-right: 4px; }
+
+/* Inline dropdowns inside a paragraph (Interactive Reading) */
+select.det-sel {
+  width: auto; display: inline-block; vertical-align: baseline;
+  padding: 3px 8px; margin: 0 2px; min-height: 34px; max-width: 100%;
+  border-radius: 10px; font-weight: 800; font-size: .95em; color: var(--blueT);
+  border-color: var(--blueBdr);
+}
+select.det-sel.ok  { color: var(--greenT); border-color: var(--green); background: color-mix(in srgb, var(--green) 14%, var(--bg2)); }
+select.det-sel.bad { color: var(--coralT); border-color: var(--coral); background: color-mix(in srgb, var(--coral) 12%, var(--bg2)); }
+
+/* Tap-to-highlight words */
+button.det-w {
+  font: inherit; color: inherit; background: none; border: 0; padding: 1px 1px; margin: 0;
+  border-radius: 4px; cursor: pointer; line-height: inherit; text-align: inherit;
+}
+button.det-w:hover:not(:disabled) { background: var(--blueBg); }
+button.det-w:disabled { cursor: default; }
+button.det-w.sel    { background: color-mix(in srgb, var(--blue) 30%, transparent); }
+button.det-w.anchor { box-shadow: inset 0 -3px 0 var(--blue); }
+button.det-w.key    { background: color-mix(in srgb, var(--green) 32%, transparent); }
+button.det-w.miss   { background: color-mix(in srgb, var(--coral) 24%, transparent); }
+
+/* Read and Select: five-second bar */
+@keyframes det-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.det-timebar { height: 8px; border-radius: 99px; background: var(--bg3); overflow: hidden; }
+.det-timebar > i { display: block; height: 100%; background: var(--amber); transform-origin: left; animation: det-shrink 5s linear forwards; }
+
+/* Recording and speaking indicators */
+@keyframes det-rec { 0% { box-shadow: 0 0 0 0 rgba(255,75,75,.55); } 100% { box-shadow: 0 0 0 18px rgba(255,75,75,0); } }
+.det-rec { animation: det-rec 1.3s ease-out infinite; }
+@keyframes det-eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+.det-eq { display: inline-flex; align-items: flex-end; height: 22px; gap: 3px; }
+.det-eq i { display: block; width: 4px; height: 100%; border-radius: 2px; background: var(--blue); transform-origin: bottom; animation: det-eq .9s ease-in-out infinite; }
+.det-eq i:nth-child(2) { animation-delay: .15s; }
+.det-eq i:nth-child(3) { animation-delay: .3s; }
+.det-eq i:nth-child(4) { animation-delay: .45s; }
+@keyframes det-spin { to { transform: rotate(360deg); } }
+.det-spin { animation: det-spin .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .det-rec, .det-eq i { animation: none; } }
+
+/* Native <details> used for tips and scored examples */
+details.det-more > summary { cursor: pointer; font-weight: 800; font-size: 13px; list-style: none; display: flex; align-items: center; gap: 8px; min-height: 40px; }
+details.det-more > summary::-webkit-details-marker { display: none; }
+details.det-more[open] > summary .det-chev { transform: rotate(180deg); }
+.det-chev { transition: transform .2s; flex-shrink: 0; }

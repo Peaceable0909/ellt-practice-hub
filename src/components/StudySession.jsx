@@ -10,7 +10,7 @@ import WritingHub from './Practice/WritingHub'
 import SpeakingHub from './Practice/SpeakingHub'
 import MockTests from './MockTests'
 import { metaFor } from './PlanBits'
-import { isTestResult } from '../lib/skillStats'
+import { isTestResult, isDETResult } from '../lib/skillStats'
 
 // Every test, by skill. Listening and reading tasks run in TestTaker (resolved from the
 // plan's testId); writing and speaking tasks open the same testId inside their hubs; the
@@ -415,7 +415,7 @@ function ReviewSession({ task, results, onTaskComplete }) {
   const RICON = { listening:Headphones, reading:BookOpen, writing:PenLine, speaking:Mic }
 
   const recent = (results || [])
-    .filter(r => r.test_id !== 'daily_challenge' && r.test_id !== 'vocab_daily' && ['listening','reading','writing','speaking'].includes(r.skill))
+    .filter(r => r.test_id !== 'daily_challenge' && r.test_id !== 'vocab_daily' && !isDETResult(r) && ['listening','reading','writing','speaking'].includes(r.skill))
     .slice(0, 3)
 
   return (
@@ -500,7 +500,8 @@ function SessionGrade({ session, allResults, tasks, upNext, onContinue, onViewPl
     const matchesId = taskTestIds.includes(r.test_id)
     const matchesSkill = looseSkills.includes(r.skill) && r.test_id !== 'daily_challenge' && !r.is_mock
     const matchesMock = hasMock && r.is_mock
-    return isToday && (matchesId || matchesSkill || matchesMock)
+    // DET practice has its own scale and no ELLT test behind it, so it never counts toward a plan session
+    return isToday && !isDETResult(r) && (matchesId || matchesSkill || matchesMock)
   })
   // Dedupe by test_id — keep latest
   const seen = new Set()

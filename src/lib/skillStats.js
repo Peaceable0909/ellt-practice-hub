@@ -10,7 +10,13 @@ export const SKILL_LABELS = { listening: 'Listening', reading: 'Reading', writin
  * is a 5-question quiz stored under skill 'listening' that only lives in memory (it is never
  * saved), so counting it would make the stats flip on reload. Vocab drills use skill 'vocab'.
  */
-export const isTestResult = r => SKILLS.includes(r.skill) && r.test_id !== 'daily_challenge'
+export const isTestResult = r => SKILLS.includes(r.skill) && r.test_id !== 'daily_challenge' && !isDETResult(r)
+
+/**
+ * A Duolingo English Test practice result (test_id "det:<question type>:<session>"). DET practice
+ * has its own scoring scale, so it stays out of the ELLT band averages and is summarised on the DET page.
+ */
+export const isDETResult = r => typeof r?.test_id === 'string' && r.test_id.startsWith('det:')
 
 /** Average band (1 d.p.) over the rows that carry a band_score, else null. */
 export function averageBand(rows = []) {
@@ -37,7 +43,7 @@ export function averagePct(rows = []) {
  */
 export function skillScores(results = []) {
   return SKILLS.map(skill => {
-    const rows = results.filter(r => r.skill === skill && r.test_id !== 'daily_challenge')
+    const rows = results.filter(r => r.skill === skill && r.test_id !== 'daily_challenge' && !isDETResult(r))
     const band = averageBand(rows)
     const pct = averagePct(rows)
     return { skill, count: rows.length, band, pct, score: band != null ? (band / 9) * 100 : pct }

@@ -8,6 +8,7 @@ import { LISTENING, LISTENING_IELTS, LISTENING_CAM17_T1, LISTENING_CAM17_T2,
          LISTENING_CAM17_T3, LISTENING_CAM17_T4, LISTENING_CAM17_EXTRA } from '../data/listening'
 import { READING, READING_IELTS } from '../data/reading'
 import { skillScores, lowestSkill, highestSkill, formatSkillScore, averageBand, averagePct, isTestResult } from '../lib/skillStats'
+import { detStats } from '../lib/det/stats'
 
 const ALL_L = [...LISTENING, ...(LISTENING_IELTS||[]), ...(LISTENING_CAM17_T1||[]),
   ...(LISTENING_CAM17_T2||[]), ...(LISTENING_CAM17_T3||[]), ...(LISTENING_CAM17_T4||[]),
@@ -470,6 +471,8 @@ export default function Progress({ results = [], loading, streak = 0 }) {
   // Real test attempts only. Vocab drills and the Daily Challenge are local-only rows that vanish
   // on reload, so counting them would make every total here jump back after a refresh.
   const tests = useMemo(() => results.filter(isTestResult), [results])
+  // Duolingo English Test practice is scored on its own scale, so it is summarised on the DET page
+  const det = useMemo(() => detStats(results), [results])
   const bySkill = useMemo(() => ({
     listening: tests.filter(r => r.skill === 'listening'),
     reading:   tests.filter(r => r.skill === 'reading'),
@@ -501,6 +504,13 @@ export default function Progress({ results = [], loading, streak = 0 }) {
           {tests.length} tests completed across all skills
         </div>
       </div>
+
+      {det.sessions > 0 && (
+        <Link to="/det" style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:10, marginBottom:16, padding:'12px 14px', borderRadius:14, border:'2px solid var(--border)', borderBottom:'3px solid var(--borderB)', background:'var(--bg2)', textDecoration:'none', color:'var(--text)' }}>
+          <span style={{ fontSize:13, fontWeight:800 }}>DET practice: {det.sessions} {det.sessions === 1 ? 'session' : 'sessions'}<span style={{ display:'block', fontSize:12, fontWeight:600, color:'var(--textM)', marginTop:2 }}>Scored separately from your ELLT results.</span></span>
+          <span style={{ fontSize:12, fontWeight:900, color:'var(--blueT)', whiteSpace:'nowrap' }}>Open DET →</span>
+        </Link>
+      )}
 
       {/* Tabs */}
       <div style={{ display:'flex', gap:6, marginBottom:18, overflowX:'auto', paddingBottom:4 }}>
