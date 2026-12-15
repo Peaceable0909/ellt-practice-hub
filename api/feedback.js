@@ -1,56 +1,101 @@
-// Vercel Edge Function — Gemini AI proxy
-// Supports both text-only and multimodal (images) requests
+// Vercel Edge Function — Gemini AI proxy for exam feedback.
+//
+// Protections (this endpoint spends real money, so it must not be open):
+//   1. Requires a signed-in user (Supabase access token in the Authorization header).
+//   2. Per-user rate limit (best-effort, in-memory per edge instance).
+//   3. Hard caps on prompt length, image count, image size and MIME type.
+//   4. No wildcard CORS — the app calls this from its own origin only.
+//
+// Env: GEMINI_API_KEY, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY,
+//      optional GEMINI_MODEL (default gemini-2.0-flash),
+//      optional FEEDBACK_DAILY_LIMIT (default 40 requests / user / day).
 
 export const config = { runtime: 'edge' }
 
-export default async function handler(req) {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' } })
+const MAX_PROMPT_CHARS = 12000
+const MAX_IMAGES       = 3
+const MAX_IMAGE_B64    = 5_000_000 // ~3.7 MB of binary per image
+const ALLOWED_MIME     = new Set(['image/jpeg', 'image/png', 'image/webp'])
+
+// userId -> { day, count }. Resets on cold start; this is a brake, not a ledger.
+const usage = new Map()
+
+function json(status, text, extra = {}) {
+  return new Response(
+    JSON.stringify({ ...extra, content: [{ type: 'text', text }] }),
+    { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+  )
+}
+
+async function getUserId(req) {
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
+  if (!token) return null
+  try {
+    const res = await fetch(`${process.env.VITE_SUPABASE_URL}/auth/v1/user`, {
+      headers: { Authorization: `Bearer ${token}`, apikey: process.env.VITE_SUPABASE_ANON_KEY },
+    })
+    if (!res.ok) return null
+    const user = await res.json()
+    return user?.id || null
+  } catch {
+    return null // can't verify -> deny
   }
-  if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
+}
+
+function overLimit(userId) {
+  const limit = Number(process.env.FEEDBACK_DAILY_LIMIT) || 40
+  const day = new Date().toISOString().slice(0, 10)
+  const u = usage.get(userId)
+  if (!u || u.day !== day) { usage.set(userId, { day, count: 1 }); return false }
+  if (u.count >= limit) return true
+  u.count++
+  return false
+}
+
+export default async function handler(req) {
+  if (req.method !== 'POST') return json(405, 'Method not allowed.', { error: 'method_not_allowed' })
+  if (!process.env.GEMINI_API_KEY) return json(500, 'Feedback is not configured.', { error: 'not_configured' })
+
+  const userId = await getUserId(req)
+  if (!userId) return json(401, 'Please sign in to get AI feedback.', { error: 'unauthorized' })
+  if (overLimit(userId)) return json(429, 'Daily AI feedback limit reached. Try again tomorrow.', { error: 'rate_limited' })
+
+  let body
+  try { body = await req.json() } catch { return json(400, 'Invalid request.', { error: 'bad_json' }) }
+
+  const text = body?.messages?.[0]?.content
+  if (typeof text !== 'string' || !text.trim()) return json(400, 'Nothing to grade.', { error: 'empty' })
+  if (text.length > MAX_PROMPT_CHARS) return json(413, 'That text is too long to grade.', { error: 'too_long' })
+
+  const images = Array.isArray(body.images) ? body.images : []
+  if (images.length > MAX_IMAGES) return json(413, `Upload at most ${MAX_IMAGES} images.`, { error: 'too_many_images' })
+
+  const parts = []
+  for (const img of images) {
+    const mime = img?.mimeType || 'image/jpeg'
+    if (!ALLOWED_MIME.has(mime) || typeof img?.data !== 'string' || img.data.length > MAX_IMAGE_B64) {
+      return json(400, 'Unsupported or oversized image.', { error: 'bad_image' })
+    }
+    parts.push({ inline_data: { mime_type: mime, data: img.data } })
+  }
+  parts.push({ text })
 
   try {
-    const body = await req.json()
-    const { messages, images } = body
-
-    // Build Gemini parts — text + optional images
-    const parts = []
-
-    // Add images first if provided (handwriting upload)
-    if (images && images.length > 0) {
-      for (const img of images) {
-        parts.push({
-          inline_data: {
-            mime_type: img.mimeType || 'image/jpeg',
-            data: img.data  // base64 string
-          }
-        })
-      }
-    }
-
-    // Add text prompt
-    const textContent = messages?.[0]?.content || ''
-    if (textContent) parts.push({ text: textContent })
-
+    const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash'
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // Key in a header, not the URL, so it never lands in logs.
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
         body: JSON.stringify({ contents: [{ parts }] }),
       }
     )
-
     const data = await response.json()
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No feedback generated.'
-
-    return new Response(JSON.stringify({ content: [{ type: 'text', text }] }), {
-      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
-    })
-  } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
-    })
+    const out = data.candidates?.[0]?.content?.parts?.[0]?.text
+    if (!response.ok || !out) return json(502, 'The AI service could not grade this. Please try again.', { error: 'upstream' })
+    return json(200, out)
+  } catch {
+    return json(502, 'The AI service could not be reached. Please try again.', { error: 'upstream' })
   }
 }

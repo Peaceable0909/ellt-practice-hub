@@ -26,7 +26,7 @@ function buildEmail({ name, email, dayNum, totalDays, morningTime, eveningTime, 
   if (dayNum === 1)    { headline = `Your journey starts today, ${name}!`; sub = `Day 1 of ${totalDays} — every expert was once a beginner.` }
   else if (pct >= 75)  { headline = `You're almost there, ${name}!`; sub = `Only ${daysLeft} days left — you've come too far to stop now.` }
   else if (pct >= 50)  { headline = `Halfway through, ${name}!`; sub = `${dayNum} days done, ${daysLeft} to go. Keep going!` }
-  else                 { headline = `Good morning, ${name}!`; sub = `Day ${dayNum} of your ${periodLabel} Oxford ELLT plan.` }
+  else                 { headline = `Good morning, ${name}!`; sub = `Day ${dayNum} of your ${periodLabel} ELLT plan.` }
 
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/></head>
 <body style="margin:0;padding:0;background:#F7F7F7;font-family:Arial,sans-serif;">
@@ -36,7 +36,7 @@ function buildEmail({ name, email, dayNum, totalDays, morningTime, eveningTime, 
 
 <tr><td style="background:#58CC02;border-radius:16px 16px 0 0;padding:24px 28px;text-align:center;border-bottom:4px solid #46A302;">
   <div style="font-size:28px;font-weight:900;color:#fff;letter-spacing:-0.5px;">ELLTPulse</div>
-  <div style="font-size:13px;color:rgba(255,255,255,0.85);">Oxford ELLT Practice Hub</div>
+  <div style="font-size:13px;color:rgba(255,255,255,0.85);">English exam practice</div>
 </td></tr>
 
 <tr><td style="background:#ffffff;padding:24px 28px;border:2px solid #E5E5E5;border-top:none;">
@@ -118,8 +118,8 @@ function buildEmail({ name, email, dayNum, totalDays, morningTime, eveningTime, 
 }
 
 export default async function handler(req) {
-  const APPS_SCRIPT_URL    = process.env.APPS_SCRIPT_URL    || 'https://script.google.com/macros/s/AKfycbwzfw0WRP3EFiQivv7-jF021Dxm5nOjZRbpXB5QFCBf5jQBrKJZgXN52N_fUl5OEvzz/exec'
-  const APPS_SCRIPT_SECRET = process.env.APPS_SCRIPT_SECRET || 'WR-2026-hub-secret'
+  const APPS_SCRIPT_URL    = process.env.APPS_SCRIPT_URL
+  const APPS_SCRIPT_SECRET = process.env.APPS_SCRIPT_SECRET
   const SB_URL     = process.env.VITE_SUPABASE_URL
   const SB_KEY     = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY
   const authHeader = req.headers.get('authorization')
@@ -130,6 +130,9 @@ export default async function handler(req) {
   }
   if (authHeader !== `Bearer ${secret}`) {
     return new Response('Unauthorized', { status: 401 })
+  }
+  if (!APPS_SCRIPT_URL || !APPS_SCRIPT_SECRET) {
+    return new Response('APPS_SCRIPT_URL / APPS_SCRIPT_SECRET not configured on server', { status: 500 })
   }
   if (!SB_URL || !SB_KEY) {
     return new Response('Missing Supabase env vars', { status: 500 })

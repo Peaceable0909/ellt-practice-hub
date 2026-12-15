@@ -26,7 +26,7 @@ export default function ListeningHub({ results, addResult, userId, selectedId, o
           {ALL_LISTENING.length} Listening Tests
         </div>
         <p style={{ fontSize: 12, color: 'var(--textM)', fontWeight: 600 }}>
-          Oxford ELLT and IELTS Academic tests with real audio recordings.
+          ELLT and IELTS Academic practice tests with audio.
         </p>
       </div>
 

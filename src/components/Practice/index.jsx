@@ -59,7 +59,7 @@ export default function Practice({ results, addResult, userId }) {
 
       <div style={{ marginBottom: 18 }}>
         <h2 style={{ fontSize: 20, fontWeight: 900, color: 'var(--text)', marginBottom: 4 }}>Practice Hub</h2>
-        <p style={{ color: 'var(--textM)', fontSize: 13, fontWeight: 600 }}>Real Oxford ELLT + IELTS tests — all content inline, no PDFs.</p>
+        <p style={{ color: 'var(--textM)', fontSize: 13, fontWeight: 600 }}>ELLT and IELTS practice tests — all content inline, no PDFs.</p>
       </div>
 
       {/* Out of the way while a test is open */}

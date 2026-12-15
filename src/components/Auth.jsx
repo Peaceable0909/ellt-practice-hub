@@ -107,7 +107,7 @@ export default function Auth({ isPasswordRecovery }) {
         <div style={{ textAlign: 'center', marginBottom: 28 }}>
           <div style={{ width: 56, height: 56, borderRadius: 16, margin: '0 auto 12px', background: 'var(--green)', border: '4px solid var(--greenD)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 24, color: '#fff' }}>E</div>
           <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text)' }}>ELLTPulse</div>
-          <div style={{ fontSize: 13, color: 'var(--textM)', fontWeight: 600, marginTop: 3 }}>Oxford ELLT Practice Hub</div>
+          <div style={{ fontSize: 13, color: 'var(--textM)', fontWeight: 600, marginTop: 3 }}>English exam practice</div>
         </div>
 
         {/* Card */}
@@ -193,6 +193,7 @@ export default function Auth({ isPasswordRecovery }) {
 
         <div style={{ textAlign:'center', marginTop:14, fontSize:12, color:'var(--textD)', fontWeight:600 }}>
           Your progress is saved securely to your account
+          <div style={{ marginTop: 6, fontWeight: 500 }}>Independent study tool — not affiliated with Oxford, Cambridge, IELTS or any exam board.</div>
         </div>
       </div>
     </div>

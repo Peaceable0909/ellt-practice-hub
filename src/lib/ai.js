@@ -1,13 +1,24 @@
+import { supabase } from './supabase'
+
 /**
- * Calls the /api/feedback Vercel serverless function which proxies to Anthropic.
- * The API key is never exposed in the browser.
+ * POST to /api/feedback (Vercel edge function -> Gemini) with the signed-in
+ * user's token. The endpoint rejects anonymous callers. The AI key never
+ * reaches the browser. Returns the raw Response.
  */
-export async function getAIFeedback(messages) {
-  const res = await fetch('/api/feedback', {
+export async function postFeedback(body) {
+  const { data: { session } } = await supabase.auth.getSession()
+  return fetch('/api/feedback', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages }),
+    headers: {
+      'Content-Type': 'application/json',
+      ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+    },
+    body: JSON.stringify(body),
   })
+}
+
+export async function getAIFeedback(messages) {
+  const res = await postFeedback({ messages })
   if (!res.ok) throw new Error(`API error: ${res.status}`)
   const data = await res.json()
   return data?.content?.[0]?.text || 'No feedback generated.'

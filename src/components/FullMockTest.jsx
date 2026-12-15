@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { saveResult } from '../lib/supabase'
+import { postFeedback } from '../lib/ai'
 import { LISTENING } from '../data/listening'
 import { READING } from '../data/reading'
 import { WRITING } from '../data/writing'
@@ -542,12 +543,9 @@ function ScoringPhase({ mock, listeningAnswers, readingAnswers, writingText, spe
       // 3. AI score writing
       let wBand = 6.0
       try {
-        const wRes = await fetch('/api/feedback', {
-          method:'POST', headers:{'Content-Type':'application/json'},
-          body: JSON.stringify({ messages:[{ role:'user', content:
+        const wRes = await postFeedback({ messages:[{ role:'user', content:
             `You are an Oxford ELLT examiner. Score this essay for the prompt: "${mock.writing.task}"\n\nEssay:\n${writingText}\n\nReply with ONLY a JSON object: {"band":"B2","score":65,"comment":"one sentence"}`
           }]})
-        })
         const wData = await wRes.json()
         const wText = wData.content?.[0]?.text || ''
         const wJson = JSON.parse(wText.replace(/```json|```/g,'').trim())
@@ -560,12 +558,9 @@ function ScoringPhase({ mock, listeningAnswers, readingAnswers, writingText, spe
       // 4. AI score speaking
       let sBand = 6.0
       try {
-        const sRes = await fetch('/api/feedback', {
-          method:'POST', headers:{'Content-Type':'application/json'},
-          body: JSON.stringify({ messages:[{ role:'user', content:
+        const sRes = await postFeedback({ messages:[{ role:'user', content:
             `You are an Oxford ELLT speaking examiner. Score this transcribed spoken response for the topic: "${mock.speaking.task}"\n\nTranscript:\n${speakingTranscript}\n\nReply with ONLY a JSON object: {"band":"B2","score":65,"comment":"one sentence"}`
           }]})
-        })
         const sData = await sRes.json()
         const sText = sData.content?.[0]?.text || ''
         const sJson = JSON.parse(sText.replace(/```json|```/g,'').trim())

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { SPEAKING, SPEAKING_IELTS } from '../../data/speaking'
 import { saveResult } from '../../lib/supabase'
+import { postFeedback } from '../../lib/ai'
 import { Card, Chip, FeedbackBlock } from '../ui'
 import useTestSelection, { activateProps } from './useTestSelection'
 import { Mic, MicOff, ChevronLeft, Square, Clock, CheckCircle, BookOpen } from 'lucide-react'
@@ -247,11 +248,7 @@ IMPROVE:
 SAMPLE PHRASE: "[Give one example sentence they could have used to sound more natural/academic]"
 EXAMINER TIP: [One actionable tip for ELLT Stage 2 — 2 sentences max]`
 
-  const res = await fetch('/api/feedback', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: [{ role: 'user', content: prompt }] })
-  })
+  const res = await postFeedback({ messages: [{ role: 'user', content: prompt }] })
   const data = await res.json()
   return data.content?.[0]?.text || 'Could not generate feedback.'
 }
