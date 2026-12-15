@@ -1,17 +1,18 @@
 import { CalendarCheck, Dumbbell, ClipboardList, TrendingUp,
          Flame, Zap, Sun, Moon, LogOut, User, ChevronDown,
-         Calendar, ShieldCheck } from 'lucide-react'
+         Calendar, ShieldCheck, Languages } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { signOut } from '../lib/supabase'
 
-// The four destinations, same order in the desktop top nav and the mobile bottom bar.
+// The five destinations, same order in the desktop top nav and the mobile bottom bar.
 // NavLink matches by path prefix, so Today stays highlighted on /today/plan,
 // /today/plan/edit and /today/session/... and Practice on /practice/:skill.
 const NAV_ITEMS = [
   { to: '/today',    icon: CalendarCheck, label: 'Today'    },
   { to: '/practice', icon: Dumbbell,      label: 'Practice' },
   { to: '/mock',     icon: ClipboardList, label: 'Mock'     },
+  { to: '/det',      icon: Languages,     label: 'DET'      },
   { to: '/progress', icon: TrendingUp,    label: 'Progress' },
 ]
 
@@ -157,13 +158,13 @@ export default function Nav({ dark, setDark, user, profile, results = [], streak
         .hide-mobile { display: inline-flex; }
         .show-mobile-only { display: none; }
         .bottom-nav { display: flex; }
-        /* The top nav needs about 790px, so the bottom bar stays until 820px (keep in step with index.css) */
-        @media (min-width: 820px) {
+        /* The top nav needs about 860px, so the bottom bar stays until 880px (keep in step with index.css) */
+        @media (min-width: 880px) {
           .hide-mobile { display: inline-flex !important; }
           .show-mobile-only { display: none !important; }
           .bottom-nav { display: none !important; }
         }
-        @media (max-width: 819px) {
+        @media (max-width: 879px) {
           .hide-mobile { display: none !important; }
           .show-mobile-only { display: flex !important; }
         }

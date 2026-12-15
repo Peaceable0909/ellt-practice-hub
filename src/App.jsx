@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { supabase, loadResults, onAuthChange, getProfile } from './lib/supabase'
 import Auth from './components/Auth'
@@ -12,6 +12,9 @@ import Progress from './components/Progress'
 import Admin from './components/Admin'
 import SessionReminder from './components/SessionReminder'
 import { useScheduleStore, ScheduleProvider } from './lib/useSchedule'
+
+// The DET practice area loads on first visit, so it adds nothing to the first page load
+const DET = lazy(() => import('./components/DET'))
 
 // Redirect that keeps ?query and #hash so Supabase auth callbacks
 // (#access_token=..., ?code=...) survive the hop to the landing route.
@@ -130,6 +133,11 @@ export default function App() {
           <Route path="/today/session/:dayNum/:slot" element={<TodaySession {...sharedProps} />} />
           <Route path="/practice/:skill?/:testId?" element={<Practice {...sharedProps} />} />
           <Route path="/mock" element={<MockTests {...sharedProps} />} />
+          <Route path="/det/:type?" element={
+            <Suspense fallback={<div className="app-container" style={{ textAlign: 'center', color: 'var(--textM)', fontWeight: 700, fontSize: 14, paddingTop: 60 }}>Loading DET practice…</div>}>
+              <DET {...sharedProps} />
+            </Suspense>
+          } />
           <Route path="/progress" element={<Progress {...sharedProps} loading={loadingResults} streak={scheduleStore.streak} />} />
           {/* Plan used to be a top-level tab; keep old links and bookmarks working */}
           <Route path="/plan" element={<RedirectTo to="/today/plan" />} />
