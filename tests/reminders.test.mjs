@@ -31,7 +31,7 @@ let backend, realFetch
 const saved = {}
 function boot(over = {}, data = {}) {
   const base = { CRON_SECRET: 'cron-secret', VITE_SUPABASE_URL: URL_BASE, VITE_SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, APPS_SCRIPT_URL: GAS_URL, APPS_SCRIPT_SECRET: 'gas-secret-xyz', SITE_URL: 'https://learn.example.org', EMAIL_REPLY_TO: undefined }
-  for (const k of Object.keys(base)) if (!(k in saved)) saved[k] = process.env[k]
+  for (const k of [...Object.keys(base), ...Object.keys(over)]) if (!(k in saved)) saved[k] = process.env[k]   // everything a test touches is put back
   for (const [k, v] of Object.entries({ ...base, ...over })) { if (v === undefined) delete process.env[k]; else process.env[k] = v }
   backend = makeBackend({ schedules, results, profiles, ...data })
   globalThis.fetch = backend.fetch
@@ -90,6 +90,15 @@ test('names are first names only and are escaped; links use SITE_URL', async () 
   assert.equal(amina.replyTo, undefined)
   boot({ EMAIL_REPLY_TO: 'hello@example.org' }); await run()
   assert.equal(backend.mail[0].replyTo, 'hello@example.org')
+})
+
+test('without SITE_URL the morning job links to the original address, not to wherever it was called from or to an unconnected domain', async () => {
+  boot({ SITE_URL: undefined, VERCEL_PROJECT_PRODUCTION_URL: 'www.parked.example' })
+  await run()   // the request says app.test
+  const amina = backend.mail.find(m => m.to[0] === 'amina@example.com')
+  assert.match(amina.html, /src="https:\/\/ellt-practice-hub\.vercel\.app\/brand\/mascot-email\.png"/)
+  assert.match(amina.html, /href="https:\/\/ellt-practice-hub\.vercel\.app\/today"/)
+  assert.ok(!amina.html.includes('parked.example') && !amina.html.includes('app.test'))
 })
 
 test('database requests are scoped to the people being emailed, not the whole table', async () => {

@@ -25,7 +25,7 @@ import { summarizeStudent, attentionScore, dayKey, shiftDay, cleanMentorNote, is
 import { detStats } from '../src/lib/det/stats.js'
 import { sendMail, PROBLEM_TEXT } from '../src/lib/mailer.js'
 import { mentorMessage, sampleReminder } from '../src/lib/email/templates.js'
-import { siteOrigin, displayName, firstName, FALLBACK_SITE } from '../src/lib/email/brand.js'
+import { siteOrigin, cleanOrigin, displayName, firstName } from '../src/lib/email/brand.js'
 
 export const config = { runtime: 'edge' }
 
@@ -77,8 +77,8 @@ async function caller(req, e) {
   }
 }
 
-// True once SITE_URL (or Vercel's production address) says where links in emails should go.
-const siteIsSet = () => siteOrigin(process.env, '') !== FALLBACK_SITE
+// True once SITE_URL says where links in emails should go.
+const siteIsSet = () => !!cleanOrigin(process.env.SITE_URL)
 
 const isMentor = u => !!u && u.confirmed && mentorEmails().includes(u.email)
 

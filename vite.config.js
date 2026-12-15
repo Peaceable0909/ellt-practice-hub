@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { FALLBACK_SITE } from './src/lib/email/brand.js'
 
-// The public address of the site, once it is known: SITE_URL (set it when you connect your own domain),
-// or the production address Vercel already provides. Social previews and the canonical link need an
-// absolute address, so those tags are only added when this is set. Nothing breaks without it.
+// The public address of the site: SITE_URL, which you set when you connect your own domain. Vercel's own
+// "production domain" variable is not used on purpose, because it also names a domain that was added to the
+// project but not pointed at the site yet. Without SITE_URL there is no canonical link, and the share image
+// comes from the original Vercel address so that shared links still get a preview.
 function publicOrigin(env = process.env) {
-  const raw = String(env.SITE_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '')).trim().replace(/\/+$/, '')
+  const raw = String(env.SITE_URL || '').trim().replace(/\/+$/, '')
   return /^https:\/\/[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{2,5})?$/i.test(raw) ? raw : ''
 }
 
@@ -14,15 +16,17 @@ function siteTags() {
     name: 'ellt-site-tags',
     transformIndexHtml() {
       const origin = publicOrigin()
-      if (!origin) return []
+      const image = `${origin || FALLBACK_SITE}/og-image.jpg`
       return [
-        { tag: 'link', attrs: { rel: 'canonical', href: `${origin}/` }, injectTo: 'head' },
-        { tag: 'meta', attrs: { property: 'og:url', content: `${origin}/` }, injectTo: 'head' },
-        { tag: 'meta', attrs: { property: 'og:image', content: `${origin}/og-image.jpg` }, injectTo: 'head' },
+        ...(origin ? [
+          { tag: 'link', attrs: { rel: 'canonical', href: `${origin}/` }, injectTo: 'head' },
+          { tag: 'meta', attrs: { property: 'og:url', content: `${origin}/` }, injectTo: 'head' },
+        ] : []),
+        { tag: 'meta', attrs: { property: 'og:image', content: image }, injectTo: 'head' },
         { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' }, injectTo: 'head' },
         { tag: 'meta', attrs: { property: 'og:image:height', content: '630' }, injectTo: 'head' },
         { tag: 'meta', attrs: { property: 'og:image:alt', content: 'ELLTPulse: free English exam practice' }, injectTo: 'head' },
-        { tag: 'meta', attrs: { name: 'twitter:image', content: `${origin}/og-image.jpg` }, injectTo: 'head' },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: image }, injectTo: 'head' },
       ]
     },
   }

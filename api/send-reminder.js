@@ -89,7 +89,7 @@ export default async function handler(req) {
       }
     }
 
-    const origin = siteOrigin(process.env, req.url)
+    const origin = siteOrigin(process.env)   // no visitor on a scheduled job: SITE_URL, else the original Vercel address
     const replyTo = validEmail((process.env.EMAIL_REPLY_TO || '').trim()) ? process.env.EMAIL_REPLY_TO.trim() : undefined
     const messages = [], owners = []
     for (const { s, plan } of due) {

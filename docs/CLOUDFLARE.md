@@ -21,7 +21,7 @@ Button names in the Cloudflare dashboard change now and then. If a label below i
 6. Under **Build variables and secrets** add the two values the website is built with. They apply to the build only:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
-   - `SITE_URL` (optional, your final address such as `https://practice.yourdomain.com`; it gives shared links a preview image)
+   - `SITE_URL` (optional until your domain opens the site; your final address such as `https://practice.yourdomain.com`; it sets the canonical link and makes shared-link previews use your own address)
 7. Save and deploy. After a minute or two you get a test address like `https://ellt-practice-hub.<your-name>.workers.dev`.
 
 If the build complains about the Node version, add a build variable `NODE_VERSION` = `20`.
