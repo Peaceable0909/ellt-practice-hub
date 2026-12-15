@@ -1,6 +1,6 @@
 # Moving ELLTPulse to Cloudflare
 
-The app can run on Cloudflare as a single Worker: the website, the `/api/*` routes and the daily reminder job in one place. The same code still runs on Vercel, so you can switch back at any time. Nothing changes for students until you point your domain at the new Worker (step 5).
+The app can run on Cloudflare as a single Worker: the website, the `/api/*` routes and the daily reminder job in one place. The same code still runs on Vercel, so you can switch back at any time. Nothing changes for students until you point your domain at the new Worker (step 4).
 
 Button names in the Cloudflare dashboard change now and then. If a label below is slightly different, look for the closest one.
 
@@ -11,6 +11,8 @@ Button names in the Cloudflare dashboard change now and then. If a label below i
 - Never paste a key or secret into a chat, an issue or the code. You copy values from one dashboard straight into another.
 - If Vercel will not show you a value (it hides ones marked "Sensitive"), get a fresh one from its source: Supabase (Project Settings, API), Google AI Studio (API keys).
 
+**Bought the domain somewhere else?** Cloudflare dashboard → **Add a domain** → type it in → pick the **Free** plan. Cloudflare shows two nameserver addresses. At the company where you bought the domain, replace its nameservers with those two, then press **Check nameservers** in Cloudflare. It can take a few minutes up to a day to show **Active**. A domain bought through Cloudflare is already Active.
+
 ## 1. Create the Worker from GitHub
 
 1. Cloudflare dashboard → **Workers & Pages** → **Create** → connect GitHub (**Import a repository**) and pick `ellt-practice-hub`.
@@ -18,10 +20,14 @@ Button names in the Cloudflare dashboard change now and then. If a label below i
 3. **Production branch:** `main`.
 4. **Build command:** `npm run build`
 5. **Deploy command:** `npx wrangler deploy` (the default).
-6. Under **Build variables and secrets** add the two values the website is built with. They apply to the build only:
+6. Under **Build variables and secrets** add the values the website is built with. They apply to the build only:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
-   - `SITE_URL` (optional until your domain opens the site; your final address such as `https://practice.yourdomain.com`; it sets the canonical link and makes shared-link previews use your own address)
+   - `SITE_URL` (optional until your domain opens the site; your final address such as `https://practice.yourdomain.com`, with no slash at the end). It sets the canonical link, writes `sitemap.xml`, and makes shared-link previews load the picture from your own address. Until it is set, previews fetch the picture from the old Vercel address, so **set it before you retire Vercel**.
+   - `VITE_CONTACT_EMAIL` (optional): the address the Privacy page shows. Until it is set the page says the address is being set up.
+   - `VITE_SPONSOR_URL` and `VITE_SPONSOR_TITLE` (optional, both needed): switch on the sponsored link. See [GAME.md](GAME.md).
+
+   These are baked into the website when it is built, so after you change one, run a new build (Deployments → Retry build, or push any small commit) or nothing changes.
 7. Save and deploy. After a minute or two you get a test address like `https://ellt-practice-hub.<your-name>.workers.dev`.
 
 If the build complains about the Node version, add a build variable `NODE_VERSION` = `20`.
@@ -56,14 +62,18 @@ Open the `workers.dev` address and check:
 - A listening test plays its audio and you can skip around in it.
 - Writing feedback works (this uses `GEMINI_API_KEY`).
 - The mentor area opens and shows your students.
+- `/play` opens without logging in and you can finish a Daily 5. `/privacy` opens.
+- Paste your `/play` link into a WhatsApp chat with yourself. A card with the picture should appear. (Previews need the `SITE_URL` build variable from step 1, and a link from your real domain rather than `workers.dev` is the true test, so repeat this in step 5.)
 
 ## 4. Connect your domain
 
 1. Cloudflare → **DNS** → **Records**. Delete any old record for the name you will use (for example the CNAME or A record that points at Vercel). Cloudflare refuses to attach a Worker to a name that already has a CNAME.
-2. **Worker → Settings → Domains & Routes → Add → Custom domain.** Enter your domain, then add the `www` version too if you want it. Cloudflare creates the DNS record and the certificate for you.
+2. **Worker → Settings → Domains & Routes → Add → Custom domain.** Enter your domain, then add the `www` version too if you want it (each one is added separately, and both open the app). Cloudflare creates the DNS record and the certificate for you.
 3. Supabase → **Authentication → URL Configuration:**
    - **Site URL:** `https://yourdomain.com`
    - **Redirect URLs:** add `https://yourdomain.com/**`. Keep the Vercel address in the list until you have retired Vercel.
+
+   The Site URL also decides where the links in sign-up and password-reset emails point, so set it before you invite students.
 4. Google sign-in: the redirect address stays the Supabase one, so nothing changes there. If your Google consent screen lists "Authorised domains", add your domain.
 
 ## 5. Check the live site
@@ -79,11 +89,13 @@ Vercel runs the daily reminder emails at 06:00 UTC. The Worker has the same job,
 
 Set `SITE_URL` first (see step 2): the morning job has no visitor, so without it the email links fall back to the old Vercel address.
 
+If more than about 40 students will have reminders on, read "What the free plan allows" at the bottom before you do this. On the free plan the morning job may be better left on Vercel.
+
 Check the Worker logs the next morning for a line starting `Daily reminders: 200`. A line starting `Daily reminders: 502` means no email could be sent, and the line says why (for example a wrong `APPS_SCRIPT_SECRET`).
 
 ## 7. Retire Vercel (when you are happy)
 
-Keep it for a week as a safety net, with its cron off. Then remove the domain from Vercel and pause or delete the project.
+Keep it for a week as a safety net, with its cron off. Then remove the domain from Vercel and pause or delete the project. Before you do, check that the `SITE_URL` build variable is set in Cloudflare (step 1), so link previews stop fetching their picture from Vercel. If you decided to keep Vercel for the morning emails (see the free plan notes below), leave the project and its cron on and only remove the domain.
 
 ## Switching back
 
@@ -105,8 +117,10 @@ Waiting for another service, such as Gemini or Supabase, does not count as proce
 - **AI feedback and student screens** use almost no processing time and fit easily.
 - **The mentor student list** is the heaviest call. Roughly, 10 ms covers about 40 to 100 active students. If the mentor page starts failing with "Worker exceeded resource limits" (error 1102), switch on the $5 plan.
 - **A batch of 25 emails** is sent to the email script in 3 groups, so it uses about 6 outgoing requests.
-- **The daily reminder job** sends 10 emails per request and looks students up 40 at a time, so well over 100 students fit in the 50 outgoing requests of the free plan. I have only tried it against a simulated database, so treat that as an estimate. If a morning's log shows "Too many subrequests", use the $5 plan.
-- **Files:** each file can be up to 25 MiB and a site can have 20,000 files. This one has about 230 files, the largest around 5 MB.
+- **The daily reminder job** is one run a day, and the free plan gives that whole run 10 ms of processing time, however many students it emails. Each student costs about a quarter of a millisecond (building their email and working out their streak and XP). In a test against a simulated database on an ordinary computer, 40 students took about 9 ms and 80 took about 18 ms. So **about 30 to 40 students is the most the free plan can email each morning**. Cloudflare's machines will differ a little, so treat that as an estimate. The 50 outgoing requests allow far more (about 150 students), so processing time is the limit to watch.
+  - Past that point the morning log shows an error about exceeding the CPU time limit, and some or all of the emails are not sent.
+  - Two ways out: switch on the $5 plan, or keep the Vercel project only for the morning job. For the second one, leave Vercel's cron switched on, set `CRON_ENABLED` to `false` here, and keep `APPS_SCRIPT_URL`, `APPS_SCRIPT_SECRET`, `CRON_SECRET`, `SITE_URL` and the Supabase variables on Vercel. Vercel's free plan does not have this limit.
+- **Files:** each file can be up to 25 MiB and a site can have 20,000 files. This one has about 240 files, the largest under 5 MB. The Worker's own code is about 28 KiB zipped (the free limit is 3 MB).
 
 ## For developers
 
