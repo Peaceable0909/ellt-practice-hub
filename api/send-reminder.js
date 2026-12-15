@@ -1,222 +1,123 @@
+// Edge function: the daily study-reminder emails.
+//
+// Runs once a day at 06:00 UTC, from the schedule in vercel.json or from the Cloudflare cron
+// (worker/router.js). Anyone can open the address, so it only does anything when the request carries
+// "Authorization: Bearer <CRON_SECRET>".
+//
+// For every student who has email reminders switched on and is inside their study plan today, it builds
+// one email (the real sessions and times from their plan, their real practice streak) and hands the lot
+// to the Apps Script in groups (see src/lib/mailer.js).
+//
+// Env: VITE_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, APPS_SCRIPT_URL, APPS_SCRIPT_SECRET, CRON_SECRET,
+//      SITE_URL (optional: where the links and the logo in the email point), EMAIL_REPLY_TO (optional).
+import { planInfo, activityDays, streakFrom, dayKey } from '../src/lib/mentorInsights.js'
+import { buildPlan } from '../src/data/timetable.js'
+import { getDaySlots } from '../src/lib/planSlots.js'
+import { dailyReminder } from '../src/lib/email/templates.js'
+import { siteOrigin, firstName } from '../src/lib/email/brand.js'
+import { sendMail, PROBLEM_TEXT } from '../src/lib/mailer.js'
+
 export const config = { runtime: 'edge' }
 
-function getTip(day) {
-  const tips = [
-    'For listening, read the questions BEFORE the audio starts. You will know exactly what to listen for.',
-    'In reading, scan for keywords from the question first — don\'t read the whole passage before checking what\'s asked.',
-    'For writing, spend 5 minutes planning before you write. A clear plan means a better structure.',
-    'When speaking, use linking phrases like "Furthermore", "On the other hand", and "To conclude" to sound academic.',
-    'True/False/Not Given: NOT GIVEN means the information simply isn\'t in the text.',
-    'For Band 7+, vary your sentence structures. Mix simple, compound, and complex sentences.',
-    'In the mock test, if stuck on a question move on and come back. Never waste time on one question.',
-    'Vocabulary tip: learn words in families — "achieve / achievement / achievable / unachievable".',
-    'Reading inference questions: the answer is suggested, not stated. Think about what the author implies.',
-    'Speaking tip: pace yourself. Students who speak too quickly make more errors. Aim for 130 words per minute.',
-  ]
-  return tips[(day - 1) % tips.length]
+const PAGE = 1000          // Supabase returns at most 1000 rows per request
+const IDS_PER_QUERY = 40   // students per lookup, so the request address stays short
+const LOOKBACK_DAYS = 90   // how far back a streak is counted
+
+const text = (status, body) => new Response(body, { status })
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
+
+/** Reads up to `maxPages` pages of a query. */
+async function getAll(base, headers, path, maxPages) {
+  const out = []
+  for (let page = 0; page < maxPages; page++) {
+    const res = await fetch(`${base}/rest/v1/${path}${path.includes('?') ? '&' : '?'}limit=${PAGE}&offset=${page * PAGE}`, { headers })
+    if (!res.ok) throw new Error(`rest ${res.status}`)
+    const rows = await res.json()
+    if (!Array.isArray(rows)) throw new Error('rest shape')
+    out.push(...rows)
+    if (rows.length < PAGE) break
+  }
+  return out
 }
 
-function buildEmail({ name, email, dayNum, totalDays, morningTime, eveningTime, period, streak = 1, xp = 0 }) {
-  const periodLabel = { '1_week':'1 Week','2_weeks':'2 Weeks','3_weeks':'3 Weeks','1_month':'1 Month' }[period] || '1 Month'
-  const pct = Math.round((dayNum / totalDays) * 100)
-  const daysLeft = totalDays - dayNum
-  const bar = '█'.repeat(Math.round(pct/10)) + '░'.repeat(10 - Math.round(pct/10))
-
-  let headline, sub
-  if (dayNum === 1)    { headline = `Your journey starts today, ${name}!`; sub = `Day 1 of ${totalDays} — every expert was once a beginner.` }
-  else if (pct >= 75)  { headline = `You're almost there, ${name}!`; sub = `Only ${daysLeft} days left — you've come too far to stop now.` }
-  else if (pct >= 50)  { headline = `Halfway through, ${name}!`; sub = `${dayNum} days done, ${daysLeft} to go. Keep going!` }
-  else                 { headline = `Good morning, ${name}!`; sub = `Day ${dayNum} of your ${periodLabel} ELLT plan.` }
-
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/></head>
-<body style="margin:0;padding:0;background:#F7F7F7;font-family:Arial,sans-serif;">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#F7F7F7;padding:24px 0;">
-<tr><td align="center">
-<table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;">
-
-<tr><td style="background:#58CC02;border-radius:16px 16px 0 0;padding:24px 28px;text-align:center;border-bottom:4px solid #46A302;">
-  <div style="font-size:28px;font-weight:900;color:#fff;letter-spacing:-0.5px;">ELLTPulse</div>
-  <div style="font-size:13px;color:rgba(255,255,255,0.85);">English exam practice</div>
-</td></tr>
-
-<tr><td style="background:#ffffff;padding:24px 28px;border:2px solid #E5E5E5;border-top:none;">
-
-  <div style="font-size:20px;font-weight:900;color:#3C3C3C;margin-bottom:4px;">${headline}</div>
-  <div style="font-size:13px;color:#777;margin-bottom:20px;">${sub}</div>
-
-  <table width="100%" style="background:#D7FFB8;border:2px solid #58CC02;border-radius:12px;padding:14px;margin-bottom:18px;" cellpadding="14">
-  <tr>
-    <td><div style="font-size:22px;font-weight:900;color:#3C3C3C;">Day ${dayNum} of ${totalDays}</div>
-        <div style="font-size:11px;color:#777;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">${periodLabel} Plan</div></td>
-    <td align="right"><div style="background:#58CC02;color:#fff;font-size:18px;font-weight:900;padding:8px 14px;border-radius:99px;border-bottom:3px solid #46A302;">${pct}%</div></td>
-  </tr></table>
-
-  <div style="margin-bottom:20px;">
-    <div style="font-size:10px;font-weight:700;color:#AFAFAF;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:5px;">Progress</div>
-    <div style="font-family:monospace;font-size:16px;color:#58CC02;letter-spacing:3px;">${bar}</div>
-    <div style="font-size:11px;color:#AFAFAF;margin-top:3px;">${daysLeft} day${daysLeft!==1?'s':''} remaining</div>
-  </div>
-
-  <div style="font-size:11px;font-weight:700;color:#AFAFAF;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:10px;">Today's Sessions</div>
-  <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px;"><tr>
-    <td width="48%" style="background:#DDF4FF;border:2px solid #1CB0F6;border-bottom:3px solid #1899D6;border-radius:12px;padding:14px;text-align:center;">
-      <div style="font-size:22px;margin-bottom:4px;">☀️</div>
-      <div style="font-size:10px;font-weight:700;color:#1CB0F6;text-transform:uppercase;">Morning</div>
-      <div style="font-size:20px;font-weight:900;color:#3C3C3C;margin-top:3px;">${morningTime}</div>
-      <div style="font-size:11px;color:#777;">2 hours</div>
-    </td>
-    <td width="4%"></td>
-    <td width="48%" style="background:#F1DAFF;border:2px solid #CE82FF;border-bottom:3px solid #A560E8;border-radius:12px;padding:14px;text-align:center;">
-      <div style="font-size:22px;margin-bottom:4px;">🌙</div>
-      <div style="font-size:10px;font-weight:700;color:#CE82FF;text-transform:uppercase;">Evening</div>
-      <div style="font-size:20px;font-weight:900;color:#3C3C3C;margin-top:3px;">${eveningTime}</div>
-      <div style="font-size:11px;color:#777;">2 hours</div>
-    </td>
-  </tr></table>
-
-  <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px;"><tr>
-    <td align="center" style="background:#FFF0CD;border:2px solid #FF9600;border-bottom:3px solid #cc7700;border-radius:10px;padding:10px;">
-      <div style="font-size:18px;">🔥</div>
-      <div style="font-size:16px;font-weight:900;color:#FF9600;">${streak}</div>
-      <div style="font-size:9px;color:#777;font-weight:700;text-transform:uppercase;">Streak</div>
-    </td>
-    <td width="8"></td>
-    <td align="center" style="background:#F1DAFF;border:2px solid #CE82FF;border-bottom:3px solid #A560E8;border-radius:10px;padding:10px;">
-      <div style="font-size:18px;">⚡</div>
-      <div style="font-size:16px;font-weight:900;color:#CE82FF;">${xp}</div>
-      <div style="font-size:9px;color:#777;font-weight:700;text-transform:uppercase;">XP</div>
-    </td>
-    <td width="8"></td>
-    <td align="center" style="background:#D7FFB8;border:2px solid #58CC02;border-bottom:3px solid #46A302;border-radius:10px;padding:10px;">
-      <div style="font-size:18px;">🎯</div>
-      <div style="font-size:16px;font-weight:900;color:#58CC02;">${dayNum}</div>
-      <div style="font-size:9px;color:#777;font-weight:700;text-transform:uppercase;">Days done</div>
-    </td>
-  </tr></table>
-
-  <div style="background:#FFF0CD;border-left:4px solid #FF9600;border-radius:0 10px 10px 0;padding:12px 14px;margin-bottom:20px;">
-    <div style="font-size:12px;font-weight:700;color:#FF9600;margin-bottom:3px;">💡 Study tip for today</div>
-    <div style="font-size:13px;color:#3C3C3C;line-height:1.6;">${getTip(dayNum)}</div>
-  </div>
-
-  <table width="100%"><tr><td align="center">
-    <a href="mailto:myinterviewhub@gmail.com"
-       style="display:inline-block;background:#58CC02;color:#fff;text-decoration:none;font-size:15px;font-weight:900;padding:14px 36px;border-radius:12px;border-bottom:4px solid #46A302;text-transform:uppercase;letter-spacing:0.8px;">
-      Contact us: myinterviewhub@gmail.com
-    </a>
-  </td></tr></table>
-
-</td></tr>
-<tr><td style="background:#F7F7F7;border:2px solid #E5E5E5;border-top:none;border-radius:0 0 16px 16px;padding:16px 28px;text-align:center;">
-  <div style="font-size:11px;color:#AFAFAF;">
-    To turn off reminders: log in → tap your avatar (top right) → Edit My Plan → untick Email reminders
-  </div>
-</td></tr>
-</table>
-</td></tr></table>
-</body></html>`
-}
+const validEmail = v => typeof v === 'string' && v.length <= 254 && /^[^\s@<>"',;:\\()]+@[^\s@<>"',;:\\()]+\.[^\s@<>"',;:\\()]+$/.test(v)
 
 export default async function handler(req) {
-  const APPS_SCRIPT_URL    = process.env.APPS_SCRIPT_URL
+  const APPS_SCRIPT_URL = process.env.APPS_SCRIPT_URL
   const APPS_SCRIPT_SECRET = process.env.APPS_SCRIPT_SECRET
-  const SB_URL     = process.env.VITE_SUPABASE_URL
-  const SB_KEY     = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY
-  const authHeader = req.headers.get('authorization')
+  const SB_URL = process.env.VITE_SUPABASE_URL
+  const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY
   const secret = process.env.CRON_SECRET
 
-  if (!secret) {
-    return new Response('CRON_SECRET not configured on server', { status: 500 })
-  }
-  if (authHeader !== `Bearer ${secret}`) {
-    return new Response('Unauthorized', { status: 401 })
-  }
-  if (!APPS_SCRIPT_URL || !APPS_SCRIPT_SECRET) {
-    return new Response('APPS_SCRIPT_URL / APPS_SCRIPT_SECRET not configured on server', { status: 500 })
-  }
-  if (!SB_URL || !SB_KEY) {
-    return new Response('Missing Supabase env vars', { status: 500 })
-  }
+  if (!secret) return text(500, 'CRON_SECRET not configured on server')
+  if (req.headers.get('authorization') !== `Bearer ${secret}`) return text(401, 'Unauthorized')
+  if (!APPS_SCRIPT_URL || !APPS_SCRIPT_SECRET) return text(500, 'APPS_SCRIPT_URL / APPS_SCRIPT_SECRET not configured on server')
+  if (!SB_URL || !SB_KEY) return text(500, 'Missing Supabase env vars')
 
   try {
     const headers = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }
-    const now = new Date()
-    const PERIOD_DAYS = { '1_week':7,'2_weeks':14,'3_weeks':21,'1_month':30 }
+    const now = Date.now()
+    const today = dayKey(now, 0)
 
-    // ── Fetch schedules WITH email stored directly ───────────────
-    const schRes = await fetch(
-      `${SB_URL}/rest/v1/student_schedules?email_reminders=eq.true&select=*`,
-      { headers }
-    )
-    const schedules = await schRes.json()
-    if (!Array.isArray(schedules) || !schedules.length) {
-      return new Response(JSON.stringify({ sent:0, reason:'no active schedules' }), { headers:{'Content-Type':'application/json'} })
-    }
+    const schedules = await getAll(SB_URL, headers, 'student_schedules?email_reminders=eq.true&select=*', 5)
+    if (!schedules.length) return json(200, { sent: 0, reason: 'no active schedules' })
 
-    // ── Fetch profiles for names ─────────────────────────────────
-    const profRes = await fetch(`${SB_URL}/rest/v1/profiles?select=id,full_name`, { headers })
-    const profiles = await profRes.json()
-    const nameMap = {}
-    for (const p of (Array.isArray(profiles) ? profiles : [])) nameMap[p.id] = p.full_name
-
-    // ── Fetch XP from results ────────────────────────────────────
-    const xpRes = await fetch(`${SB_URL}/rest/v1/ellt_test_results?select=user_id,score`, { headers })
-    const xpData = await xpRes.json()
-    const xpMap = {}
-    for (const r of (Array.isArray(xpData) ? xpData : [])) {
-      xpMap[r.user_id] = (xpMap[r.user_id] || 0) + (r.score || 0) * 10
-    }
-
-    let sent = 0
-    const errors = []
-
+    // Who is inside their plan today (day 1 up to the last day).
+    const due = []
     for (const s of schedules) {
-      const email = s.user_email  // ← stored directly, no admin API needed
-      if (!email) continue
+      if (!s.user_id || !validEmail(s.user_email)) continue
+      const plan = planInfo(s, now, 0)
+      if (plan?.state === 'active') due.push({ s, plan })
+    }
+    if (!due.length) return json(200, { sent: 0, reason: 'nobody is due today' })
 
-      const startDate = new Date(s.start_date)
-      startDate.setHours(0,0,0,0)
-      const today = new Date(); today.setHours(0,0,0,0)
-      const dayNum = Math.floor((today - startDate) / 86400000) + 1
-      const totalDays = PERIOD_DAYS[s.period] || 30
-
-      if (dayNum < 1 || dayNum > totalDays) continue
-
-      const name = nameMap[s.user_id]?.split(' ')[0] || email.split('@')[0]
-      const xp   = xpMap[s.user_id] || 0
-
-      const html = buildEmail({
-        name, email, dayNum, totalDays,
-        morningTime: s.morning_time?.slice(0,5) || '09:00',
-        eveningTime: s.evening_time?.slice(0,5) || '19:00',
-        period: s.period,
-        streak: Math.min(dayNum, 30),
-        xp,
-      })
-
-      const r = await fetch(APPS_SCRIPT_URL, {
-        method: 'POST',
-        redirect: 'follow',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          secret: APPS_SCRIPT_SECRET,
-          to: [email],
-          subject: `📅 Day ${dayNum} of ${totalDays} — sessions at ${s.morning_time?.slice(0,5)} & ${s.evening_time?.slice(0,5)}`,
-          html,
-        })
-      })
-
-      let rJson = {}
-      try { rJson = await r.json() } catch { /* ignore */ }
-      if (!rJson.error) { sent++ }
-      else { errors.push({ email, error: rJson.error }) }
+    // First names and recent practice, a group of students at a time.
+    const names = new Map(), rowsBy = new Map(), known = new Set()
+    const ids = [...new Set(due.map(d => d.s.user_id))]
+    const since = encodeURIComponent(new Date(now - LOOKBACK_DAYS * 86400000).toISOString())
+    for (let i = 0; i < ids.length; i += IDS_PER_QUERY) {
+      const group = ids.slice(i, i + IDS_PER_QUERY)
+      const inList = `in.(${group.map(encodeURIComponent).join(',')})`
+      const [profiles, results] = await Promise.all([
+        getAll(SB_URL, headers, `profiles?select=id,full_name&id=${inList}`, 1).catch(() => []),
+        getAll(SB_URL, headers, `ellt_test_results?select=user_id,skill,test_id,completed_at&user_id=${inList}&completed_at=gte.${since}&order=completed_at.desc`, 3).catch(() => null),
+      ])
+      for (const p of profiles) names.set(p.id, p.full_name)
+      if (results) {
+        for (const id of group) known.add(id)
+        for (const r of results) { if (!rowsBy.has(r.user_id)) rowsBy.set(r.user_id, []); rowsBy.get(r.user_id).push(r) }
+      }
     }
 
-    return new Response(JSON.stringify({ sent, errors: errors.length, errorDetails: errors }), {
-      headers: {'Content-Type':'application/json'}
+    const origin = siteOrigin(process.env, req.url)
+    const replyTo = validEmail((process.env.EMAIL_REPLY_TO || '').trim()) ? process.env.EMAIL_REPLY_TO.trim() : undefined
+    const messages = [], owners = []
+    for (const { s, plan } of due) {
+      const start = String(s.start_date).slice(0, 10)
+      const days = activityDays(rowsBy.get(s.user_id) || [], s.completed_sessions, 0)
+      const slots = getDaySlots(buildPlan(s.period, start)[plan.dayNum - 1], s).map(sl => ({
+        label: sl.label, time: sl.time, title: sl.session.label, tasks: (sl.session.tasks || []).map(t => t.label), minutes: sl.session.duration,
+      }))
+      const mail = dailyReminder({
+        name: firstName(names.get(s.user_id)),
+        dayNum: plan.dayNum, totalDays: plan.totalDays, period: s.period, slots, origin,
+        streak: known.has(s.user_id) ? streakFrom(days, today) : null,   // unknown beats wrong
+        daysPracticed: [...days].filter(k => k >= start && k <= today).length,
+        sessionsDone: plan.sessionsDone,
+      })
+      messages.push({ to: s.user_email, subject: mail.subject, html: mail.html, text: mail.text, replyTo })
+      owners.push(s.user_id)
+    }
+
+    const out = await sendMail({ url: APPS_SCRIPT_URL, secret: APPS_SCRIPT_SECRET, messages })
+    return json(out.sent === 0 ? 502 : 200, {
+      sent: out.sent,
+      errors: out.failed.length,
+      errorDetails: out.failed.map(i => ({ userId: owners[i] })),   // ids, not addresses, so logs hold no personal details
+      remaining: out.remaining,
+      ...(out.problem ? { problem: out.problem, message: PROBLEM_TEXT[out.problem] } : {}),
     })
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), { status:500, headers:{'Content-Type':'application/json'} })
+    return json(500, { error: err.message })
   }
 }
-

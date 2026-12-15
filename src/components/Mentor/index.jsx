@@ -52,6 +52,8 @@ export default function Mentor({ user, info }) {
       name: customName.trim() || first(derived) || 'your mentor',
       customName,
       setName,
+      signName: info?.signName || '',      // how emails to students are signed (set by the server)
+      replyTo: info?.replyTo || info?.email || '',
       canNote: meta ? meta.canNote : !!info?.canNote,
       canBroadcast: meta ? meta.canBroadcast : !!info?.canBroadcast,
       mode: meta?.mode || info?.mode || 'limited',

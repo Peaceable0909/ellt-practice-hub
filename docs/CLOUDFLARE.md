@@ -21,6 +21,7 @@ Button names in the Cloudflare dashboard change now and then. If a label below i
 6. Under **Build variables and secrets** add the two values the website is built with. They apply to the build only:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
+   - `SITE_URL` (optional, your final address such as `https://practice.yourdomain.com`; it gives shared links a preview image)
 7. Save and deploy. After a minute or two you get a test address like `https://ellt-practice-hub.<your-name>.workers.dev`.
 
 If the build complains about the Node version, add a build variable `NODE_VERSION` = `20`.
@@ -37,8 +38,10 @@ The website only needs the two values above. The server code (the `/api/*` route
 | `VITE_SUPABASE_ANON_KEY` | Text | Same value as in step 1 |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret | Lets the mentor area see every student |
 | `GEMINI_API_KEY` | Secret | AI feedback on writing and speaking |
-| `APPS_SCRIPT_URL` | Text | Your email script's web-app address |
+| `APPS_SCRIPT_URL` | Text | Your email script's web-app address (see [EMAIL.md](EMAIL.md)) |
 | `APPS_SCRIPT_SECRET` | Secret | Your email script's shared secret |
+| `SITE_URL` | Text | Your site's address. Emails link to it and load the logo from it. Set it before you switch the daily reminders on |
+| `EMAIL_REPLY_TO` | Text | Optional: one address for all replies |
 | `CRON_SECRET` | Secret | Any long random string |
 | `MENTOR_EMAILS` | Text | Optional, comma separated |
 | `GEMINI_MODEL`, `FEEDBACK_DAILY_LIMIT` | Text | Optional |
@@ -74,7 +77,9 @@ Vercel runs the daily reminder emails at 06:00 UTC. The Worker has the same job,
 1. Turn the Vercel one off: Vercel → your project → **Settings → Cron Jobs → Disable**.
 2. In Cloudflare add the variable `CRON_ENABLED` = `true` and deploy.
 
-Check the Worker logs the next morning for a line starting `Daily reminders: 200`.
+Set `SITE_URL` first (see step 2): the morning job has no visitor, so without it the email links fall back to the old Vercel address.
+
+Check the Worker logs the next morning for a line starting `Daily reminders: 200`. A line starting `Daily reminders: 502` means no email could be sent, and the line says why (for example a wrong `APPS_SCRIPT_SECRET`).
 
 ## 7. Retire Vercel (when you are happy)
 
@@ -99,8 +104,8 @@ Waiting for another service, such as Gemini or Supabase, does not count as proce
 
 - **AI feedback and student screens** use almost no processing time and fit easily.
 - **The mentor student list** is the heaviest call. Roughly, 10 ms covers about 40 to 100 active students. If the mentor page starts failing with "Worker exceeded resource limits" (error 1102), switch on the $5 plan.
-- **A batch of 25 emails** uses about 27 outgoing requests.
-- **The daily reminder job** makes one request per student who has reminders on, so it fits up to about 45 students on the free plan. Beyond that, use the $5 plan.
+- **A batch of 25 emails** is sent to the email script in 3 groups, so it uses about 6 outgoing requests.
+- **The daily reminder job** sends 10 emails per request and looks students up 40 at a time, so well over 100 students fit in the 50 outgoing requests of the free plan. I have only tried it against a simulated database, so treat that as an estimate. If a morning's log shows "Too many subrequests", use the $5 plan.
 - **Files:** each file can be up to 25 MiB and a site can have 20,000 files. This one has about 230 files, the largest around 5 MB.
 
 ## For developers

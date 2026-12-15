@@ -27,7 +27,7 @@ let backend, realFetch
 const saved = {}
 function setEnv(over = {}) {
   const base = { VITE_SUPABASE_URL: URL_BASE, VITE_SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, MENTOR_EMAILS: 'coach@example.com, second@example.com', APPS_SCRIPT_URL: GAS_URL, APPS_SCRIPT_SECRET: 'gas-secret-xyz' }
-  for (const k of Object.keys(base)) { if (!(k in saved)) saved[k] = process.env[k] }
+  for (const k of [...Object.keys(base), ...Object.keys(over)]) { if (!(k in saved)) saved[k] = process.env[k] }   // every key a test touches is put back afterwards
   for (const [k, v] of Object.entries({ ...base, ...over })) { if (v === undefined) delete process.env[k]; else process.env[k] = v }
 }
 function boot(over = {}, data = {}) {
@@ -92,6 +92,17 @@ test('whoami reports what is switched on', async () => {
   boot({ SUPABASE_SERVICE_ROLE_KEY: undefined, APPS_SCRIPT_URL: undefined })
   const lim = (await read(await call('whoami'))).body
   assert.deepEqual([lim.mode, lim.canNote, lim.canBroadcast], ['limited', false, false])
+})
+
+test('whoami tells the page how emails are signed and where replies go, so the preview matches', async () => {
+  boot()
+  const named = (await read(await call('whoami'))).body
+  assert.equal(named.signName, 'Coach Ada')
+  assert.equal(named.replyTo, 'coach@example.com')
+  boot({ EMAIL_REPLY_TO: 'hello@example.org' }, { tokens: { 'tok-mentor': { ...MENTOR, user_metadata: {} } } })
+  const nameless = (await read(await call('whoami'))).body
+  assert.equal(nameless.signName, '', 'no profile name: the email is signed "Your mentor", not with an email prefix')
+  assert.equal(nameless.replyTo, 'hello@example.org')
 })
 
 test('missing Supabase settings is a server error, not a crash', async () => {
@@ -249,7 +260,9 @@ test('a full batch of 25 stays inside a free Cloudflare Worker\'s limit of 50 ou
   const lookups = backend.calls.filter(c => c.path.startsWith('/auth/v1/admin/users'))
   assert.equal(lookups.length, 1, 'one list call, not one call per recipient')
   assert.equal(lookups[0].path, '/auth/v1/admin/users')
-  assert.ok(backend.calls.length <= 40, `made ${backend.calls.length} outgoing calls`)
+  assert.equal(backend.gasCalls.length, 3, 'emails go to the script in groups of 10')
+  assert.equal(backend.mail.length, 25)
+  assert.ok(backend.calls.length <= 8, `made ${backend.calls.length} outgoing calls`)
 })
 
 test('broadcast refuses unknown ids, mentors, empty messages and big batches', async () => {
@@ -274,4 +287,105 @@ test('broadcast reports failures and needs Apps Script to be configured', async 
 test('unknown actions are rejected for mentors', async () => {
   boot()
   assert.equal((await call('delete_everything')).status, 400)
+})
+
+// ── email details: who it is from, replies, problems ─────────────────────────
+
+test('emails show the mentor\'s name as the sender and send replies to the mentor', async () => {
+  boot()
+  await call('broadcast', { userIds: [AMINA.id], subject: 'Well done', message: 'Hi {name}' })
+  const m = backend.mail[0]
+  assert.equal(m.name, 'Coach Ada via ELLTPulse')
+  assert.equal(m.replyTo, 'coach@example.com')
+  assert.equal(m.subject, 'Well done')
+  assert.match(m.text, /Hi Amina/)
+  assert.match(m.html, /From your mentor/)
+  assert.match(m.html, /Coach Ada/)
+})
+
+test('EMAIL_REPLY_TO sends replies to one shared address, and a bad value is ignored', async () => {
+  boot({ EMAIL_REPLY_TO: 'hello@example.org' })
+  await call('broadcast', { userIds: [AMINA.id], subject: 's', message: 'm' })
+  assert.equal(backend.mail[0].replyTo, 'hello@example.org')
+  boot({ EMAIL_REPLY_TO: 'not an address\r\nBcc: x@y.z' })
+  await call('broadcast', { userIds: [AMINA.id], subject: 's', message: 'm' })
+  assert.equal(backend.mail[0].replyTo, 'coach@example.com')
+})
+
+test('a mentor with no name still gets a sensible sender and greeting', async () => {
+  boot({}, { tokens: { 'tok-mentor': { ...MENTOR, user_metadata: {} } } })
+  await call('broadcast', { userIds: [NEWBIE.id], subject: 's', message: 'Hello {name}' })
+  assert.equal(backend.mail[0].name, 'ELLTPulse')
+  assert.match(backend.mail[0].text, /Hello there/, 'a student with no name is greeted as "there", not by their email address')
+})
+
+test('the logo and button point at SITE_URL when it is set', async () => {
+  boot({ SITE_URL: 'https://learn.example.org/' })
+  await call('broadcast', { userIds: [AMINA.id], subject: 's', message: 'm' })
+  assert.match(backend.mail[0].html, /src="https:\/\/learn\.example\.org\/brand\/mascot-email\.png"/)
+  assert.match(backend.mail[0].html, /href="https:\/\/learn\.example\.org\/today"/)
+})
+
+test('a wrong script secret is explained, nothing counts against the daily limit, and everyone is listed as not sent', async () => {
+  boot({ APPS_SCRIPT_SECRET: 'wrong-secret' })
+  const r = (await read(await call('broadcast', { userIds: [AMINA.id, KOFI.id], subject: 's', message: 'm' }))).body
+  assert.deepEqual([r.ok, r.sent, r.failed.length, r.problem], [true, 0, 2, 'unauthorized'])
+  assert.match(r.problemMessage, /APPS_SCRIPT_SECRET/)
+  assert.ok(!JSON.stringify(r).includes('wrong-secret'))
+  assert.equal(backend.mail.length, 0)
+})
+
+test('hitting Google\'s daily limit sends what fits and says why the rest did not go', async () => {
+  boot({}, { gasQuota: 1 })
+  const r = (await read(await call('broadcast', { userIds: [AMINA.id, KOFI.id], subject: 's', message: 'm' }))).body
+  assert.deepEqual([r.sent, r.failed.length, r.problem], [1, 1, 'quota'])
+  assert.equal(r.remaining, 0)
+})
+
+test('the broadcast reply tells the mentor how many emails Google will still allow today', async () => {
+  boot({}, { gasQuota: 100 })
+  const r = (await read(await call('broadcast', { userIds: [AMINA.id, KOFI.id], subject: 's', message: 'm' }))).body
+  assert.equal(r.remaining, 98)
+})
+
+test('an original (version 1) Apps Script keeps working until it is replaced', async () => {
+  boot({}, { gasVersion: 1 })
+  const r = (await read(await call('broadcast', { userIds: [AMINA.id, KOFI.id], subject: 's', message: 'Hi {name}' }))).body
+  assert.deepEqual([r.sent, r.failed.length, r.problem], [2, 0, undefined])
+  assert.deepEqual(backend.mail.map(m => m.to[0]).sort(), ['amina@example.com', 'kofi@example.com'])
+  assert.match(backend.mail[0].html, /<!DOCTYPE html>/)
+})
+
+// ── test emails ──────────────────────────────────────────────────────────────
+
+test('test_email goes only to the signed-in mentor, whatever the browser asks for', async () => {
+  boot()
+  const r = await read(await call('test_email', { subject: 'Tips', message: 'Hello {name}', to: ['attacker@evil.test'], userIds: [AMINA.id] }))
+  assert.deepEqual([r.status, r.body.ok, r.body.sent, r.body.to], [200, true, 1, 'coach@example.com'])
+  assert.deepEqual(backend.mail.map(m => m.to[0]), ['coach@example.com'])
+  assert.equal(backend.mail[0].subject, '[Test] Tips')
+  assert.match(backend.mail[0].html, /Test email/)
+  assert.match(backend.mail[0].text, /Hello Coach/, 'the mentor sees their own first name where {name} was typed')
+})
+
+test('test_email can send a sample daily reminder, and needs a message only for the other kind', async () => {
+  boot()
+  const ok = await read(await call('test_email', { kind: 'reminder' }))
+  assert.equal(ok.body.sent, 1)
+  assert.match(backend.mail[0].subject, /^\[Sample\] Day 6 of 30/)
+  assert.match(backend.mail[0].html, /Sample email/)
+  assert.equal((await call('test_email', { subject: '', message: '' })).status, 400)
+})
+
+test('test_email is for mentors only, needs email set up, and counts toward the daily limit', async () => {
+  boot()
+  assert.equal((await call('test_email', { kind: 'reminder' }, 'tok-amina')).status, 403)
+  boot({ APPS_SCRIPT_SECRET: undefined })
+  assert.equal((await read(await call('test_email', { kind: 'reminder' }))).body.error, 'needs_email')
+  // The daily count is kept per mentor, so use a mentor no earlier test has used.
+  const fresh = { id: '00000000-0000-4000-8000-0000000000d4', email: 'second@example.com', email_confirmed_at: '2026-01-01', user_metadata: { full_name: 'Second Mentor' } }
+  boot({}, { tokens: { ...tokens, 'tok-fresh': fresh } })
+  for (let i = 0; i < 150; i++) { const r = await read(await call('test_email', { kind: 'reminder' }, 'tok-fresh')); assert.equal(r.body.sent, 1, `email ${i + 1}`) }
+  assert.equal((await call('test_email', { kind: 'reminder' }, 'tok-fresh')).status, 429)
+  assert.equal((await call('broadcast', { userIds: [AMINA.id], subject: 's', message: 'm' }, 'tok-fresh')).status, 429, 'the limit is shared with broadcasts')
 })

@@ -10,7 +10,9 @@ export default function Setup({ meta }) {
       how: 'In Supabase open Project Settings, then API, and copy the service_role key. In your hosting dashboard add it with that name (Vercel: Settings, Environment Variables. Cloudflare: Settings, Variables and Secrets), then redeploy. Keep it secret: never paste it in chat or in code.' },
     { on: full, title: "Pin notes on a student's Today screen", env: 'SUPABASE_SERVICE_ROLE_KEY', how: 'Switches on with the same key.' },
     { on: meta.canBroadcast, title: 'Send email from ELLTPulse', env: 'APPS_SCRIPT_URL and APPS_SCRIPT_SECRET',
-      how: 'These are the web-app address and the shared secret of the Google Apps Script that sends your reminder emails. Add both in your hosting dashboard the same way. Gmail limits how many emails a script can send each day.' },
+      how: 'Use the ELLTPulse mailer script (apps-script/Code.gs in the project, with a step-by-step guide in docs/EMAIL.md): run setup() in the script to get the secret, deploy it as a web app, then add the web-app address as APPS_SCRIPT_URL and the secret as APPS_SCRIPT_SECRET in your hosting dashboard. Gmail limits how many emails one account can send each day.' },
+    { on: !!meta.siteSet, title: 'Point email links and the logo at your own address', env: 'SITE_URL',
+      how: 'The full address of your site, for example https://practice.yourdomain.com. Until it is set, links in emails use the address you are visiting now (messages) or the original Vercel address (daily reminders). Add it in your hosting dashboard, as a runtime variable and as a build variable.' },
     { on: true, title: 'Add more mentors (optional)', env: 'MENTOR_EMAILS', how: 'A comma-separated list of confirmed email addresses, for example ada@example.com, kofi@example.com. Until you set it, only the original admin address has access.' },
   ]
   const allOn = items.every(i => i.on)

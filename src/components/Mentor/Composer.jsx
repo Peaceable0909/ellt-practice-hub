@@ -51,7 +51,7 @@ export default function Composer({ student, initialTemplate = 'blank', mentor, o
     setBusy('send'); setStatus(null)
     const res = await callMentor('broadcast', { userIds: [student.id], subject: draft.subject, message: draft.body })
     setBusy(null)
-    setStatus(res.ok && res.sent === 1 ? { tone: 'ok', text: `Emailed ${student.name.split(' ')[0]}.` } : { tone: 'bad', text: res.message || 'The email could not be sent. Try WhatsApp or copy the message.' })
+    setStatus(res.ok && res.sent === 1 ? { tone: 'ok', text: `Emailed ${student.name.split(' ')[0]}.` } : { tone: 'bad', text: res.problemMessage || res.message || 'The email could not be sent. Try WhatsApp or copy the message.' })
   }
 
   async function pin() {

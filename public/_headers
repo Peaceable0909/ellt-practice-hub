@@ -10,3 +10,7 @@
 
 /audio/*
   Cache-Control: public, max-age=604800
+
+# Logos keep the same file names when they change, so check for a new copy once a day.
+/brand/*
+  Cache-Control: public, max-age=86400

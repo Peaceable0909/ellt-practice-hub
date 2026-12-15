@@ -11,6 +11,10 @@ Last updated: 2026-05-24 09:24 UTC
 
 The app runs on Vercel today and is ready to run on Cloudflare as a single Worker (the website, the `/api/*` routes and the daily reminder emails). Both hosts use the same code, so you can switch either way. Step by step: [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md).
 
+## Email
+
+Mentor messages and the daily study reminders go out through a Google Apps Script (`apps-script/Code.gs`), sharing one design from `src/lib/email/`. Reminders show the student's real sessions for the day and their real practice streak. Sign-up and password emails come from Supabase, and ready-made designs for them are in `docs/emails/`. Everything about setting it up, changing the sender and Gmail's daily limit is in [docs/EMAIL.md](docs/EMAIL.md).
+
 ## Duolingo English Test (DET) practice
 
 `/det` has practice for every DET question type: Read and Complete, Read and Select, Fill in the Blanks, Listen and Type, Interactive Reading, Interactive Listening, Read Aloud, Write/Speak About the Photo, Interactive Writing, Read Then Speak, Listen Then Speak, Writing Sample and Speaking Sample, plus a Quick Check mix.
@@ -26,7 +30,7 @@ The app runs on Vercel today and is ready to run on Cloudflare as a single Worke
 
 - **Who is a mentor:** confirmed email addresses listed in `MENTOR_EMAILS` (comma separated), default `myinterviewhub@gmail.com`. Every request is checked on the server in `api/mentor.js`; the browser only decides what to show. The old client-side admin panel (hard-coded password) is gone.
 - **Full mode** needs `SUPABASE_SERVICE_ROLE_KEY` as a Vercel environment variable, never in code. It lists every student with names and lets you pin notes. Without it the area still opens, but shows only what your own database policies allow, and the Today tab says what to add.
-- **Email from the app** needs `APPS_SCRIPT_URL` and `APPS_SCRIPT_SECRET` (the script that already sends reminders). At most 25 emails per request and 150 a day per mentor; addresses are looked up on the server, never taken from the browser.
+- **Email from the app** needs `APPS_SCRIPT_URL` and `APPS_SCRIPT_SECRET` (the mailer script in `apps-script/`; set-up in [docs/EMAIL.md](docs/EMAIL.md)). Mentors can send themselves a test of any message first. At most 25 emails per request and 150 a day per mentor; addresses are looked up on the server, never taken from the browser.
 - **Where the data lives:** the mentor's note is in the student's `app_metadata.mentor` (only the server can write it); the exam date is saved by the student in `user_metadata.exam`. There are no new tables.
 - **Privacy:** the sign-up screen tells students their mentor can see their practice progress. The CSV export neutralises spreadsheet formulas.
 - **Code:** `api/mentor.js` (server), `src/lib/mentorInsights.js` (flags, streaks, trends; shared by server and browser), `src/components/Mentor/` (screens).

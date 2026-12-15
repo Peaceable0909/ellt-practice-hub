@@ -105,8 +105,8 @@ export default function Auth({ isPasswordRecovery }) {
 
         {/* Logo */}
         <div style={{ textAlign: 'center', marginBottom: 28 }}>
-          <div style={{ width: 56, height: 56, borderRadius: 16, margin: '0 auto 12px', background: 'var(--green)', border: '4px solid var(--greenD)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 24, color: '#fff' }}>E</div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text)' }}>ELLTPulse</div>
+          <img src="/brand/mascot.webp" alt="" width="100" height="80" style={{ display: 'block', margin: '0 auto 8px', width: 100, height: 80 }} />
+          <div style={{ fontSize: 24, fontWeight: 900, color: 'var(--text)', letterSpacing: '-0.4px' }}>ELLT<span style={{ color: 'var(--green)' }}>P</span>ulse</div>
           <div style={{ fontSize: 13, color: 'var(--textM)', fontWeight: 600, marginTop: 3 }}>English exam practice</div>
         </div>
 
