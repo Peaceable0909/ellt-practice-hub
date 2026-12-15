@@ -26,14 +26,21 @@ test('only a plain https address is ever used as the site address', () => {
   }
 })
 
-test('the site address comes from SITE_URL, then Vercel, then the visitor, then the original address', () => {
-  assert.equal(siteOrigin({ SITE_URL: 'https://a.example.org/', VERCEL_PROJECT_PRODUCTION_URL: 'b.vercel.app' }, 'https://c.example.org/x'), 'https://a.example.org')
-  assert.equal(siteOrigin({ VERCEL_PROJECT_PRODUCTION_URL: 'b.vercel.app' }, 'https://c.example.org/x'), 'https://b.vercel.app')
+test('the site address comes from SITE_URL, then the visitor, then the original address', () => {
+  assert.equal(siteOrigin({ SITE_URL: 'https://a.example.org/' }, 'https://c.example.org/x'), 'https://a.example.org')
   assert.equal(siteOrigin({}, 'https://c.example.org/api/mentor'), 'https://c.example.org')
+  assert.equal(siteOrigin({}), FALLBACK_SITE, 'a job with no visitor falls back to the original address')
   for (const unusable of ['https://cron.invalid/api/send-reminder', 'http://localhost:3000/x', 'https://192.168.1.5/x', 'https://x.internal/y', '', 'not a url']) {
     assert.equal(siteOrigin({}, unusable), FALLBACK_SITE, unusable)
   }
   assert.equal(siteOrigin({ SITE_URL: 'http://insecure.example.org' }, ''), FALLBACK_SITE, 'an http SITE_URL is ignored')
+})
+
+test('a domain Vercel lists for the project is never trusted: it may not be connected to the site yet', () => {
+  const env = { VERCEL_PROJECT_PRODUCTION_URL: 'www.parked.example' }
+  assert.equal(siteOrigin(env, ''), FALLBACK_SITE)
+  assert.equal(siteOrigin(env), FALLBACK_SITE)
+  assert.equal(siteOrigin(env, 'https://c.example.org/x'), 'https://c.example.org', 'the address the mentor is really on still wins')
 })
 
 test('greetings use a first name only, and anything that is not a name becomes "there"', () => {

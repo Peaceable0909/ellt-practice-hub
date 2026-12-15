@@ -326,6 +326,16 @@ test('the logo and button point at SITE_URL when it is set', async () => {
   assert.match(backend.mail[0].html, /href="https:\/\/learn\.example\.org\/today"/)
 })
 
+test('without SITE_URL a mentor email links to the address the mentor is on, and an unconnected Vercel domain is ignored', async () => {
+  boot({ SITE_URL: undefined, VERCEL_PROJECT_PRODUCTION_URL: 'www.parked.example' })
+  await call('broadcast', { userIds: [AMINA.id], subject: 's', message: 'm' })
+  assert.match(backend.mail[0].html, /src="https:\/\/app\.test\/brand\/mascot-email\.png"/)
+  assert.ok(!backend.mail[0].html.includes('parked.example'))
+  assert.equal((await read(await call('whoami'))).body.siteSet, false, 'a Vercel domain alone does not count as setting the address')
+  boot({ SITE_URL: 'https://learn.example.org' })
+  assert.equal((await read(await call('whoami'))).body.siteSet, true)
+})
+
 test('a wrong script secret is explained, nothing counts against the daily limit, and everyone is listed as not sent', async () => {
   boot({ APPS_SCRIPT_SECRET: 'wrong-secret' })
   const r = (await read(await call('broadcast', { userIds: [AMINA.id, KOFI.id], subject: 's', message: 'm' }))).body
