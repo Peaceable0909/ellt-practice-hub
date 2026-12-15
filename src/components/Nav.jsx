@@ -16,9 +16,7 @@ const NAV_ITEMS = [
   { to: '/progress', icon: TrendingUp,    label: 'Progress' },
 ]
 
-export default function Nav({ dark, setDark, user, profile, results = [], streak = 0, isAdmin = false }) {
-  // Compute directly from user prop as a safety net
-  const adminAccess = isAdmin || user?.email === 'myinterviewhub@gmail.com'
+export default function Nav({ dark, setDark, user, profile, results = [], streak = 0, isMentor = false }) {
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const dropRef = useRef(null)
   const triggerRef = useRef(null)
@@ -120,12 +118,12 @@ export default function Nav({ dark, setDark, user, profile, results = [], streak
                       <Icon size={15} color="var(--textM)" />{label}
                     </Link>
                   ))}
-                  {adminAccess && (
-                    <Link to="/admin" onClick={() => setDropdownOpen(false)}
+                  {isMentor && (
+                    <Link to="/mentor" onClick={() => setDropdownOpen(false)}
                       style={{ width:'100%', boxSizing:'border-box', padding:'12px 16px', border:'none', background:'transparent', display:'flex', alignItems:'center', gap:10, cursor:'pointer', fontFamily:'Nunito, sans-serif', fontSize:14, fontWeight:700, color:'var(--purple)', borderBottom:'1px solid var(--border)', textAlign:'left', textDecoration:'none', transition:'background .15s' }}
                       onMouseEnter={e => e.currentTarget.style.background='var(--bg3)'}
                       onMouseLeave={e => e.currentTarget.style.background='transparent'}>
-                      <ShieldCheck size={15} color="var(--purple)" style={{marginRight:6}}/> Admin Panel
+                      <ShieldCheck size={15} color="var(--purple)" style={{marginRight:6}}/> Mentor tools
                     </Link>
                   )}
                   <button onClick={() => { setDropdownOpen(false); signOut() }} style={{ width: '100%', padding: '12px 16px', border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', fontFamily: 'Nunito, sans-serif', fontSize: 14, fontWeight: 800, color: 'var(--coral)', textAlign: 'left', transition: 'background .15s' }}

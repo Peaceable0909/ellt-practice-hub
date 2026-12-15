@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Flame, PlayCircle, RotateCcw, Clock, CheckCircle, Trophy, ClipboardList, ChevronRight, CalendarDays, AlertTriangle } from 'lucide-react'
 import DailyChallenge from './DailyChallenge'
+import MentorNote from './MentorNote'
+import ExamCard from './ExamCard'
 import PlanSetup from './PlanSetup'
 import { useSchedule, getDaySlots, sessionKey, parseLocalDate, addDays } from '../lib/useSchedule'
 import { TaskChip, DoneBadge, metaFor, fmtDuration, fmtDate, quietCard, sectionLabel } from './PlanBits'
@@ -23,7 +25,7 @@ function useClock() {
   return now
 }
 
-export default function Today({ profile, userId, addResult }) {
+export default function Today({ profile, userId, user, addResult }) {
   const { schedule, loading, error, reload, status, plan, dayNum, totalDays, cfg, completed, streak, doneSessions, totalSessions, todayKey, syncError, retrySync } = useSchedule()
   const now = useClock()
   const nowMins = now.getHours() * 60 + now.getMinutes()
@@ -38,6 +40,8 @@ export default function Today({ profile, userId, addResult }) {
         <StreakPill streak={streak} />
       </div>
       <h1 style={{ fontSize: 24, fontWeight: 900, color: 'var(--text)', lineHeight: 1.2 }}>{name ? `${greeting}, ${name}` : greeting}</h1>
+      <MentorNote user={user} />
+      <ExamCard user={user} />
       {syncError && (
         <div role="alert" style={{ marginTop: 12, background: 'var(--coralBg)', border: '2px solid var(--coral)', borderBottom: '4px solid var(--coralBdr)', borderRadius: 14, padding: '10px 12px', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <AlertTriangle size={18} color="var(--coral)" style={{ flexShrink: 0 }} />

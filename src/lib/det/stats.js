@@ -1,5 +1,5 @@
 // Summaries of the DET practice rows stored in ellt_test_results (test_id "det:<type>:<session>").
-import { isDETResult } from '../skillStats'
+import { isDETResult } from '../skillStats.js'
 
 export function parseAnswers(a) {
   if (!a) return null
