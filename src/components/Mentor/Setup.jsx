@@ -1,0 +1,40 @@
+// What is switched on, what is not, and exactly what to do about it. Shown on the Today tab until
+// everything is on, then tucked away.
+import { CheckCircle, Circle } from 'lucide-react'
+import { quietCard, sectionLabel } from './ui'
+
+export default function Setup({ meta }) {
+  const full = meta.mode === 'full'
+  const items = [
+    { on: full, title: 'See every student, with names and emails', env: 'SUPABASE_SERVICE_ROLE_KEY',
+      how: 'In Supabase open Project Settings, then API, and copy the service_role key. In Vercel open your project, Settings, Environment Variables, add it with that name, then redeploy. Keep it secret: never paste it in chat or in code.' },
+    { on: full, title: "Pin notes on a student's Today screen", env: 'SUPABASE_SERVICE_ROLE_KEY', how: 'Switches on with the same key.' },
+    { on: meta.canBroadcast, title: 'Send email from ELLTPulse', env: 'APPS_SCRIPT_URL and APPS_SCRIPT_SECRET',
+      how: 'These are the web-app address and the shared secret of the Google Apps Script that sends your reminder emails. Add both in Vercel the same way. Gmail limits how many emails a script can send each day.' },
+    { on: true, title: 'Add more mentors (optional)', env: 'MENTOR_EMAILS', how: 'A comma-separated list of confirmed email addresses, for example ada@example.com, kofi@example.com. Until you set it, only the original admin address has access.' },
+  ]
+  const allOn = items.every(i => i.on)
+  return (
+    <details open={!allOn} style={{ ...quietCard, padding: '12px 14px', marginBottom: 16 }}>
+      <summary style={{ ...sectionLabel, cursor: 'pointer', listStyle: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>
+        {allOn ? <CheckCircle size={16} color="var(--green)" aria-hidden="true" /> : <Circle size={16} color="var(--amber)" aria-hidden="true" />}
+        Setup {allOn ? 'complete' : `(${items.filter(i => i.on).length} of ${items.length} on)`}
+      </summary>
+      <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {items.map((i, k) => (
+          <li key={k} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+            {i.on ? <CheckCircle size={18} color="var(--green)" style={{ flexShrink: 0, marginTop: 1 }} aria-label="On" /> : <Circle size={18} color="var(--textM)" style={{ flexShrink: 0, marginTop: 1 }} aria-label="Off" />}
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{i.title}</div>
+              {!i.on && (
+                <div style={{ fontSize: 12, color: 'var(--textM)', fontWeight: 600, lineHeight: 1.55, marginTop: 2 }}>
+                  Setting: <code style={{ fontWeight: 800, color: 'var(--text)' }}>{i.env}</code>. {i.how}
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}

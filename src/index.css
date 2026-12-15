@@ -359,3 +359,18 @@ details.det-more > summary { cursor: pointer; font-weight: 800; font-size: 13px;
 details.det-more > summary::-webkit-details-marker { display: none; }
 details.det-more[open] > summary .det-chev { transform: rotate(180deg); }
 .det-chev { transition: transform .2s; flex-shrink: 0; }
+
+/* Mentor progress report: print or save as PDF shows only the report, on white paper */
+@media print {
+  html, body, #root > div { background: #fff !important; min-height: 0 !important; }
+  nav, .bottom-nav, .no-print { display: none !important; }
+  body * { visibility: hidden !important; }
+  .mentor-report, .mentor-report * { visibility: visible !important; }
+  .mentor-report {
+    position: absolute; left: 0; top: 0; width: 100%; box-sizing: border-box;
+    background: #fff !important; border: none !important; box-shadow: none !important; padding: 8mm !important; border-radius: 0 !important;
+    --text: #111; --textD: #222; --textM: #555; --bg: #fff; --bg2: #fff; --bg3: #f1f1f1; --border: #cfcfcf; --borderB: #cfcfcf;
+    --greenT: #1b6b00; --blueT: #0b5a85; --blueBg: #eef7fd; --blue: #1cb0f6;
+  }
+  .mentor-report table { page-break-inside: avoid; }
+}

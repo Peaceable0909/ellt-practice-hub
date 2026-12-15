@@ -186,13 +186,14 @@ export default function Auth({ isPasswordRecovery }) {
                 <button type="submit" disabled={loading} style={{ width:'100%', padding:'14px', borderRadius:12, border:'none', background:loading?'var(--border)':'var(--green)', color:loading?'var(--textM)':'#fff', fontWeight:900, fontSize:15, cursor:loading?'not-allowed':'pointer', fontFamily:'Nunito, sans-serif', borderBottom:`4px solid ${loading?'var(--border)':'var(--greenD)'}`, marginTop:4 }}>
                   {loading ? 'Please wait...' : mode==='login' ? 'Log In' : 'Create Account'}
                 </button>
+                {mode === 'signup' && <div style={{ marginTop:10, fontSize:12, color:'var(--textD)', fontWeight:600, lineHeight:1.5, textAlign:'center' }}>Your mentor can see your practice progress so they can help you improve.</div>}
               </form>}
             </>
           )}
         </div>
 
         <div style={{ textAlign:'center', marginTop:14, fontSize:12, color:'var(--textD)', fontWeight:600 }}>
-          Your progress is saved securely to your account
+          Your progress is saved securely to your account and shared with your mentor
           <div style={{ marginTop: 6, fontWeight: 500 }}>Independent study tool — not affiliated with Oxford, Cambridge, IELTS or any exam board.</div>
         </div>
       </div>

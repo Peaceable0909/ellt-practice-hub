@@ -9,18 +9,38 @@ import Plan, { PlanEdit } from './components/Plan'
 import Practice from './components/Practice'
 import MockTests from './components/MockTests'
 import Progress from './components/Progress'
-import Admin from './components/Admin'
 import SessionReminder from './components/SessionReminder'
 import { useScheduleStore, ScheduleProvider } from './lib/useSchedule'
+import { useMentorAccess } from './lib/mentorApi'
 
-// The DET practice area loads on first visit, so it adds nothing to the first page load
+// The DET practice area and the mentor tools load on first visit, so they add nothing to the first page load
 const DET = lazy(() => import('./components/DET'))
+const Mentor = lazy(() => import('./components/Mentor'))
 
 // Redirect that keeps ?query and #hash so Supabase auth callbacks
 // (#access_token=..., ?code=...) survive the hop to the landing route.
 function RedirectTo({ to }) {
   const { search, hash } = useLocation()
   return <Navigate to={{ pathname: to, search, hash }} replace />
+}
+
+// /mentor is only for mentors. The server decides who that is (see api/mentor.js); this just waits for its answer.
+function MentorGate({ access, user }) {
+  const note = { textAlign: 'center', color: 'var(--textM)', fontWeight: 700, fontSize: 14, paddingTop: 60 }
+  if (access.status === 'checking') return <div className="app-container" style={note}>Checking access…</div>
+  if (access.status === 'student') return <RedirectTo to="/today" />
+  if (access.status === 'error') return (
+    <div className="app-container" style={note}>
+      <div style={{ color: 'var(--text)', fontWeight: 900, fontSize: 16 }}>Could not check your access</div>
+      <div style={{ margin: '6px 0 16px' }}>Check your connection and try again.</div>
+      <button type="button" className="duo-btn duo-btn-outline" style={{ maxWidth: 220 }} onClick={access.retry}>Try again</button>
+    </div>
+  )
+  return (
+    <Suspense fallback={<div className="app-container" style={note}>Loading mentor tools…</div>}>
+      <Mentor user={user} info={access.info} />
+    </Suspense>
+  )
 }
 
 // New URL = new screen: start at the top instead of keeping the old scroll offset.
@@ -40,19 +60,20 @@ export default function App() {
   const [loadingResults, setLoadingResults] = useState(false)
   const [authReady, setAuthReady] = useState(false)
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false)
-  const isAdmin = session?.user?.email === 'myinterviewhub@gmail.com'
   // The study plan (student_schedules) is loaded once here and shared with
   // Today, Plan and the session runner through <ScheduleProvider>.
   const scheduleStore = useScheduleStore(session?.user?.id, session?.user?.email, !isPasswordRecovery)
+  // Asked once per sign-in. Everyone gets a quiet answer; only mentors see the tools.
+  const mentorAccess = useMentorAccess(isPasswordRecovery ? null : session?.user?.id)
 
   useEffect(() => {
     document.body.className = dark ? 'dark' : ''
     localStorage.setItem('ellt-theme', dark ? 'dark' : 'light')
   }, [dark])
 
-  // Legacy deep link: https://host/#admin  ->  /admin
+  // Legacy deep link: https://host/#admin  ->  /mentor
   useEffect(() => {
-    if (location.hash === '#admin') navigate('/admin', { replace: true })
+    if (location.hash === '#admin') navigate('/mentor', { replace: true })
   }, [])
 
   useEffect(() => {
@@ -112,7 +133,7 @@ export default function App() {
 
   return (
     <div style={{ background:'var(--bg)', minHeight:'100vh', color:'var(--text)' }}>
-      <Nav dark={dark} setDark={setDark} user={session.user} profile={profile} results={results} streak={scheduleStore.streak} isAdmin={isAdmin} />
+      <Nav dark={dark} setDark={setDark} user={session.user} profile={profile} results={results} streak={scheduleStore.streak} isMentor={mentorAccess.status === 'mentor'} />
 
       {loadingResults && (
         <div style={{ position:'fixed', top:70, right:16, zIndex:999, background:'var(--bg2)', border:'2px solid var(--border)', borderRadius:12, padding:'8px 14px', fontSize:12, fontWeight:700, color:'var(--textM)', display:'flex', alignItems:'center', gap:8, boxShadow:'0 4px 16px rgba(0,0,0,0.1)' }}>
@@ -127,7 +148,7 @@ export default function App() {
         <SessionReminder />
         <Routes>
           <Route path="/" element={<RedirectTo to="/today" />} />
-          <Route path="/today" element={<Today {...sharedProps} profile={profile} />} />
+          <Route path="/today" element={<Today {...sharedProps} profile={profile} user={session.user} />} />
           <Route path="/today/plan" element={<Plan results={results} />} />
           <Route path="/today/plan/edit" element={<PlanEdit />} />
           <Route path="/today/session/:dayNum/:slot" element={<TodaySession {...sharedProps} />} />
@@ -141,7 +162,9 @@ export default function App() {
           <Route path="/progress" element={<Progress {...sharedProps} loading={loadingResults} streak={scheduleStore.streak} />} />
           {/* Plan used to be a top-level tab; keep old links and bookmarks working */}
           <Route path="/plan" element={<RedirectTo to="/today/plan" />} />
-          <Route path="/admin" element={isAdmin ? <Admin user={session.user} /> : <RedirectTo to="/today" />} />
+          <Route path="/mentor/*" element={<MentorGate access={mentorAccess} user={session.user} />} />
+          {/* The old admin panel is now the mentor area */}
+          <Route path="/admin" element={<RedirectTo to="/mentor" />} />
           <Route path="*" element={<RedirectTo to="/today" />} />
         </Routes>
       </ScheduleProvider>

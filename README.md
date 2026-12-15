@@ -15,3 +15,16 @@ Last updated: 2026-05-24 09:24 UTC
 - Code: `src/components/DET/` (screens and drills) and `src/lib/det/` (question types, scoring, speech, AI feedback). Data: `src/data/det/*.js`. Media: `public/audio/det/` and `public/img/det/photos/`.
 - Reading and listening are scored in the browser. Writing and speaking go through `/api/feedback` (signed-in users only, see the env vars above). Speaking uses the browser's own speech recognition (Chrome, Edge, Safari); without it, students type their answer.
 - Results are saved to `ellt_test_results` with `test_id = det:<question type>:<session>` and are kept out of the ELLT band statistics, because DET scores are practice estimates on a different scale.
+
+## Mentor tools
+
+`/mentor` is for the people guiding students. It shows who needs a nudge, who deserves a shout-out and whose exam is close; gives each student a coach page (what to do next, skills over time, latest writing and speaking, a pinned note); emails groups; summarises the week; prints a one-page progress report; and includes a short mentoring guide. Students see a pinned "From your mentor" note and an exam-date card on their Today screen.
+
+- **Who is a mentor:** confirmed email addresses listed in `MENTOR_EMAILS` (comma separated), default `myinterviewhub@gmail.com`. Every request is checked on the server in `api/mentor.js`; the browser only decides what to show. The old client-side admin panel (hard-coded password) is gone.
+- **Full mode** needs `SUPABASE_SERVICE_ROLE_KEY` as a Vercel environment variable, never in code. It lists every student with names and lets you pin notes. Without it the area still opens, but shows only what your own database policies allow, and the Today tab says what to add.
+- **Email from the app** needs `APPS_SCRIPT_URL` and `APPS_SCRIPT_SECRET` (the script that already sends reminders). At most 25 emails per request and 150 a day per mentor; addresses are looked up on the server, never taken from the browser.
+- **Where the data lives:** the mentor's note is in the student's `app_metadata.mentor` (only the server can write it); the exam date is saved by the student in `user_metadata.exam`. There are no new tables.
+- **Privacy:** the sign-up screen tells students their mentor can see their practice progress. The CSV export neutralises spreadsheet formulas.
+- **Code:** `api/mentor.js` (server), `src/lib/mentorInsights.js` (flags, streaks, trends; shared by server and browser), `src/components/Mentor/` (screens).
+- **Tests:** `npm test` runs the unit tests: insights, message templates, and the API against an in-memory fake of Supabase and the email script.
+
