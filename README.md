@@ -50,6 +50,10 @@ Each student builds a **buddy** at `/profile` (husky, cat, bear or bunny, with f
 - Reading and listening are scored in the browser. Writing and speaking go through `/api/feedback` (signed-in users only, see the env vars above). Speaking uses the browser's own speech recognition (Chrome, Edge, Safari); without it, students type their answer.
 - Results are saved to `ellt_test_results` with `test_id = det:<question type>:<session>` and are kept out of the ELLT band statistics, because DET scores are practice estimates on a different scale.
 
+## Open content library (not on the site yet)
+
+`content-sources/` holds material we are allowed to reuse, including commercially, for building new reading, listening and vocabulary practice: VOA Learning English articles and audio, the OneStopEnglish articles at three reading levels, the NGSL, NAWL and CEFR-J word lists, and Tatoeba sentences with recordings. Nothing in it is served by the site. Each file keeps its own licence; [content-sources/README.md](content-sources/README.md) lists the rules (credit lines, share-alike) and what was deliberately left out, and `npm test` checks that the licence records still match the files.
+
 ## Mentor tools
 
 `/mentor` is for the people guiding students. It shows who needs a nudge, who deserves a shout-out and whose exam is close; gives each student a coach page (what to do next, skills over time, latest writing and speaking, a pinned note); emails groups; summarises the week; prints a one-page progress report; and includes a short mentoring guide. Students see a pinned "From your mentor" note and an exam-date card on their Today screen.
