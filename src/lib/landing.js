@@ -46,3 +46,48 @@ export function checkTry(choice, q = TRY_QUESTION) {
   const ok = choice === q.answer
   return { ok, text: ok ? q.right : q.wrong }
 }
+
+// ── the scroll-stacked skill cards (src/components/landing/ScrollStack.jsx) ──────────────────────────────────────
+
+/**
+ * How much of a stacked card the next one covers: 0 while the next card's top edge is still at or below the stacked card's
+ * bottom edge, 1 once the next card has reached its own resting place. Every number is in pixels from the top of the window.
+ */
+export function stackCoverage(nextTop, stuckTop, height, nextStuckTop) {
+  const from = stuckTop + height
+  const span = from - nextStuckTop
+  if (!(span > 0)) return 0
+  const c = (from - nextTop) / span
+  return !Number.isFinite(c) || c < 0 ? 0 : c > 1 ? 1 : c
+}
+
+/** The scale a covered card shrinks to. Cards further down the pile shrink less, so the pile looks layered. */
+export function stackScale(coverage, index, baseScale = 0.92, itemScale = 0.02) {
+  const target = Math.min(1, Math.max(0, baseScale + index * itemScale))
+  return 1 - Math.min(1, Math.max(0, coverage)) * (1 - target)
+}
+
+// ── what the page says about the app (a test holds each of these to the real numbers in the app) ────────────────
+
+// A lesson: a rule, exercises with a reason after every answer, missed ones asked again, reviews, then a unit challenge.
+// REVIEW_DAYS and CHALLENGE_SIZE in src/lib/learn/engine.js are the source of truth.
+export const REVIEW_DAYS_SHOWN = [1, 3, 7]
+export const CHALLENGE_QUESTIONS = 10
+
+// Buddy parts that need a level (the `level` of each part in src/lib/avatar.js; a test keeps this list equal to it)
+export const BUDDY_UNLOCKS = [
+  { level: 3, part: 'gear', id: 'gradcap', label: 'Graduation cap' },
+  { level: 5, part: 'fur',  id: 'gold',    label: 'Gold fur' },
+  { level: 6, part: 'gear', id: 'crown',   label: 'Crown' },
+]
+
+// The example buddy card. The level and its name come from levelFor() in src/lib/game.js, so they follow the real rules.
+export const EXAMPLE_XP = 2340
+export const EXAMPLE_STREAK = 12
+export const EXAMPLE_BUDDY = Object.freeze({ v: 1, buddy: 'husky', fur: 'blue', face: 'wink', gear: 'crown', bg: 'midnight' })
+
+// The moving strip under the hero: parts of the exam, and things the app really has
+export const MARQUEE = [
+  'Listening', 'Reading', 'Writing', 'Speaking', 'Read and Complete', 'Listen and Type', 'Read Aloud', 'Fill in the Blanks',
+  'Interactive Reading', 'Daily 5', 'Full mock test', 'AI feedback',
+]

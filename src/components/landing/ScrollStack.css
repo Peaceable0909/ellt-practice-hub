@@ -1,0 +1,23 @@
+/* ScrollStack: cards pile up as the page scrolls. The browser pins them (sticky); ScrollStack.jsx only shrinks and dims the covered ones. */
+.scroll-stack { position: relative; padding-bottom: var(--stack-end, 120px); }
+
+.scroll-stack-card {
+  position: sticky;
+  top: calc(var(--stack-top, 92px) + var(--i, 0) * var(--stack-gap, 20px));
+  margin-bottom: var(--stack-space, 36px);
+  transform-origin: top center;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+.scroll-stack-card:last-child { margin-bottom: 0; }
+
+/* A card that is being covered gets darker, so the one on top reads as the one in front */
+.scroll-stack-card::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: #06143a; opacity: var(--dim, 0); pointer-events: none;
+}
+
+/* Not enough height to pin a whole card, or the person asked for less motion: the cards simply follow one another */
+@media (max-height: 640px), (prefers-reduced-motion: reduce) {
+  .scroll-stack-card { position: relative; top: auto; will-change: auto; }
+}
