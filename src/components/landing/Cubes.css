@@ -1,0 +1,13 @@
+/* Cubes: a grid of tiles that tilt towards the pointer (see Cubes.jsx). Colours come in as custom properties. */
+.lp-cubes { position: relative; width: 100%; aspect-ratio: 1 / 1; height: auto; }
+.lp-cubes-scene { display: grid; width: 100%; height: 100%; perspective: 99999999px; grid-auto-rows: 1fr; }
+.lp-cube { position: relative; width: 100%; height: 100%; aspect-ratio: 1 / 1; transform-style: preserve-3d; }
+.lp-cube-face {
+  position: absolute; width: 100%; height: 100%;
+  background: var(--cube-face-bg, #120F17); border: var(--cube-face-border, 1px solid #fff); box-shadow: var(--cube-face-shadow, none);
+}
+.lp-cube-face--top    { transform: translateY(-50%) rotateX(90deg); }
+.lp-cube-face--bottom { transform: translateY(50%) rotateX(-90deg); }
+.lp-cube-face--left   { transform: translateX(-50%) rotateY(-90deg); }
+.lp-cube-face--right  { transform: translateX(50%) rotateY(90deg); }
+.lp-cube-face--back, .lp-cube-face--front { transform: rotateY(-90deg) translateX(50%) rotateY(90deg); }
