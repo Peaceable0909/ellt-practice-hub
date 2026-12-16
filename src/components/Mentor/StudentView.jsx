@@ -6,6 +6,7 @@ import { ArrowLeft, FileText, Flame, MessageSquare, Minus, Printer, TrendingDown
 import { callMentor, tzMinutes } from '../../lib/mentorApi'
 import { SKILLS, dayKey, daysBetween, suggestionsFor } from '../../lib/mentorInsights'
 import { SKILL_META, typeById } from '../../lib/det/types'
+import { formatPrice } from '../../lib/learn/access'
 import { useMentor } from './context'
 import { Avatar, Banner, Btn, Chip, Empty, FlagChip, LinkBtn, Spinner, fieldStyle, lastSeen, quietCard, sectionLabel } from './ui'
 
@@ -175,6 +176,58 @@ function NoteEditor({ student, current, canNote, onSaved, earlier }) {
   )
 }
 
+const PROVIDER = { stripe: 'Stripe', paystack: 'Paystack' }
+
+/**
+ * Who can open every Learn unit: Unit 1 is free, the rest needs the one-time payment (docs/PAYMENTS.md). A mentor can open it for
+ * a student as a gift and take that back. A payment is never changed from here.
+ */
+function CourseAccess({ student, unlock, payments, canGrant, onChanged }) {
+  const first = student.name.split(' ')[0]
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+  const gift = unlock?.provider === 'mentor'
+  const paid = !!unlock && !gift
+  const price = formatPrice({ amount: unlock?.amount, currency: unlock?.currency })
+
+  async function change(on) {
+    setBusy(true); setMsg(null)
+    const res = await callMentor('unlock', { userId: student.id, on })
+    setBusy(false)
+    if (!res.ok) { setMsg({ tone: 'bad', text: res.message || 'Could not change this. Please try again.' }); return }
+    onChanged(res.unlock || null)
+    setMsg({ tone: 'ok', text: on ? `The full course is open for ${first}.` : `Taken back. ${first} keeps Unit 1 and everything they finished.` })
+  }
+
+  const line = paid
+    ? `${first} paid${price ? ` ${price}` : ''}${PROVIDER[unlock.provider] ? ` with ${PROVIDER[unlock.provider]}` : ''} on ${fmtDate(unlock.at)}. The full course stays open for them.`
+    : gift
+      ? `You opened the full course for ${first} on ${fmtDate(unlock.at)}.`
+      : payments?.enabled
+        ? `${first} has Unit 1. The other units need the one-time payment${payments.price?.label ? ` of ${payments.price.label}` : ''}.`
+        : 'Payments are switched off, so every unit is open for everyone. Giving access now only records it for when you switch payments on.'
+
+  return (
+    <div data-course-access style={{ ...quietCard, padding: 14 }}>
+      <div style={{ ...sectionLabel, marginBottom: 4 }}>Full course</div>
+      <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--textD)', lineHeight: 1.55 }}>{line}</div>
+      {!paid && !canGrant && (
+        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--textM)', lineHeight: 1.5, marginTop: 6 }}>
+          Giving access needs SUPABASE_SERVICE_ROLE_KEY in your hosting settings (see Setup on the Today tab).
+        </div>
+      )}
+      {!paid && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
+          {gift
+            ? <Btn small disabled={!canGrant || busy} onClick={() => change(false)}>{busy ? 'Saving...' : 'Take the gift back'}</Btn>
+            : <Btn tone="blue" small disabled={!canGrant || busy} onClick={() => change(true)}>{busy ? 'Saving...' : 'Give full access'}</Btn>}
+        </div>
+      )}
+      <div aria-live="polite" style={{ minHeight: 20, marginTop: 8, fontSize: 13, fontWeight: 800, color: msg?.tone === 'bad' ? 'var(--coralT)' : 'var(--greenT)' }}>{msg?.text}</div>
+    </div>
+  )
+}
+
 function dayHeading(key, todayKey) {
   const d = daysBetween(key, todayKey)
   if (d === 0) return 'Today'
@@ -289,6 +342,7 @@ function StudentPage({ id }) {
   const { students, mentor, patchStudent, openComposer } = useMentor()
   const [detail, reload] = useStudentDetail(id)
   const [saved, setSaved] = useState(undefined)
+  const [savedUnlock, setSavedUnlock] = useState(undefined)
   const fromRoster = students.find(s => s.id === id)
   const s = detail.data?.student || fromRoster
 
@@ -313,6 +367,7 @@ function StudentPage({ id }) {
   // The roster entry is kept current by every save (here and in the message window), so it wins.
   // A student reached by a direct link may not be in the roster: then our own last save is what we know.
   const current = (fromRoster ? fromRoster.mentor : saved !== undefined ? saved : s.mentor) || null
+  const unlock = (fromRoster ? fromRoster.unlock : savedUnlock !== undefined ? savedUnlock : s.unlock) || null
   const plan = planTile(s)
   const exam = examTile(s)
   const attention = s.flags.filter(f => f.kind !== 'celebrate')
@@ -322,7 +377,7 @@ function StudentPage({ id }) {
     <>
       {back}
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
-        <Avatar name={s.name} size={56} />
+        <Avatar name={s.name} avatar={s.avatar} size={56} />
         <div style={{ flex: '1 1 200px', minWidth: 0 }}>
           <h2 style={{ fontSize: 22, fontWeight: 900, color: 'var(--text)', margin: 0, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{s.name}</h2>
           <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--textM)', overflowWrap: 'anywhere' }}>
@@ -368,6 +423,11 @@ function StudentPage({ id }) {
         <NoteEditor student={s} current={current} canNote={mentor.canNote}
           earlier={detail.data?.mentorHistory || []}
           onSaved={m => { setSaved(m); patchStudent(id, { mentor: m }) }} />
+      </section>
+
+      <section style={{ marginBottom: 22 }}>
+        <CourseAccess student={s} unlock={unlock} payments={mentor.payments} canGrant={mentor.canNote}
+          onChanged={u => { setSavedUnlock(u); patchStudent(id, { unlock: u }) }} />
       </section>
 
       <section style={{ marginBottom: 22 }}>

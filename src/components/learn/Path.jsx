@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Check, Lock, Play, Star, Trophy } from 'lucide-react'
+import { Check, Lock, LockKeyhole, Play, Star, Trophy } from 'lucide-react'
 import { CHALLENGE_SIZE } from '../../lib/learn/engine'
 import { LEARN_PASS } from '../../lib/game'
 
@@ -19,7 +19,15 @@ export const nodeCount = unit => unit.lessons.length + 1
 
 const NEED = Math.ceil(CHALLENGE_SIZE * LEARN_PASS)
 
-function nodeFor(node, unit, blocker) {
+/** What a node of a unit behind the one-time payment shows: the work already done stays open, everything else leads to the unlock page. */
+function paidNode(node, unit) {
+  const name = node.kind === 'challenge' ? `Unit challenge, ${unit.title}` : `Lesson ${node.lesson.n}, ${node.lesson.title}`
+  return { cls: 'learn-node-locked', icon: <LockKeyhole size={28} aria-hidden="true" />, sub: 'Full course', to: '/learn/unlock', aria: `${name}. Part of the full course. Opens the page to unlock it.` }
+}
+
+function nodeFor(node, unit, blocker, gated) {
+  const finished = node.kind === 'challenge' ? node.state === 'passed' : node.state === 'done'
+  if (gated && !finished) return paidNode(node, unit)
   if (node.kind === 'challenge') {
     const tried = node.last && node.last.total > 0 ? ` Last try ${node.last.score} of ${node.last.total}.` : ''
     if (node.state === 'passed') return { cls: 'learn-node-gold', icon: <Trophy size={34} aria-hidden="true" />, sub: 'Passed', aria: `Unit challenge, ${unit.title}. Passed. Every lesson in this unit counts as done.`, still: true }
@@ -43,8 +51,9 @@ function nodeFor(node, unit, blocker) {
 /**
  * `unit` is an entry of the outline index, `unitState` the unit's line from pathState, `progress` and `status` come from the
  * student's rows. `blocker` is the title of the lesson that has to be finished before the locked ones open.
+ * `gated`: the unit is behind the one-time payment and this student has not paid, so what they have not finished leads to the unlock page.
  */
-export default function UnitPath({ unit, unitState, progress, status, wave0 = 0, blocker, onLocked }) {
+export default function UnitPath({ unit, unitState, progress, status, wave0 = 0, blocker, onLocked, gated = false }) {
   const nodes = [
     ...unit.lessons.map(l => ({ kind: 'lesson', lesson: l, state: status[l.id], rec: progress.lessons[l.id] })),
     { kind: 'challenge', state: unitState.challenge, last: unitState.lastChallenge },
@@ -72,7 +81,7 @@ export default function UnitPath({ unit, unitState, progress, status, wave0 = 0,
 
         {nodes.map((node, i) => {
           const { x, y, size } = pts[i]
-          const v = nodeFor(node, unit, blocker)
+          const v = nodeFor(node, unit, blocker, gated)
           const side = x > STAGE_W / 2 + 1 ? 'left' : 'right'       // the label goes to the side the trail is not heading to
           const edge = side === 'right' ? x + size / 2 + 10 : x - size / 2 - 10
           const width = Math.min(LABEL_W, side === 'right' ? STAGE_W - edge : edge)

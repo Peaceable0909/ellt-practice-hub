@@ -27,7 +27,7 @@ function useClock() {
   return now
 }
 
-export default function Today({ profile, user, addResult, results = [], learnRows = [], learnReady = false }) {
+export default function Today({ profile, user, addResult, results = [], learnRows = [], learnReady = false, avatar, unlock }) {
   const { schedule, loading, error, reload, status, plan, dayNum, totalDays, cfg, completed, streak, doneSessions, totalSessions, todayKey, syncError, retrySync } = useSchedule()
   const now = useClock()
   const nowMins = now.getHours() * 60 + now.getMinutes()
@@ -60,8 +60,8 @@ export default function Today({ profile, user, addResult, results = [], learnRow
   // Level and daily goal, the next lesson, then the Daily 5. Keyed by the day so the Daily 5 rolls over at local midnight with the rest of Today
   const play = (
     <div style={{ marginBottom: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <LevelCard results={results} todayKey={todayKey} />
-      <LearnCard rows={learnRows} ready={learnReady} todayKey={todayKey} />
+      <LevelCard results={results} todayKey={todayKey} avatar={avatar} />
+      <LearnCard rows={learnRows} ready={learnReady} todayKey={todayKey} gate={unlock?.gate} price={unlock?.price} />
       <Daily5Card key={todayKey} todayKey={todayKey} results={results} addResult={addResult} />
     </div>
   )

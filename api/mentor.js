@@ -12,6 +12,7 @@
 //   roster     every student with activity, scores and plain-language flags
 //   student    one student's history, latest writing/speaking work and DET summary
 //   note       set the focus / note a student sees on their Today screen (needs the service key)
+//   unlock     give a student the full Learn course as a gift, or take a gift back (needs the service key)
 //   broadcast  email up to 25 students per call through your Apps Script (needs APPS_SCRIPT_*)
 //   test_email send the mentor themself a test of a message (or a sample daily reminder); never anyone else
 //
@@ -26,10 +27,13 @@ import { detStats } from '../src/lib/det/stats.js'
 import { sendMail, PROBLEM_TEXT } from '../src/lib/mailer.js'
 import { mentorMessage, sampleReminder } from '../src/lib/email/templates.js'
 import { siteOrigin, cleanOrigin, displayName, firstName } from '../src/lib/email/brand.js'
+import { mentorEmails as listedMentors, isMentorUser } from '../src/lib/mentorList.js'
+import { paymentConfig } from '../src/lib/payments/config.js'
+import { giftUnlock, revokeGift } from '../src/lib/payments/grant.js'
+import { formatPrice } from '../src/lib/learn/access.js'
 
 export const config = { runtime: 'edge' }
 
-const DEFAULT_MENTOR = 'myinterviewhub@gmail.com' // the admin address the app has always used
 const WINDOW_DAYS = 120          // how far back the roster looks
 const PAGE = 1000                // Supabase returns at most 1000 rows per request
 const MAX_RESULT_PAGES = 30      // 30,000 result rows: more than that and the edge function's CPU budget gets tight
@@ -52,8 +56,7 @@ const env = () => ({
   gasSecret: process.env.APPS_SCRIPT_SECRET || '',
 })
 
-const mentorEmails = () =>
-  (process.env.MENTOR_EMAILS || DEFAULT_MENTOR).split(/[\s,;]+/).map(s => s.trim().toLowerCase()).filter(Boolean)
+const mentorEmails = () => listedMentors(process.env)
 
 // ── who is calling ───────────────────────────────────────────────────────────
 
@@ -80,7 +83,7 @@ async function caller(req, e) {
 // True once SITE_URL says where links in emails should go.
 const siteIsSet = () => !!cleanOrigin(process.env.SITE_URL)
 
-const isMentor = u => !!u && u.confirmed && mentorEmails().includes(u.email)
+const isMentor = u => isMentorUser(u, process.env)
 
 // ── talking to Supabase ──────────────────────────────────────────────────────
 
@@ -159,6 +162,19 @@ const byUser = rows => { const m = new Map(); for (const r of rows) { if (!m.has
 
 // ── actions ──────────────────────────────────────────────────────────────────
 
+// What the mentor's setup screen shows about payments (api/unlock.js decides the rest). Never includes a key.
+function paymentSummary() {
+  const c = paymentConfig(process.env)
+  return {
+    enabled: c.enabled,
+    provider: c.provider,
+    test: c.test,
+    price: c.provider ? { amount: c.price.amount, currency: c.price.currency, label: formatPrice(c.price) } : null,
+    webhook: c.provider === 'stripe' ? !!c.webhookSecret : c.provider === 'paystack',
+    problems: c.problems,
+  }
+}
+
 async function whoami(e, who) {
   return json(200, {
     ok: true,
@@ -172,6 +188,7 @@ async function whoami(e, who) {
     canBroadcast: !!(e.gas && e.gasSecret),
     siteSet: siteIsSet(),
     mentors: mentorEmails().length,
+    payments: paymentSummary(),
   })
 }
 
@@ -245,6 +262,7 @@ async function roster(e, who, body) {
       canNote: !!e.service,
       canBroadcast: !!(e.gas && e.gasSecret),
       siteSet: siteIsSet(),
+      payments: paymentSummary(),
     },
   })
 }
@@ -331,6 +349,26 @@ async function note(e, who, body) {
   })
   if (!res.ok) return fail(502, 'upstream', 'Could not save the note. Please try again.')
   return json(200, { ok: true, mentor: mentor ? { focus, note: text, at: mentor.at } : null })
+}
+
+// Opens (on: true) or closes (on: false) the full course for one student as a gift. A payment is never replaced or removed here.
+async function unlock(e, who, body) {
+  if (!e.service) return fail(409, 'needs_service_key', 'Giving access needs SUPABASE_SERVICE_ROLE_KEY in your hosting settings.')
+  if (!validId(body.userId)) return fail(400, 'bad_request', 'Missing student.')
+  if (typeof body.on !== 'boolean') return fail(400, 'bad_request', 'Say whether to give or remove access.')
+  const user = await adminUser(e, body.userId)
+  if (!user) return fail(404, 'not_found', 'That student no longer exists.')
+  if (mentorEmails().includes(String(user.email || '').toLowerCase())) return fail(400, 'bad_request', 'That account is a mentor, and mentors always have the full course.')
+
+  if (body.on) {
+    const out = await giftUnlock(e, body.userId, who.id)
+    if (!out.ok) return fail(404, 'not_found', 'That student no longer exists.')
+    return json(200, { ok: true, unlock: out.unlock })      // an earlier payment or gift is kept as it was
+  }
+  const out = await revokeGift(e, body.userId)
+  if (!out.ok && out.error === 'paid') return fail(409, 'paid', 'This student paid, so the course stays open for them. If you have refunded them, remove the unlock on their account in your Supabase dashboard.')
+  if (!out.ok) return fail(404, 'not_found', 'That student no longer exists.')
+  return json(200, { ok: true, unlock: null })
 }
 
 const validEmail = v => typeof v === 'string' && v.length <= 254 && /^[^\s@<>"',;:\\()]+@[^\s@<>"',;:\\()]+\.[^\s@<>"',;:\\()]+$/.test(v)
@@ -430,6 +468,7 @@ export default async function handler(req) {
     if (action === 'roster') return await roster(e, who, body)
     if (action === 'student') return await student(e, who, body)
     if (action === 'note') return await note(e, who, body)
+    if (action === 'unlock') return await unlock(e, who, body)
     if (action === 'broadcast') return await broadcast(e, who, body, req)
     if (action === 'test_email') return await testEmail(e, who, body, req)
     return fail(400, 'bad_request', 'Unknown action.')

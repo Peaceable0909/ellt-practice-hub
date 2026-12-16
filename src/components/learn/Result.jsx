@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Zap, AlertTriangle, CloudOff, Trophy, ArrowRight, RotateCcw, Repeat } from 'lucide-react'
+import { Zap, AlertTriangle, CloudOff, Trophy, ArrowRight, RotateCcw, Repeat, LockKeyhole } from 'lucide-react'
 import Confetti from '../Confetti'
 import { Squares, prefersReducedMotion } from '../game/parts'
 import { quietCard } from '../PlanBits'
@@ -15,15 +15,17 @@ const KIND = { lesson: 'Lesson complete', challenge: 'Unit challenge', review: '
  *   saveState  'saving', 'saved', 'queued' (kept on the device, uploads later), 'lost' (not even the device would keep it)
  *              or 'practice' (the student had finished this one before, so nothing was saved)
  *   next       the lesson to offer next (after a lesson or a passed challenge), or null
+ *   nextPaid   that lesson is behind the one-time payment and this student has not paid: offer the unlock instead of "Next"
  *   watch      ideas that had a miss: each links back to its lesson
  */
-export default function Result({ mode, title, ok, score, total, xp = 0, saveState, onRetry, passed = false, testedOut = 0, watch = [], next = null, firstLesson = false, onAgain }) {
+export default function Result({ mode, title, ok, score, total, xp = 0, saveState, onRetry, passed = false, testedOut = 0, watch = [], next = null, nextPaid = false, priceLabel = '', firstLesson = false, onAgain }) {
   const [confetti, setConfetti] = useState(() => !prefersReducedMotion() && saveState !== 'practice' && (mode === 'challenge' ? passed : total > 0 && score === total))
   const head = useRef(null)
   useEffect(() => { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }) }, [])
 
   const headline = mode === 'challenge' ? (passed ? 'Unit challenge passed!' : 'Not this time, and that is fine') : verdict(score, total)
   const goesOn = next && (mode === 'lesson' || (mode === 'challenge' && passed))
+  const offer = !!goesOn && nextPaid                  // the way on is the unlock page, not the next lesson
   const needed = Math.ceil(total * 0.8)
 
   return (
@@ -68,6 +70,15 @@ export default function Result({ mode, title, ok, score, total, xp = 0, saveStat
         </p>
       )}
 
+      {offer && (
+        <div data-offer="result" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 14, padding: '12px 14px', borderRadius: 14, border: '2px solid var(--purpleBdr)', background: 'var(--purpleBg)' }}>
+          <LockKeyhole size={20} color="var(--purpleT)" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
+          <div style={{ fontSize: 13, fontWeight: 800, lineHeight: 1.5, color: 'var(--purpleT)' }}>
+            The lessons after this are part of the full course. {priceLabel ? `One payment of ${priceLabel}` : 'One payment'} opens every unit, for good.
+          </div>
+        </div>
+      )}
+
       {saveState === 'queued' && (
         <div role="status" style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 14, padding: '10px 12px', borderRadius: 12, border: '2px solid var(--amber)', background: 'var(--amberBg)' }}>
           <CloudOff size={18} color="var(--amber)" style={{ flexShrink: 0 }} aria-hidden="true" />
@@ -103,9 +114,14 @@ export default function Result({ mode, title, ok, score, total, xp = 0, saveStat
             <RotateCcw size={17} aria-hidden="true" /> Try again
           </button>
         )}
-        {goesOn && (
+        {goesOn && !offer && (
           <Link className="duo-btn duo-btn-green" to={`/learn/lesson/${next.id}`} style={{ flex: '1 1 180px', minHeight: 52, textDecoration: 'none' }}>
             Next: {next.title} <ArrowRight size={17} aria-hidden="true" />
+          </Link>
+        )}
+        {offer && (
+          <Link className="duo-btn duo-btn-green" to="/learn/unlock" data-unlock="result" style={{ flex: '1 1 180px', minHeight: 52, textDecoration: 'none' }}>
+            <LockKeyhole size={17} aria-hidden="true" /> Unlock{priceLabel ? ` for ${priceLabel}` : ''}
           </Link>
         )}
         <Link className={`duo-btn ${goesOn || (mode === 'challenge' && !passed) ? 'duo-btn-outline' : 'duo-btn-green'}`} to="/learn" style={{ flex: '1 1 180px', minHeight: 52, textDecoration: 'none' }}>

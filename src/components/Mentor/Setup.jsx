@@ -3,8 +3,20 @@
 import { CheckCircle, Circle } from 'lucide-react'
 import { quietCard, sectionLabel } from './ui'
 
+const PROVIDER = { stripe: 'Stripe', paystack: 'Paystack' }
+
+/** What the payments line says once it is on: the price, the provider, and anything still to do. */
+function paymentsNote(pay) {
+  if (!pay?.enabled) return ''
+  const parts = [`${pay.price?.label || 'A price'} through ${PROVIDER[pay.provider] || 'your provider'}.`]
+  if (pay.test) parts.push('Test mode: no real money is taken. Swap in the live key when you are ready.')
+  if (!pay.webhook) parts.push('Not finished: add STRIPE_WEBHOOK_SECRET and the webhook, so a payment still counts if a student closes the page too early.')
+  return parts.join(' ')
+}
+
 export default function Setup({ meta }) {
   const full = meta.mode === 'full'
+  const pay = meta.payments
   const items = [
     { on: full, title: 'See every student, with names and emails', env: 'SUPABASE_SERVICE_ROLE_KEY',
       how: 'In Supabase open Project Settings, then API, and copy the service_role key. In your hosting dashboard add it with that name (Vercel: Settings, Environment Variables. Cloudflare: Settings, Variables and Secrets), then redeploy. Keep it secret: never paste it in chat or in code.' },
@@ -14,13 +26,17 @@ export default function Setup({ meta }) {
     { on: !!meta.siteSet, title: 'Point email links and the logo at your own address', env: 'SITE_URL',
       how: 'The full address of your site, for example https://practice.yourdomain.com. Until it is set, links in emails use the address you are visiting now (messages) or the original Vercel address (daily reminders). Add it in your hosting dashboard, as a runtime variable and as a build variable.' },
     { on: true, title: 'Add more mentors (optional)', env: 'MENTOR_EMAILS', how: 'A comma-separated list of confirmed email addresses, for example ada@example.com, kofi@example.com. Until you set it, only the original admin address has access.' },
+    { optional: true, on: !!pay?.enabled, title: 'Charge for the full course (optional)', env: 'STRIPE_SECRET_KEY or PAYSTACK_SECRET_KEY',
+      how: 'Unit 1 is free; the other units need a one-time payment. Until this is on, every unit is open to everyone. Add the secret key of your payment provider (start with a test key, where no real money moves) in your hosting dashboard, together with SUPABASE_SERVICE_ROLE_KEY, then redeploy. The price is UNLOCK_PRICE (default 1) in UNLOCK_CURRENCY (default USD). Step by step: docs/PAYMENTS.md.',
+      note: paymentsNote(pay), problems: pay?.problems || [] },
   ]
-  const allOn = items.every(i => i.on)
+  const required = items.filter(i => !i.optional)          // an optional line never stops the setup from being "complete"
+  const allOn = required.every(i => i.on)
   return (
     <details open={!allOn} style={{ ...quietCard, padding: '12px 14px', marginBottom: 16 }}>
       <summary style={{ ...sectionLabel, cursor: 'pointer', listStyle: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>
         {allOn ? <CheckCircle size={16} color="var(--green)" aria-hidden="true" /> : <Circle size={16} color="var(--amber)" aria-hidden="true" />}
-        Setup {allOn ? 'complete' : `(${items.filter(i => i.on).length} of ${items.length} on)`}
+        Setup {allOn ? 'complete' : `(${required.filter(i => i.on).length} of ${required.length} on)`}
       </summary>
       <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
         {items.map((i, k) => (
@@ -28,10 +44,16 @@ export default function Setup({ meta }) {
             {i.on ? <CheckCircle size={18} color="var(--green)" style={{ flexShrink: 0, marginTop: 1 }} aria-label="On" /> : <Circle size={18} color="var(--textM)" style={{ flexShrink: 0, marginTop: 1 }} aria-label="Off" />}
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{i.title}</div>
+              {i.on && i.note && <div style={{ fontSize: 12, color: 'var(--textM)', fontWeight: 600, lineHeight: 1.55, marginTop: 2 }}>{i.note}</div>}
               {!i.on && (
                 <div style={{ fontSize: 12, color: 'var(--textM)', fontWeight: 600, lineHeight: 1.55, marginTop: 2 }}>
                   Setting: <code style={{ fontWeight: 800, color: 'var(--text)' }}>{i.env}</code>. {i.how}
                 </div>
+              )}
+              {i.problems?.length > 0 && (
+                <ul style={{ margin: '4px 0 0', paddingLeft: 16, fontSize: 12, fontWeight: 700, color: 'var(--amberT)', lineHeight: 1.5 }}>
+                  {i.problems.map(p => <li key={p}>{p}</li>)}
+                </ul>
               )}
             </div>
           </li>

@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Zap, Target, Check } from 'lucide-react'
+import Avatar from '../Avatar'
 import { GOAL_CHOICES, GOAL_LABELS, DEFAULT_GOAL, gameSummary } from '../../lib/game'
 import { quietCard } from '../PlanBits'
 import { deviceStorage } from './parts'
@@ -15,7 +17,7 @@ function savedGoal() {
   } catch { return DEFAULT_GOAL }
 }
 
-export default function LevelCard({ results = [], todayKey, showGoal = true }) {
+export default function LevelCard({ results = [], todayKey, showGoal = true, avatar }) {
   const [goal, setGoal] = useState(savedGoal)
   const tz = -new Date().getTimezoneOffset()      // minutes east of UTC, the same convention the rules use
   const g = useMemo(() => gameSummary(results, { todayKey, tz, goal }), [results, todayKey, tz, goal])
@@ -29,7 +31,14 @@ export default function LevelCard({ results = [], todayKey, showGoal = true }) {
   return (
     <section aria-label="Your level" style={{ ...quietCard, padding: '14px 16px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div aria-hidden="true" style={{ width: 46, height: 46, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--purple)', border: '3px solid var(--purpleD)', color: '#fff', fontWeight: 900, fontSize: 20 }}>{g.level}</div>
+        {avatar ? (
+          <Link to="/profile" aria-label={`Level ${g.level}. Choose your buddy`} data-testid="level-buddy" style={{ position: 'relative', flexShrink: 0, display: 'block', width: 56, height: 56, textDecoration: 'none' }}>
+            <Avatar avatar={avatar} size={56} style={{ border: '3px solid var(--purpleD)' }} />
+            <span aria-hidden="true" style={{ position: 'absolute', right: -4, bottom: -4, minWidth: 22, height: 22, padding: '0 5px', borderRadius: 99, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--purple)', border: '2px solid var(--bg2)', color: '#fff', fontWeight: 900, fontSize: 12, lineHeight: 1 }}>{g.level}</span>
+          </Link>
+        ) : (
+          <div aria-hidden="true" style={{ width: 46, height: 46, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--purple)', border: '3px solid var(--purpleD)', color: '#fff', fontWeight: 900, fontSize: 20 }}>{g.level}</div>
+        )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
             <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--text)' }}>Level {g.level} · {g.name}</div>

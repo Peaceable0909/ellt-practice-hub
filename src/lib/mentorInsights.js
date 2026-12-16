@@ -4,6 +4,9 @@
 // touches the network, the DOM or the clock: callers pass `now` (ms) and `tz` (minutes east of
 // UTC, e.g. +60 for UTC+1) so every number is reproducible and can be unit-tested.
 
+import { readAvatar } from './avatar.js'
+import { readUnlock } from './learn/access.js'
+
 export const SKILLS = ['listening', 'reading', 'writing', 'speaking']
 const DAY_MS = 86400000
 const PERIOD_DAYS = { '1_week': 7, '2_weeks': 14, '3_weeks': 21, '1_month': 30 }
@@ -262,6 +265,8 @@ export function summarizeStudent({ user = {}, schedule = null, rows = [], profil
     id: user.id || schedule?.user_id || null,
     name: clip(um.full_name || um.name || profileName || '', 60) || (email.split('@')[0] || 'Student'),
     email,
+    avatar: readAvatar(um.avatar),          // the buddy the student chose, cleaned to known parts; null when they have not chosen one
+    unlock: readUnlock(user.app_metadata?.unlocks?.learn),   // { at, provider, ... } once they paid or were given the full course, else null
     joinedAt: joined,
     joinedDays: joined ? Math.max(0, daysBetween(dayKey(joined, tz), today)) : null,
     lastSignInAt: user.last_sign_in_at || null,

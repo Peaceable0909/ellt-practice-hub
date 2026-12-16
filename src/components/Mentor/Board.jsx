@@ -19,7 +19,7 @@ function StudentCard({ s, kind, template, action }) {
   return (
     <div style={{ ...quietCard, padding: 14 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-        <Avatar name={s.name} />
+        <Avatar name={s.name} avatar={s.avatar} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
             <LinkBtn to={`/mentor/students/${s.id}`} tone="quiet" small style={{ padding: 0, minHeight: 0, border: 'none', fontSize: 15, color: 'var(--text)' }}>{s.name}</LinkBtn>

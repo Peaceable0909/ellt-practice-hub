@@ -1,14 +1,16 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { GraduationCap, ChevronRight, Repeat } from 'lucide-react'
+import { GraduationCap, ChevronRight, Repeat, LockKeyhole } from 'lucide-react'
 import { INDEX, learnSummary } from '../../lib/learn/engine'
+import { unitAccess } from '../../lib/learn/access'
 import { quietCard } from '../PlanBits'
 
 /**
  * Learn on the Today screen: the next lesson, how far the student is, and reviews that are waiting. It sits in the main bundle
  * (the Learn screens themselves load only when opened), so it uses nothing but the small pieces in src/lib/learn.
+ * `gate` and `price` say whether the next lesson is behind the one-time payment (src/lib/learn/access.js); without them nothing is.
  */
-export default function LearnCard({ rows = [], ready = true, todayKey }) {
+export default function LearnCard({ rows = [], ready = true, todayKey, gate, price }) {
   const tz = -new Date().getTimezoneOffset()
   const sum = useMemo(() => (ready ? learnSummary(rows, { todayKey, tz }) : null), [ready, rows, todayKey, tz])
   if (!sum) return null
@@ -18,19 +20,31 @@ export default function LearnCard({ rows = [], ready = true, todayKey }) {
   const waiting = reviews.length + (weak.length ? 1 : 0)
   const pct = lessonCount ? Math.round((doneCount / lessonCount) * 100) : 0
 
-  const title = !next ? 'You have finished every lesson that is ready' : doneCount === 0 ? 'Learn English step by step' : `Next: ${next.title}`
-  const sub = !next
-    ? 'Revise what you learned, or wait for the next unit.'
-    : doneCount === 0
-      ? `Start with Lesson 1: ${next.title} · ${next.minutes} min`
-      : `Unit ${unit.n} · Lesson ${next.n} · ${next.minutes} min`
+  const gated = !!next && unitAccess(gate, next.unit) === 'locked'
+  const label = price?.label || ''
+
+  const title = gated ? 'Unlock the full course' : !next ? 'You have finished every lesson that is ready' : doneCount === 0 ? 'Learn English step by step' : `Next: ${next.title}`
+  const sub = gated
+    ? `${label ? `One payment of ${label}` : 'One payment'} opens Unit ${unit.n} and every unit after it`
+    : !next
+      ? 'Revise what you learned, or wait for the next unit.'
+      : doneCount === 0
+        ? `Start with Lesson 1: ${next.title} · ${next.minutes} min`
+        : `Unit ${unit.n} · Lesson ${next.n} · ${next.minutes} min`
+
+  const spoken = [
+    `Learn. ${title}.`,
+    gated ? `${sub}.` : '',
+    `${doneCount} of ${lessonCount} lessons done.`,
+    waiting ? `${waiting} ${waiting === 1 ? 'review' : 'reviews'} waiting.` : '',
+  ].filter(Boolean).join(' ')
 
   return (
-    <Link to="/learn" data-learn-card aria-label={`Learn. ${title}. ${doneCount} of ${lessonCount} lessons done.${waiting ? ` ${waiting} ${waiting === 1 ? 'review' : 'reviews'} waiting.` : ''}`}
+    <Link to={gated ? '/learn/unlock' : '/learn'} data-learn-card data-gated={gated ? 'true' : undefined} aria-label={spoken}
       style={{ ...quietCard, display: 'block', padding: '14px 16px', textDecoration: 'none', color: 'inherit' }}>
       <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <span aria-hidden="true" style={{ width: 46, height: 46, borderRadius: 14, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--greenD)', borderBottom: '4px solid #2f6d00', color: '#fff' }}>
-          <GraduationCap size={24} />
+          {gated ? <LockKeyhole size={24} /> : <GraduationCap size={24} />}
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 11, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.7px', color: 'var(--textM)' }}>Learn</span>

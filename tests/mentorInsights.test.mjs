@@ -16,6 +16,21 @@ const student = (over = {}) => summarizeStudent({
 })
 const keys = s => s.flags.map(f => f.key)
 
+test('a student\'s buddy reaches the mentor cleaned to known parts, and is null until they choose one', () => {
+  const buddy = (avatar, name = 'Amina Yusuf') => student({ user: { user_metadata: { full_name: name, avatar } } }).avatar
+  assert.equal(student().avatar, null)                                                         // never chose
+  const chosen = { v: 1, buddy: 'cat', fur: 'teal', face: 'grin', gear: 'crown', bg: 'sky' }
+  assert.deepEqual(buddy(chosen), chosen)
+  // user_metadata is writable by the student, so whatever they stored is treated as hostile text
+  assert.deepEqual(buddy({ v: 1, buddy: '<img src=x onerror=alert(1)>', fur: { main: 'red' }, face: 'grin', gear: '__proto__', bg: 'javascript:alert(1)', extra: 'x' }),
+    { v: 1, buddy: 'husky', fur: 'blue', face: 'grin', gear: 'none', bg: 'lime' })
+  assert.equal(buddy('cat'), null)                                                             // not an object
+  assert.equal(buddy([1, 2]), null)
+  assert.equal(buddy({ v: 2, buddy: 'cat' }), null)                                            // a version this code does not know
+  assert.equal(buddy(null), null)
+  assert.deepEqual(Object.keys(buddy(chosen)).sort(), ['bg', 'buddy', 'face', 'fur', 'gear', 'v'])   // nothing extra is passed on
+})
+
 test('day keys follow the offset from UTC', () => {
   assert.equal(dayKey('2026-12-15T23:30:00Z', 0), '2026-12-15')
   assert.equal(dayKey('2026-12-15T23:30:00Z', 60), '2026-12-16')      // 00:30 next day in UTC+1

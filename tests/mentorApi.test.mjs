@@ -143,6 +143,21 @@ test('roster (full mode) lists every student, not the mentor, most urgent first'
   assert.equal(body.cohort.activity[13].students, 1)                    // only Amina practised today
 })
 
+test('the roster and a student\'s page carry the buddy each student chose, cleaned, and null for those who did not', async () => {
+  const chosen = { v: 1, buddy: 'bear', fur: 'coral', face: 'happy', gear: 'headphones', bg: 'mint' }
+  const amina = { ...AMINA, user_metadata: { ...AMINA.user_metadata, avatar: chosen } }
+  const kofi = { ...KOFI, user_metadata: { ...KOFI.user_metadata, avatar: { v: 1, buddy: '<script>alert(1)</script>', fur: 'blue', face: 'wink', gear: 'none', bg: 'lime', note: 'x'.repeat(5000) } } }
+  boot({}, { users: [MENTOR, amina, kofi, NEWBIE] })
+  const { body } = await read(await call('roster'))
+  const by = id => body.students.find(s => s.id === id)
+  assert.deepEqual(by(AMINA.id).avatar, chosen)
+  assert.deepEqual(by(KOFI.id).avatar, { v: 1, buddy: 'husky', fur: 'blue', face: 'wink', gear: 'none', bg: 'lime' })   // the script text never leaves the server
+  assert.equal(by(NEWBIE.id).avatar, null)
+  assert.ok(!JSON.stringify(body).includes('<script>'))
+  const one = (await read(await call('student', { userId: AMINA.id }))).body.student
+  assert.deepEqual(one.avatar, chosen)
+})
+
 test('roster reads every page of results, not just the first thousand', async () => {
   const many = Array.from({ length: 2300 }, (_, i) => row(AMINA, i % 60 === 0 ? 0 : 1 + (i % 50), 'listening', { score: 5, total: 10 }))
   boot({}, { results: many })
@@ -260,6 +275,92 @@ test('notes need the service key, and cannot target a mentor account', async () 
 })
 
 // ── broadcast ────────────────────────────────────────────────────────────────
+
+test('a mentor can open the full course for a student as a gift, and take the gift back', async () => {
+  boot()
+  const stored = id => backend.state.users.find(u => u.id === id).app_metadata
+  const put = (await read(await call('unlock', { userId: KOFI.id, on: true })))
+  assert.equal(put.status, 200)
+  assert.equal(put.body.unlock.provider, 'mentor')
+  assert.equal(stored(KOFI.id).unlocks.learn.provider, 'mentor')
+  assert.equal(stored(KOFI.id).unlocks.learn.by, MENTOR.id, 'who gave it is kept, for the record')
+  assert.ok(backend.calls.filter(c => c.method === 'PUT').every(c => c.isService))
+
+  const roster = (await read(await call('roster'))).body.students
+  assert.equal(roster.find(s => s.id === KOFI.id).unlock.provider, 'mentor', 'the roster shows who has the full course')
+  assert.equal(roster.find(s => s.id === AMINA.id).unlock, null)
+  assert.ok(!JSON.stringify(roster).includes(MENTOR.id), 'and not who gave it')
+
+  const again = await read(await call('unlock', { userId: KOFI.id, on: true }))
+  assert.equal(again.body.unlock.at, put.body.unlock.at, 'giving twice keeps the first gift')
+
+  const off = await read(await call('unlock', { userId: KOFI.id, on: false }))
+  assert.deepEqual(off.body, { ok: true, unlock: null })
+  assert.equal(stored(KOFI.id).unlocks, undefined, 'taken back, and nothing else left behind')
+  assert.equal((await read(await call('unlock', { userId: KOFI.id, on: false }))).status, 200, 'taking back twice is fine')
+})
+
+test('a gift never replaces a payment, and a payment is not taken away from a screen', async () => {
+  const paid = { at: '2026-12-01T10:00:00Z', provider: 'stripe', ref: 'cs_test_a1b2c3d4e5', amount: 1, currency: 'USD' }
+  boot({}, { users: [MENTOR, { ...AMINA, app_metadata: { unlocks: { learn: paid }, mentor: { focus: 'x', note: '', at: '2026-12-01T00:00:00Z' } } }, KOFI, NEWBIE] })
+  const stored = () => backend.state.users.find(u => u.id === AMINA.id).app_metadata
+  const gift = await read(await call('unlock', { userId: AMINA.id, on: true }))
+  assert.equal(gift.body.unlock.provider, 'stripe', 'she paid, and that stays the record')
+  const off = await read(await call('unlock', { userId: AMINA.id, on: false }))
+  assert.equal(off.status, 409)
+  assert.equal(off.body.error, 'paid')
+  assert.equal(stored().unlocks.learn.provider, 'stripe')
+  assert.equal(stored().mentor.focus, 'x', 'other things on the account are untouched')
+})
+
+test('giving access is for mentors, with the service key, for a real student, and says clearly what it wants', async () => {
+  boot()
+  assert.equal((await call('unlock', { userId: KOFI.id, on: true }, 'tok-kofi')).status, 403)
+  assert.equal((await call('unlock', { userId: KOFI.id, on: true }, null)).status, 401)
+  assert.equal((await call('unlock', { userId: 'nope', on: true })).status, 400)
+  assert.equal((await call('unlock', { userId: KOFI.id })).status, 400)
+  assert.equal((await call('unlock', { userId: KOFI.id, on: 'yes' })).status, 400)
+  assert.equal((await call('unlock', { userId: '00000000-0000-4000-8000-0000000000ff', on: true })).status, 404)
+  assert.equal((await call('unlock', { userId: MENTOR.id, on: true })).status, 400, 'a mentor already has everything')
+  assert.equal(backend.calls.filter(c => c.method === 'PUT').length, 0)
+  boot({ SUPABASE_SERVICE_ROLE_KEY: undefined })
+  const res = await read(await call('unlock', { userId: KOFI.id, on: true }))
+  assert.equal(res.status, 409)
+  assert.equal(res.body.error, 'needs_service_key')
+})
+
+test('whoami says whether payments are on, without a key, and lists what to fix', async () => {
+  boot()
+  const off = (await read(await call('whoami'))).body.payments
+  assert.deepEqual(off, { enabled: false, provider: null, test: false, price: null, webhook: false, problems: [] })
+
+  boot({ STRIPE_SECRET_KEY: 'sk_test_abcdefgh12345678', UNLOCK_PRICE: '2' })
+  const on = (await read(await call('whoami'))).body
+  assert.equal(on.payments.enabled, true)
+  assert.equal(on.payments.provider, 'stripe')
+  assert.equal(on.payments.test, true)
+  assert.deepEqual(on.payments.price, { amount: 2, currency: 'USD', label: '$2' })
+  assert.equal(on.payments.webhook, false, 'no signing secret yet')
+  assert.ok(!JSON.stringify(on).includes('sk_test_abcdefgh12345678'), 'the key itself is never sent')
+
+  boot({ STRIPE_SECRET_KEY: 'sk_live_abcdefgh12345678', SUPABASE_SERVICE_ROLE_KEY: undefined })
+  const stuck = (await read(await call('whoami'))).body.payments
+  assert.equal(stuck.enabled, false)
+  assert.ok(stuck.problems.some(p => /SUPABASE_SERVICE_ROLE_KEY/.test(p)))
+  boot({ STRIPE_SECRET_KEY: 'oops', UNLOCK_PRICE: 'lots' })
+  const typos = (await read(await call('whoami'))).body.payments
+  assert.ok(typos.problems.some(p => /STRIPE_SECRET_KEY/.test(p)) && typos.problems.some(p => /UNLOCK_PRICE/.test(p)))
+})
+
+test('the roster carries the same payments summary, so the setup screen stays current without a second request', async () => {
+  boot({ PAYSTACK_SECRET_KEY: 'sk_test_abcdefgh12345678', UNLOCK_PRICE: '500', UNLOCK_CURRENCY: 'ngn' })
+  const body = (await read(await call('roster'))).body
+  assert.equal(body.meta.payments.enabled, true)
+  assert.equal(body.meta.payments.provider, 'paystack')
+  assert.equal(body.meta.payments.price.currency, 'NGN')
+  assert.deepEqual(body.meta.payments, (await read(await call('whoami'))).body.payments)
+  assert.ok(!JSON.stringify(body).includes('sk_test_abcdefgh12345678'), 'the key itself is never sent')
+})
 
 test('broadcast resolves addresses on the server, personalises, and escapes HTML', async () => {
   boot()

@@ -57,6 +57,7 @@ export default function Mentor({ user, info }) {
       canNote: meta ? meta.canNote : !!info?.canNote,
       canBroadcast: meta ? meta.canBroadcast : !!info?.canBroadcast,
       mode: meta?.mode || info?.mode || 'limited',
+      payments: (meta ? meta.payments : info?.payments) || null,       // whether students are asked to pay for the full course (never a key)
     }
   }, [info, meta, user, customName, setName])
 

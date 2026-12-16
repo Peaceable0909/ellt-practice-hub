@@ -23,6 +23,7 @@ This page is the design. The first slice of it is built; the later stages are li
 | **3. Adaptive layer** | Concept scores from recent answers, weak-spot practice, spaced reviews 1, 3 and 7 days after a lesson. | Built |
 | **Content** | Section 1, units 1 to 3 (12 lessons and 3 unit challenges), all written for this app. | Built |
 | Content, rest | Section 1 units 4 to 6; sections 2 to 4. | Outline only, shown as "Coming soon" |
+| **Paying for the units after the first** | Unit 1 free, one payment of $1 (a setting) opens the rest. Off until a payment key is set. | Built, see [PAYMENTS.md](PAYMENTS.md) |
 | **Placement** | A short test that puts a new student at the right unit. | Not built. Meanwhile every unit has a *test-out* (below). |
 | **"Use your English"** | A short writing or speaking task at the end of a unit, marked by the existing AI feedback. | Not built |
 | **4. Exams hub** | One *Exams* tab for ELLT and DET, with structured preparation tracks. | Not built |
@@ -88,6 +89,8 @@ Exactly these rules, and nothing hidden.
 6. A finished lesson never un-finishes. It can be opened again to **practise**, and a replay saves **nothing**: it cannot lower the XP of the first time and it cannot farm more. The screen says so ("You finished this one before, so this is practice. Nothing here is saved."). Two exceptions follow from the rules above. A lesson that was only *tested out of* has never been taken, so its first play is a real, saved attempt. A challenge that was failed can be taken again, and every attempt is saved (the result shows only the XP gained over the previous attempt). Weak-spot practice has one saved attempt per idea per day; a second round the same day is practice.
 7. **Addresses are checked too.** Anyone can type `/learn/lesson/f3-l4` into the address bar, so the lesson, challenge, review and weak-spot screens ask `src/lib/learn/plan.js` first. A locked or unknown lesson, a challenge that was already passed, a review or weak-spot practice for a lesson that has not been taken, and a review stage that is not the next one for that lesson each show a short card that points to the next lesson. A review does not have to be *due* to be opened (a student who asks early may have it), but its stages are taken in order and once each.
 
+8. **Payments (only when switched on, [PAYMENTS.md](PAYMENTS.md)).** Unit 1 is free. A student who has not paid can open only what they have already finished in the other units; the lessons and unit challenges they have not finished lead to the unlock page, in the path and in the address bar. This sits **in front of** rules 1 to 7, so it never changes them: after paying, the path is exactly what it would have been. Reviews and weak-spot practice are built on lessons that are finished, so the payment never gets in their way. If the server cannot be asked, nobody is locked out.
+
 ## Scoring and XP
 
 - **Score** of a lesson = exercises right on the **first try** out of the number of exercises. Asking again does not change it. It is what the concept scores are built from.
@@ -141,11 +144,12 @@ Learn does not need a new table. Every finished lesson, challenge and review is 
 | The outline: sections, units, lessons, concepts | `src/lib/learn/outline.js` |
 | Rules: progress, unlocking, scoring, concept scores, reviews, run state, marking | `src/lib/learn/engine.js` |
 | Small helpers used by the content files | `src/lib/learn/build.js` |
-| What an address may open (route guards, replay rule) | `src/lib/learn/plan.js` |
+| What an address may open (route guards, replay rule, the payment gate) | `src/lib/learn/plan.js`, `src/lib/learn/access.js` |
 | Lessons that failed to save | `src/lib/learn/pending.js`, and `src/components/learn/useLearnSync.js` (uploads them again) |
 | Lesson text and exercises (one file per unit, loaded when needed) | `src/data/learn/f1.js`, `f2.js`, `f3.js`, `index.js` |
 | Screens: path page, path drawing, lesson player, exercises, result, routes | `src/components/learn/` (`Learn.jsx`, `Path.jsx`, `Runner.jsx`, `Player.jsx`, `Exercise.jsx`, `Teach.jsx`, `Result.jsx`, `index.jsx`) |
 | Today card | `src/components/learn/LearnCard.jsx` |
+| The unlock page (payment) | `src/components/learn/Unlock.jsx`, `src/lib/unlockApi.js`, `api/unlock.js` |
 | Tests | `tests/learn-engine.test.mjs`, `tests/learn-content.test.mjs`, `tests/learn-plan.test.mjs`, `tests/game.test.mjs`, `tests/privacy.test.mjs`, `tests/mentorApi.test.mjs` |
 
 ### Adding a lesson or a unit
