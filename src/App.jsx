@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, lazy, Suspense } from 'react'
+import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { supabase, loadResults, onAuthChange, getProfile } from './lib/supabase'
+import { supabase, loadResults, loadLearnRows, onAuthChange, getProfile } from './lib/supabase'
 import Auth from './components/Auth'
 import Nav from './components/Nav'
 import Today from './components/Today'
@@ -12,10 +12,16 @@ import Progress from './components/Progress'
 import SessionReminder from './components/SessionReminder'
 import { useScheduleStore, ScheduleProvider } from './lib/useSchedule'
 import { useMentorAccess } from './lib/mentorApi'
+import { mergeLearnRows } from './lib/learn/engine'
+import { pendingRows } from './lib/learn/pending'
+import { todayOnDevice } from './lib/daily5Days'
+import useLearnSync from './components/learn/useLearnSync'
 
 // The DET practice area and the mentor tools load on first visit, so they add nothing to the first page load
 const DET = lazy(() => import('./components/DET'))
 const Mentor = lazy(() => import('./components/Mentor'))
+// Learn (lessons, unit challenges, reviews) loads on first visit too; only its small Today card is part of the app itself
+const LearnArea = lazy(() => import('./components/learn'))
 // Pages anyone can open without signing in. They load on their own, so they add nothing to the app itself.
 const Play = lazy(() => import('./components/game/Play'))
 const Privacy = lazy(() => import('./components/game/Privacy'))
@@ -63,6 +69,7 @@ export default function App() {
   const [profile, setProfile] = useState(null)
   const [results, setResults] = useState([])
   const [loadingResults, setLoadingResults] = useState(false)
+  const [resultsReady, setResultsReady] = useState(false)      // the first load for this sign-in has finished (Learn must not draw an empty path before it)
   const [authReady, setAuthReady] = useState(false)
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false)
   const publicPath = location.pathname.replace(/\/+$/, '')
@@ -92,7 +99,7 @@ export default function App() {
       if (event === 'PASSWORD_RECOVERY') { setIsPasswordRecovery(true); setSession(sess); setAuthReady(true); return }
       if (event === 'SIGNED_IN' && isPasswordRecovery) setIsPasswordRecovery(false)
       setSession(sess)
-      if (!sess) { setResults([]); setProfile(null); setIsPasswordRecovery(false) }
+      if (!sess) { setResults([]); setProfile(null); setIsPasswordRecovery(false); setResultsReady(false) }
     })
     return () => subscription.unsubscribe()
   }, [])
@@ -100,7 +107,10 @@ export default function App() {
   useEffect(() => {
     if (!session?.user?.id || isPasswordRecovery) return
     setLoadingResults(true)
-    loadResults().then(setResults).finally(() => setLoadingResults(false))
+    // The newest 500 results, plus every Learn row on its own so a student who keeps learning never loses their early lessons
+    Promise.all([loadResults(), loadLearnRows()])
+      .then(([recent, learn]) => setResults(mergeLearnRows(recent, learn)))
+      .finally(() => { setLoadingResults(false); setResultsReady(true) })
     getProfile(session.user.id).then(p => {
       setProfile(p?.full_name ? p : session.user.user_metadata?.full_name
         ? { full_name: session.user.user_metadata.full_name } : null)
@@ -120,6 +130,10 @@ export default function App() {
       ...prev.filter(r => !sameAttempt(r)),
     ])
   }, [])
+
+  // Finished lessons that could not be saved wait on the device and upload later. They already count on the Learn path (not toward XP until uploaded).
+  const learnSync = useLearnSync(session?.user?.id, addResult)
+  const learnRows = useMemo(() => mergeLearnRows(results, pendingRows(learnSync.pending)), [results, learnSync.pending])
 
   // Loading screen
   if (!authReady) return (
@@ -146,6 +160,7 @@ export default function App() {
   if (!session) return <Auth />
 
   const sharedProps = { results, addResult, userId: session.user.id, userEmail: session.user.email }
+  const todayKey = todayOnDevice()
 
   return (
     <div style={{ background:'var(--bg)', minHeight:'100vh', color:'var(--text)' }}>
@@ -164,10 +179,15 @@ export default function App() {
         <SessionReminder />
         <Routes>
           <Route path="/" element={<RedirectTo to="/today" />} />
-          <Route path="/today" element={<Today {...sharedProps} profile={profile} user={session.user} />} />
+          <Route path="/today" element={<Today {...sharedProps} profile={profile} user={session.user} learnRows={learnRows} learnReady={resultsReady} />} />
           <Route path="/today/plan" element={<Plan results={results} />} />
           <Route path="/today/plan/edit" element={<PlanEdit />} />
           <Route path="/today/session/:dayNum/:slot" element={<TodaySession {...sharedProps} />} />
+          <Route path="/learn/*" element={
+            <Suspense fallback={<div className="app-container" style={{ textAlign: 'center', color: 'var(--textM)', fontWeight: 700, fontSize: 14, paddingTop: 60 }}>Loading Learn…</div>}>
+              <LearnArea rows={learnRows} ready={resultsReady} addResult={addResult} learn={learnSync} todayKey={todayKey} />
+            </Suspense>
+          } />
           <Route path="/practice/:skill?/:testId?" element={<Practice {...sharedProps} />} />
           <Route path="/mock" element={<MockTests {...sharedProps} />} />
           <Route path="/det/:type?" element={

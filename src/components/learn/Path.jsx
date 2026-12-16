@@ -1,0 +1,109 @@
+import { Link } from 'react-router-dom'
+import { Check, Lock, Play, Star, Trophy } from 'lucide-react'
+import { CHALLENGE_SIZE } from '../../lib/learn/engine'
+import { LEARN_PASS } from '../../lib/game'
+
+// One unit of the Learn path: its lessons and its challenge as round nodes on a winding trail.
+// Styles for the nodes live in src/index.css (.learn-node); they carry the 3D edge, the pulse of the next lesson and the focus ring.
+
+export const STAGE_W = 320            // the trail is drawn in a fixed 320px column and centred, so it looks the same on every phone
+const ROW_H = 118
+const TOP = 50                        // room above the first node for its START bubble
+const NODE = 68
+const BIG = 84                        // the unit challenge is larger
+const LABEL_W = 132
+const WAVE = [0, 46, 70, 46, 0, -46, -70, -46]   // how far each node sits from the centre; carried on from unit to unit
+
+/** How many nodes a unit draws (its lessons and its challenge), so the next unit can carry the wave on. */
+export const nodeCount = unit => unit.lessons.length + 1
+
+const NEED = Math.ceil(CHALLENGE_SIZE * LEARN_PASS)
+
+function nodeFor(node, unit, blocker) {
+  if (node.kind === 'challenge') {
+    const tried = node.last && node.last.total > 0 ? ` Last try ${node.last.score} of ${node.last.total}.` : ''
+    if (node.state === 'passed') return { cls: 'learn-node-gold', icon: <Trophy size={34} aria-hidden="true" />, sub: 'Passed', aria: `Unit challenge, ${unit.title}. Passed. Every lesson in this unit counts as done.`, still: true }
+    if (node.state === 'open') return { cls: 'learn-node-purple', icon: <Trophy size={34} aria-hidden="true" />, sub: node.last ? `Last try ${node.last.score}/${node.last.total}` : `${CHALLENGE_SIZE} questions`, to: `/learn/challenge/${unit.id}`, aria: `Unit challenge, ${unit.title}. ${CHALLENGE_SIZE} questions. Get ${NEED} right and every lesson in this unit counts as done.${tried}` }
+    return { cls: 'learn-node-locked', icon: <Lock size={28} aria-hidden="true" />, sub: `${CHALLENGE_SIZE} questions`, aria: `Unit challenge, ${unit.title}. Locked. Reach this unit to open it.`, notice: 'The unit challenge opens when you reach this unit.' }
+  }
+  const { lesson, rec } = node
+  const name = `Lesson ${lesson.n}, ${lesson.title}`
+  if (node.state === 'done') {
+    const sub = rec ? `${rec.score}/${rec.total} right` : 'Tested out'
+    return { cls: 'learn-node-done', icon: <Check size={32} strokeWidth={4} aria-hidden="true" />, sub, to: `/learn/lesson/${lesson.id}`, perfect: !!rec && rec.total > 0 && rec.score === rec.total,
+      aria: `${name}. Finished${rec ? `, ${rec.score} of ${rec.total} right the first time` : ' by passing the unit challenge'}. Open it to practise again.` }
+  }
+  if (node.state === 'next') {
+    return { cls: 'learn-node-next', icon: <Play size={30} fill="currentColor" aria-hidden="true" />, sub: `${lesson.minutes} min`, to: `/learn/lesson/${lesson.id}`, start: true, aria: `${name}. Next lesson, about ${lesson.minutes} minutes.` }
+  }
+  const why = blocker ? `Finish "${blocker}" first.` : 'Finish the lessons before it first.'
+  return { cls: 'learn-node-locked', icon: <Lock size={28} aria-hidden="true" />, sub: `${lesson.minutes} min`, aria: `${name}. Locked. ${why}`, notice: why }
+}
+
+/**
+ * `unit` is an entry of the outline index, `unitState` the unit's line from pathState, `progress` and `status` come from the
+ * student's rows. `blocker` is the title of the lesson that has to be finished before the locked ones open.
+ */
+export default function UnitPath({ unit, unitState, progress, status, wave0 = 0, blocker, onLocked }) {
+  const nodes = [
+    ...unit.lessons.map(l => ({ kind: 'lesson', lesson: l, state: status[l.id], rec: progress.lessons[l.id] })),
+    { kind: 'challenge', state: unitState.challenge, last: unitState.lastChallenge },
+  ]
+  const pts = nodes.map((n, i) => ({ x: STAGE_W / 2 + WAVE[(wave0 + i) % WAVE.length], y: TOP + i * ROW_H + BIG / 2, size: n.kind === 'challenge' ? BIG : NODE }))
+  const height = pts[pts.length - 1].y + BIG / 2 + 30
+
+  // Dotted trail between neighbours; green where the student has already walked it
+  const trail = pts.slice(1).map((p, i) => {
+    const a = pts[i]
+    const walked = nodes[i].state === 'done' && (nodes[i + 1].state === 'done' || nodes[i + 1].state === 'next')
+    const mid = (a.y + p.y) / 2
+    return { d: `M ${a.x} ${a.y} C ${a.x} ${mid}, ${p.x} ${mid}, ${p.x} ${p.y}`, walked }
+  })
+
+  return (
+    <div style={{ display: 'flex', justifyContent: 'center', overflow: 'visible' }}>
+      <ol aria-label={`${unit.title}: lessons and challenge`} style={{ position: 'relative', width: STAGE_W, height, margin: 0, padding: 0, listStyle: 'none', flexShrink: 0 }}>
+        <svg aria-hidden="true" width={STAGE_W} height={height} style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }}>
+          {trail.map((t, i) => (
+            <path key={i} d={t.d} fill="none" strokeWidth="7" strokeLinecap="round" strokeDasharray="0.1 17"
+              stroke={t.walked ? 'var(--green)' : 'var(--borderB)'} />
+          ))}
+        </svg>
+
+        {nodes.map((node, i) => {
+          const { x, y, size } = pts[i]
+          const v = nodeFor(node, unit, blocker)
+          const side = x > STAGE_W / 2 + 1 ? 'left' : 'right'       // the label goes to the side the trail is not heading to
+          const edge = side === 'right' ? x + size / 2 + 10 : x - size / 2 - 10
+          const width = Math.min(LABEL_W, side === 'right' ? STAGE_W - edge : edge)
+          const nodeStyle = { left: x - size / 2, top: y - size / 2, width: size, height: size }
+          const id = node.kind === 'challenge' ? unit.challenge.id : node.lesson.id
+          const props = { className: `learn-node ${v.cls}`, style: nodeStyle, 'data-node': id, 'data-state': node.state, 'aria-label': v.aria }
+          return (
+            <li key={id} style={{ position: 'absolute', left: 0, top: 0, width: STAGE_W, height: 0 }}>
+              {v.to
+                ? <Link to={v.to} {...props}>{v.icon}</Link>
+                : v.still
+                  ? <div role="img" {...props} style={{ ...nodeStyle, cursor: 'default' }}>{v.icon}</div>
+                  : <button type="button" aria-disabled="true" {...props} onClick={() => onLocked?.(v.notice)}>{v.icon}</button>}
+              {v.perfect && (
+                <span aria-hidden="true" title="Everything right the first time" style={{ position: 'absolute', left: x + size / 2 - 22, top: y - size / 2 - 6, width: 26, height: 26, borderRadius: '50%', background: 'var(--amber)', border: '3px solid var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
+                  <Star size={13} fill="currentColor" strokeWidth={0} />
+                </span>
+              )}
+              {v.start && (
+                <span aria-hidden="true" className="learn-start" style={{ position: 'absolute', left: x - 36, top: y - size / 2 - 38, width: 72 }}>START</span>
+              )}
+              <div aria-hidden="true" style={{ position: 'absolute', top: y - 22, left: side === 'right' ? edge : edge - width, width, textAlign: side === 'right' ? 'left' : 'right', pointerEvents: 'none' }}>
+                <div style={{ fontSize: 14, fontWeight: 900, lineHeight: 1.25, color: node.state === 'locked' || (node.kind === 'challenge' && node.state === 'locked') ? 'var(--textM)' : 'var(--text)' }}>
+                  {node.kind === 'challenge' ? 'Unit challenge' : node.lesson.title}
+                </div>
+                <div style={{ fontSize: 12, fontWeight: 700, marginTop: 2, color: 'var(--textM)' }}>{v.sub}</div>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}

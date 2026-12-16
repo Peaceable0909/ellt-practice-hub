@@ -191,6 +191,28 @@ test('student detail returns history, the latest written work and DET estimates'
   assert.deepEqual(det.types.find(t => t.type === 'wap'), { type: 'wap', n: 1, avgPct: null, avgDet: 115 })
 })
 
+test('student history tags each row, so a lesson or a game is not read as a reading test', async () => {
+  const mine = (testId, days, extra = {}) => ({ user_id: KOFI.id, skill: 'reading', test_id: testId, test_title: testId, completed_at: iso(days), score: 4, total: 5, ...extra })
+  boot({}, { results: [
+    mine('T-reading-1', 1),
+    mine('det:rc:s1', 2),
+    mine('game:daily5:2026-01-02', 3),
+    mine('game:learn:f1-l1', 4),
+    mine('game:learn:f1-c', 5),
+    mine('game:learn:rev:f1-l1:1', 6),
+    mine('game:learn:fix:sv-agreement:2026-01-08', 7),
+    mine(null, 8),
+  ] })
+  const { status, body } = await read(await call('student', { userId: KOFI.id }))
+  assert.equal(status, 200)
+  const kinds = Object.fromEntries(body.history.map(h => [h.testId, h.kind]))
+  assert.deepEqual(kinds, {
+    'T-reading-1': 'ellt', 'det:rc:s1': 'det', 'game:daily5:2026-01-02': 'game',
+    'game:learn:f1-l1': 'learn', 'game:learn:f1-c': 'learn', 'game:learn:rev:f1-l1:1': 'learn', 'game:learn:fix:sv-agreement:2026-01-08': 'learn',
+    null: 'ellt',
+  })
+})
+
 test('student detail rejects malformed and unknown ids', async () => {
   boot()
   assert.equal((await call('student', { userId: '../../etc/passwd' })).status, 400)

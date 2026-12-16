@@ -20,13 +20,17 @@ XP is worked out from the result rows a student already has (`ellt_test_results`
 | A spoken answer (speaking) | +20 |
 | A mock-test section | +10 |
 | A perfect Daily 5 (5 out of 5) | +10 |
+| A perfect lesson on the Learn path (no first-try mistakes, five or more exercises) | +10 |
+| Passing a unit challenge on the Learn path (80% or more) | +20 |
+
+Lessons, unit challenges, reviews and weak-spot practice from the Learn path (`docs/LEARN.md`) are saved as `game:learn:` rows, so they follow every rule on this page. A perfect nine-exercise lesson is 10 + 9 × 2 + 10 = 38 XP.
 
 One row can give at most 300 XP, so a damaged row can never hand out a level.
 
-- **Each test counts once.** A retake replaces the earlier attempt on screen but the database keeps both rows, so XP counts the latest attempt per test. Retaking a test does not earn more XP; the XP moves to the new date.
+- **Each test counts once.** A retake replaces the earlier attempt on screen but the database keeps both rows, so XP counts the latest attempt per test. Retaking a test does not earn more XP; the XP moves to the new date. (On the Learn path a finished lesson that is opened again is practice only and saves nothing, so a replay cannot lower the XP of the first time.)
 - **Practice that only lives in the browser earns nothing.** The old daily quiz and the vocabulary drills never reach the database, so counting them would make XP drop after a reload.
 - **Levels:** reaching level *n* takes 50 × *n* × (*n* − 1) XP: 100, 300, 600, 1,000, 1,500 and so on. Names: Starter, Explorer, Climber, Challenger, Achiever, Strategist, Scholar, Expert, Master, Legend (the last name stays after level 10).
-- **Known limit:** the app loads a student's newest 500 results, and XP is counted over those. A student with more than 500 saved results would see their oldest XP drop off. At normal use that is years of practice.
+- **Known limit:** the app loads a student's newest 500 results, and XP is counted over those. A student with more than 500 saved results would see their oldest XP drop off. At normal use that is years of practice. (Learn rows are fetched by their own query and merged in, so lessons never fall out of that window.)
 
 To change a number, change `XP_RULES` (or `xpToReach`) and the tests in `tests/game.test.mjs`. The level card, the nav, the Progress page and the daily reminder email all follow.
 
@@ -86,7 +90,7 @@ Keep the slot off pages that are built from other people's exam material. The Da
 
 ## Search engines and link previews
 
-- `robots.txt` is written at build time. It keeps crawlers out of the signed-in app (`/today`, `/practice`, `/mock`, `/det`, `/progress`, `/plan`, `/mentor`, `/admin`) and `/api/`, and leaves `/`, `/play` and `/privacy` open.
+- `robots.txt` is written at build time from `PRIVATE_PATHS` in `src/lib/seo.js`. It keeps crawlers out of the signed-in app (`/today`, `/learn`, `/practice`, `/mock`, `/det`, `/progress`, `/plan`, `/mentor`, `/admin`) and `/api/`, and leaves `/`, `/play` and `/privacy` open. A test reads the routes in `src/App.jsx` and fails if a signed-in page is missing from that list.
 - `sitemap.xml` lists those three pages. It needs full addresses, so it is only written when `SITE_URL` is set as a build variable (see `.env.example`).
 - Shared links get the same preview card as the home page (`og-image.jpg`).
 
@@ -99,6 +103,6 @@ Keep the slot off pages that are built from other people's exam material. The Da
 | Dates, streak, share text, copy kept on the device | `src/lib/daily5Days.js` (no questions in it, so the app loads without the bank) |
 | Screens | `src/components/game/` |
 | Sponsor, contact and SEO helpers | `src/lib/sponsor.js`, `src/lib/contact.js`, `src/lib/seo.js` |
-| Tests | `tests/game.test.mjs`, `tests/daily5.test.mjs`, `tests/sponsor.test.mjs` |
+| Tests | `tests/game.test.mjs`, `tests/daily5.test.mjs`, `tests/sponsor.test.mjs` (also the robots.txt and sitemap tests) |
 
 The question bank (about 11 KB compressed) loads only when someone starts a Daily 5 or opens `/play`, so Today and the rest of the app are no heavier.

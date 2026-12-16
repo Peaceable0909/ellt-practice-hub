@@ -249,6 +249,16 @@ async function roster(e, who, body) {
   })
 }
 
+// What a row in a student's history is, so the screen can tag it: a lesson from the Learn path ('game:learn:'), a game
+// (the Daily 5), DET practice, or an ELLT test. Lessons and games are saved as 'reading' rows, so without the tag they would
+// look like reading tests.
+function historyKind(testId) {
+  const id = String(testId || '')
+  if (id.startsWith('det:')) return 'det'
+  if (id.startsWith('game:learn:')) return 'learn'
+  return id.startsWith('game:') ? 'game' : 'ellt'
+}
+
 async function student(e, who, body) {
   if (!validId(body.userId)) return fail(400, 'bad_request', 'Missing student.')
   const id = body.userId
@@ -282,7 +292,7 @@ async function student(e, who, body) {
     history: history.slice(0, 150).map(r => ({
       at: r.completed_at, skill: r.skill, testId: r.test_id, title: r.test_title,
       score: r.score, total: r.total, band: r.band_score,
-      kind: String(r.test_id || '').startsWith('det:') ? 'det' : String(r.test_id || '').startsWith('game:') ? 'game' : 'ellt',
+      kind: historyKind(r.test_id),
     })),
     work: (Array.isArray(work) ? work : []).map(r => ({
       at: r.completed_at, skill: r.skill, title: r.test_title, band: r.band_score,

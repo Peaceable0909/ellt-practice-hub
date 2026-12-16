@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { XP_RULES, xpForRow, scoredRows, totalXp, xpOnDay, weekXp, levelFor, xpToReach, LEVEL_NAMES, dailyGoal, gameSummary, DEFAULT_GOAL, GOAL_CHOICES, isDaily5 } from '../src/lib/game.js'
+import { XP_RULES, xpForRow, scoredRows, totalXp, xpOnDay, weekXp, levelFor, xpToReach, LEVEL_NAMES, dailyGoal, gameSummary, DEFAULT_GOAL, GOAL_CHOICES, isDaily5, isLearn, isLearnChallenge, LEARN_PASS } from '../src/lib/game.js'
 
 const at = (day, hh = 12) => `2026-03-${String(day).padStart(2, '0')}T${String(hh).padStart(2, '0')}:00:00Z`
 const row = (over = {}) => ({ skill: 'listening', test_id: 'T1', score: 7, total: 10, completed_at: at(10), ...over })
@@ -119,4 +119,53 @@ test('the summary joins total XP, the level and today\'s goal', () => {
   assert.deepEqual(s.today, { xp: 30, goal: 40, pct: 75, done: false })
   assert.equal(gameSummary(rows).today, null, 'no day given, no goal')
   assert.equal(gameSummary().xp, 0)
+})
+
+// ── Learn (lessons, challenges, reviews) ─────────────────────────────────────
+
+const learn = (testId, score, total, over = {}) => ({ skill: 'reading', test_id: `game:learn:${testId}`, score, total, completed_at: at(10), ...over })
+
+test('a lesson earns the base amount and 2 XP for each answer right on the first try', () => {
+  assert.equal(xpForRow(learn('f1-l1', 6, 9)), XP_RULES.attempt + 6 * XP_RULES.perCorrect)
+  assert.equal(xpForRow(learn('f1-l1', 0, 9)), XP_RULES.attempt, 'finishing counts even with nothing right first time')
+})
+
+test('a lesson with no first-try mistake gets a bonus (a perfect nine-question lesson is 38 XP)', () => {
+  assert.equal(xpForRow(learn('f1-l1', 9, 9)), 10 + 18 + XP_RULES.perfectLesson)
+  assert.equal(xpForRow(learn('f1-l1', 9, 9)), 38)
+  assert.equal(xpForRow(learn('f1-l1', 8, 9)), 10 + 16, 'one mistake: no bonus')
+  assert.equal(xpForRow(learn('f1-l1', 3, 3)), 10 + 6, 'too few questions for a bonus')
+  assert.equal(xpForRow(learn('rev:f1-l1:1', 5, 5)), 10 + 10 + XP_RULES.perfectLesson, 'reviews can be perfect too')
+})
+
+test('passing a unit challenge (80%) earns a bonus, failing it does not, and only the challenge row counts as one', () => {
+  assert.equal(LEARN_PASS, 0.8)
+  assert.equal(xpForRow(learn('f1-c', 8, 10)), 10 + 16 + XP_RULES.challengePass)
+  assert.equal(xpForRow(learn('f1-c', 7, 10)), 10 + 14)
+  assert.equal(xpForRow(learn('f1-c', 10, 10)), 10 + 20 + XP_RULES.perfectLesson + XP_RULES.challengePass)
+  assert.equal(xpForRow(learn('f1-l1', 8, 10)), 10 + 16, 'a lesson id never gets the challenge bonus')
+  assert.equal(isLearnChallenge(learn('f2-c', 1, 1)), true)
+  assert.equal(isLearnChallenge(learn('f2-l1', 1, 1)), false)
+  assert.equal(isLearnChallenge(learn('fix:word-order:2026-03-10', 1, 1)), false)
+  assert.equal(isLearnChallenge({ test_id: 'R-c' }), false)
+})
+
+test('the Learn bonuses belong to Learn rows only', () => {
+  assert.equal(isLearn(learn('f1-l1', 1, 1)), true)
+  assert.equal(isLearn({ test_id: 'game:daily5:2026-03-10' }), false)
+  assert.equal(xpForRow({ skill: 'listening', test_id: 'T1', score: 10, total: 10, completed_at: at(10) }), 10 + 20)
+  assert.equal(xpForRow({ skill: 'reading', test_id: 'game:daily5:2026-03-10', score: 5, total: 5, completed_at: at(10) }), 10 + 10 + XP_RULES.perfectDaily5)
+})
+
+test('each lesson counts once, by its latest attempt; reviews and weak-spot practice on other days count separately', () => {
+  const rows = [
+    learn('f1-l1', 9, 9, { completed_at: at(12) }),
+    learn('f1-l1', 4, 9, { completed_at: at(10) }),                          // the earlier attempt is not added again
+    learn('rev:f1-l1:1', 4, 5, { completed_at: at(11) }),
+    learn('fix:word-order:2026-03-11', 5, 6, { completed_at: at(11) }),
+    learn('fix:word-order:2026-03-12', 5, 6, { completed_at: at(12) }),
+  ]
+  const lesson = 38, review = 10 + 8, fix = 10 + 10
+  assert.equal(totalXp(rows), lesson + review + 2 * fix)
+  assert.equal(xpOnDay(rows, '2026-03-11'), review + fix)
 })
