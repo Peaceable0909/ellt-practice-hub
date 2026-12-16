@@ -1,7 +1,7 @@
 // robots.txt and sitemap.xml, written at build time (see vite.config.js). Pure code so it can be tested.
 //
-// Search engines and link previews should find the public pages only: the home page (which is the sign-in screen
-// until someone logs in), the Daily 5 and the privacy page. The signed-in app and the API are kept out of the way.
+// Search engines and link previews should find the public pages only: the home page (the landing page, for visitors
+// who are not signed in), the Daily 5 and the privacy page. The signed-in app and the API are kept out of the way.
 
 export const PUBLIC_PATHS = ['/', '/play', '/privacy']
 

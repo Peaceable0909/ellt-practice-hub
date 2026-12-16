@@ -17,6 +17,7 @@ import { mergeLearnRows } from './lib/learn/engine'
 import { avatarOrDefault } from './lib/avatar'
 import { pendingRows } from './lib/learn/pending'
 import { todayOnDevice } from './lib/daily5Days'
+import { showsLanding } from './lib/landing'
 import useLearnSync from './components/learn/useLearnSync'
 
 // The DET practice area and the mentor tools load on first visit, so they add nothing to the first page load
@@ -29,6 +30,8 @@ const Profile = lazy(() => import('./components/Profile'))
 // Pages anyone can open without signing in. They load on their own, so they add nothing to the app itself.
 const Play = lazy(() => import('./components/game/Play'))
 const Privacy = lazy(() => import('./components/game/Privacy'))
+// The home page for visitors who are not signed in. Signed-in students never download it.
+const Landing = lazy(() => import('./components/Landing'))
 const PUBLIC_PAGES = ['/play', '/privacy']
 
 // Redirect that keeps ?query and #hash so Supabase auth callbacks
@@ -78,6 +81,7 @@ export default function App() {
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false)
   const publicPath = location.pathname.replace(/\/+$/, '')
   const isPublicPage = PUBLIC_PAGES.includes(publicPath)
+  const isHome = publicPath === ''
   // The study plan (student_schedules) is loaded once here and shared with
   // Today, Plan and the session runner through <ScheduleProvider>.
   const scheduleStore = useScheduleStore(session?.user?.id, session?.user?.email, !isPasswordRecovery)
@@ -145,7 +149,7 @@ export default function App() {
   if (!authReady) return (
     <div style={{ minHeight:'100vh', background:'var(--bg)', display:'flex', alignItems:'center', justifyContent:'center', flexDirection:'column', gap:14 }}>
       <div style={{ width:48, height:48, borderRadius:14, background:'var(--green)', border:'4px solid var(--greenD)', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:900, fontSize:22, color:'#fff' }}>E</div>
-      <div style={{ color:'var(--textM)', fontSize:14, fontWeight:700 }}>{isPublicPage ? 'Loading...' : 'Loading your plan...'}</div>
+      <div style={{ color:'var(--textM)', fontSize:14, fontWeight:700 }}>{isPublicPage || isHome ? 'Loading...' : 'Loading your plan...'}</div>
       <div style={{ width:160, height:6, background:'var(--bg3)', borderRadius:99, overflow:'hidden', border:'2px solid var(--border)' }}>
         <div style={{ height:'100%', background:'var(--green)', borderRadius:99, animation:'ind 1.4s ease-in-out infinite' }} />
       </div>
@@ -163,7 +167,14 @@ export default function App() {
     return <Suspense fallback={<div style={{ minHeight:'100vh', background:'var(--bg)' }} />}>{page}</Suspense>
   }
 
-  if (!session) return <Auth />
+  // Visitors who are not signed in see the home page at the bare address. Every other address, the sign-in and
+  // sign-up links (/today, /today?signup=1) and the links in sign-in emails still open the sign-in screen.
+  if (!session) {
+    if (showsLanding(location)) {
+      return <Suspense fallback={<div style={{ minHeight:'100vh', background:'var(--bg)' }} />}><Landing dark={dark} setDark={setDark} /></Suspense>
+    }
+    return <Auth />
+  }
 
   const avatar = avatarOrDefault(session.user.user_metadata?.avatar)
   const sharedProps = { results, addResult, userId: session.user.id, userEmail: session.user.email, avatar }

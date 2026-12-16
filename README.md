@@ -15,6 +15,10 @@ The app runs on Vercel today and is ready to run on Cloudflare as a single Worke
 
 Mentor messages and the daily study reminders go out through a Google Apps Script (`apps-script/Code.gs`), sharing one design from `src/lib/email/`. Reminders show the student's real sessions for the day and their real practice streak. Sign-up and password emails come from Supabase, and ready-made designs for them are in `docs/emails/`. Everything about setting it up, changing the sender and Gmail's daily limit is in [docs/EMAIL.md](docs/EMAIL.md).
 
+## Home page
+
+Visitors who are not signed in see a home page at the bare address (`/`): what the app covers (IELTS, ELLT, DET and the four skills), how it works, a question they can try on the spot, the Daily 5, and a short FAQ. Every other address still opens the sign-in screen, so `/today` is "Log in", `/today?signup=1` is "Sign up", and the links in confirmation and password-reset emails still work (`showsLanding` in `src/lib/landing.js` decides, and is tested). Signed-in students go straight to Today as before. The page is `src/components/Landing.jsx`; it loads on its own, so signed-in students never download it. Everything it says is a real feature of the app, so change the page when the app changes.
+
 ## Game layer: XP, levels and the Daily 5
 
 Every finished practice earns XP, XP builds levels, and a small daily goal keeps students coming back. The **Daily 5** is five original questions a day, the same for everyone, with a share card; `/play` lets anyone try it without an account, and `/privacy` explains in plain words what the app keeps. An optional, clearly labelled sponsor slot is off until you set `VITE_SPONSOR_URL` and `VITE_SPONSOR_TITLE`. XP rules, how to add questions, the sponsor and privacy notes, and the search-engine files are in [docs/GAME.md](docs/GAME.md).
