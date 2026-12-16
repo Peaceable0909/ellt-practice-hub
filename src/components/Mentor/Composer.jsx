@@ -71,7 +71,7 @@ export default function Composer({ student, initialTemplate = 'blank', mentor, o
       <div role="dialog" aria-modal="true" aria-label={`Message ${student.name}`}
         style={{ width: '100%', maxWidth: 560, maxHeight: '92vh', overflowY: 'auto', background: 'var(--bg)', border: '2px solid var(--border)', borderBottom: wide ? '2px solid var(--border)' : 'none', borderRadius: wide ? 22 : '22px 22px 0 0', padding: '16px 16px 22px', animation: 'slideUp .2s ease-out' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-          <Avatar name={student.name} size={36} />
+          <Avatar name={student.name} avatar={student.avatar} size={36} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Message {student.name}</div>
             <div style={{ fontSize: 12, color: 'var(--textM)', fontWeight: 600 }}>Pick a starting point, then make it yours.</div>

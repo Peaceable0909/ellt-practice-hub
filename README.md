@@ -23,6 +23,14 @@ Every finished practice earns XP, XP builds levels, and a small daily goal keeps
 
 `/learn` teaches, where the rest of the app practises and tests. It is a winding path of short lessons: a rule in a few lines, eight or nine exercises with a reason after every answer, then anything missed is asked again. There are 12 lessons in three units (Section 1, "Foundations", roughly A2 to B1), and each unit ends with a ten-question challenge that doubles as a test-out for students who already know it. Finished lessons come back for a quick review 1, 3 and 7 days later, and a weak-spot practice appears when one idea keeps going wrong. Lessons earn XP and count towards the streak and the daily goal. Everything is saved as ordinary result rows (`game:learn:...`), so there is no database change, and a lesson finished without a connection waits on the device and uploads later. All lesson text is original and **has not been checked by a teacher yet**. The design, the unlocking rules, how to add a lesson and what is not built yet are in [docs/LEARN.md](docs/LEARN.md).
 
+### Paying for the full course (optional, off by default)
+
+Unit 1 is free. When you switch payments on, one payment of **$1** (a setting) opens every unit after it, once, on every device. It uses **Stripe** or **Paystack**: add the provider's secret key (and `SUPABASE_SERVICE_ROLE_KEY`) in your hosting settings and redeploy. Until then every unit is open, exactly as before. Mentors always have everything open and can open the full course for a student as a gift. If the payment server cannot be reached, nobody is locked out. **The providers were tested only against fakes made from their documentation, so start with a test key and work through the checklist in [docs/PAYMENTS.md](docs/PAYMENTS.md)**, which also covers fees at $1, refunds, taxes, and why this is a soft gate rather than copy protection.
+
+## Profile pictures
+
+Each student builds a **buddy** at `/profile` (husky, cat, bear or bunny, with fur, face, extras and a background; a few parts unlock at higher levels). It shows in the top bar, on the level card and to mentors. There are no uploads, so nothing needs moderating, and the choice is saved in the student's own account with no new table. See [docs/PROFILE.md](docs/PROFILE.md).
+
 ## Duolingo English Test (DET) practice
 
 `/det` has practice for every DET question type: Read and Complete, Read and Select, Fill in the Blanks, Listen and Type, Interactive Reading, Interactive Listening, Read Aloud, Write/Speak About the Photo, Interactive Writing, Read Then Speak, Listen Then Speak, Writing Sample and Speaking Sample, plus a Quick Check mix.
@@ -39,7 +47,8 @@ Every finished practice earns XP, XP builds levels, and a small daily goal keeps
 - **Who is a mentor:** confirmed email addresses listed in `MENTOR_EMAILS` (comma separated), default `myinterviewhub@gmail.com`. Every request is checked on the server in `api/mentor.js`; the browser only decides what to show. The old client-side admin panel (hard-coded password) is gone.
 - **Full mode** needs `SUPABASE_SERVICE_ROLE_KEY` as a Vercel environment variable, never in code. It lists every student with names and lets you pin notes. Without it the area still opens, but shows only what your own database policies allow, and the Today tab says what to add.
 - **Email from the app** needs `APPS_SCRIPT_URL` and `APPS_SCRIPT_SECRET` (the mailer script in `apps-script/`; set-up in [docs/EMAIL.md](docs/EMAIL.md)). Mentors can send themselves a test of any message first. At most 25 emails per request and 150 a day per mentor; addresses are looked up on the server, never taken from the browser.
-- **Where the data lives:** the mentor's note is in the student's `app_metadata.mentor` (only the server can write it); the exam date is saved by the student in `user_metadata.exam`. There are no new tables.
+- **Where the data lives:** the mentor's note is in the student's `app_metadata.mentor` (only the server can write it); the exam date is saved by the student in `user_metadata.exam`; the buddy in `user_metadata.avatar`; and a payment or a gift in `app_metadata.unlocks.learn` (also server-only). There are no new tables.
+- **Full course:** a student's page shows whether they paid or were given the full course, and lets you give it or take a gift back. A payment is never removed from the screen (see [docs/PAYMENTS.md](docs/PAYMENTS.md)).
 - **Privacy:** the sign-up screen tells students their mentor can see their practice progress. The CSV export neutralises spreadsheet formulas.
 - **Code:** `api/mentor.js` (server), `src/lib/mentorInsights.js` (flags, streaks, trends; shared by server and browser), `src/components/Mentor/` (screens).
 - **Tests:** `npm test` runs the unit tests: insights, message templates, and the API against an in-memory fake of Supabase and the email script.

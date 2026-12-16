@@ -6,7 +6,7 @@ import { quietCard } from '../PlanBits'
 // The privacy page, in plain language. It describes what the app really does (see the notes in docs/GAME.md);
 // if the app changes what it collects or who it sends data to, change this page in the same pull request.
 
-const UPDATED = '15 December 2026'
+const UPDATED = '16 December 2026'
 const CONTACT = contactAddress(import.meta.env.VITE_CONTACT_EMAIL)
 
 const h2 = { fontSize: 19, fontWeight: 900, color: 'var(--text)', margin: '28px 0 8px', scrollMarginTop: 16 }
@@ -35,20 +35,23 @@ export default function Privacy({ loggedIn, dark, setDark }) {
         <li><b>Your account:</b> your name, your email address and your password. The password is stored scrambled by our sign-in service, so nobody at ELLTPulse can read it. If you sign in with Google we receive your name and email address from Google.</li>
         <li><b>Your practice:</b> your answers, scores and band estimates, the essays you write and the AI feedback on them, the date and time of each attempt, your Daily 5 results, and your lessons (which ones you finished, how you scored, and which ideas you got wrong). XP and levels are worked out from these results.</li>
         <li><b>Your study plan:</b> the plan you chose, its start date, your session times and time zone, whether you want reminder emails, your exam date if you add one, and which sessions you have finished.</li>
+        <li><b>Your buddy:</b> the picture you build for your profile (which animal, colours and extras you chose). It is saved in your account, and your mentor sees it next to your name.</li>
         <li><b>Messages:</b> notes and emails your mentor sends you through the site.</li>
+        <li><b>If you buy the full course:</b> that you paid, the amount, the date and the payment provider's reference for the payment. That is all we keep: your card details never reach us.</li>
       </ul>
-      <p style={p}>We do not ask for payment details, your location or your contacts. We do not keep recordings of your voice: speaking practice turns your speech into text using your browser's own speech recognition, and only the text reaches us. In some browsers (Chrome, for example) the browser itself sends your voice to its maker to do this. That happens outside ELLTPulse.</p>
+      <p style={p}>We do not ask for your location or your contacts. If you buy the full course you pay on the payment provider's own page, not ours. We do not keep recordings of your voice: speaking practice turns your speech into text using your browser's own speech recognition, and only the text reaches us. In some browsers (Chrome, for example) the browser itself sends your voice to its maker to do this. That happens outside ELLTPulse.</p>
 
       <h2 style={h2}>Who can see it</h2>
       <ul style={ul}>
         <li><b>You,</b> always, on your Progress page.</li>
-        <li><b>Mentors.</b> A mentor can see your name, email address, study plan, results (including written answers and feedback) and how often you practise. They can write you notes and send you emails. When you sign up the sign-up page tells you this.</li>
+        <li><b>Mentors.</b> A mentor can see your name, email address, buddy, study plan, results (including written answers and feedback), how often you practise, and whether you have the full course (if you paid, how much and when). They can write you notes, send you emails, and open the full course for you as a gift. When you sign up the sign-up page tells you this.</li>
         <li><b>The companies that run the site for us.</b> Supabase stores the database and handles sign-in. Vercel and Cloudflare serve the website and keep ordinary server logs (such as your IP address and the pages you open) to keep the site secure and running. Google Fonts supplies the site's typefaces, so your browser also asks Google's servers for them whenever a page opens, which shows Google your IP address. Google provides the AI that gives feedback on writing and speaking (it receives the question and your answer, not your name or email address), sends our emails, and signs you in if you choose Google.</li>
+        <li><b>The payment provider, if you buy the full course.</b> The one-time payment is handled by Stripe or Paystack. You type your card details on their page, not ours. They also receive a private account number for you, so we can match the payment to your account, and Paystack receives your email address because it needs one. They keep the payment records their own rules require, and they have their own privacy policies.</li>
         <li><b>Nobody else.</b> We do not sell or rent your information and we do not share it with advertisers.</li>
       </ul>
 
       <h2 style={h2}>Cookies and storage on your device</h2>
-      <p style={p}>We use your browser's storage only for things you would expect: keeping you signed in, remembering light or dark theme, your daily goal, a DET timer, lessons that could not be sent yet (for example because you had no connection), which wait on your device until they can be, and (if you play the Daily 5 without an account) which days you played, so the page can show your result and streak. We do not use advertising or tracking cookies and we do not run analytics scripts. Clearing your browser data removes all of this from your device.</p>
+      <p style={p}>We use your browser's storage only for things you would expect: keeping you signed in, remembering light or dark theme, your daily goal, a DET timer, lessons that could not be sent yet (for example because you had no connection), which wait on your device until they can be, a note of the payment you started (if you buy the full course), kept for up to a day so we can check on it if you close the page before coming back, and (if you play the Daily 5 without an account) which days you played, so the page can show your result and streak. We do not use advertising or tracking cookies and we do not run analytics scripts. Clearing your browser data removes all of this from your device.</p>
 
       <h2 id="sponsors" style={h2}>Sponsored links</h2>
       <p style={p}>{sponsorIsOn
@@ -59,7 +62,7 @@ export default function Privacy({ loggedIn, dark, setDark }) {
       <p style={p}>We email you for sign-up confirmation and password resets, for messages from your mentor, and (if you leave it switched on) for a daily study reminder. You can switch the reminders off any time in <b>Edit My Plan</b>.</p>
 
       <h2 style={h2}>How long we keep it</h2>
-      <p style={p}>We keep your information while you have an account. If you ask us to delete your account we remove it along with your results and plan.</p>
+      <p style={p}>We keep your information while you have an account. If you ask us to delete your account we remove it along with your results and plan. The record of a payment goes with the account too, except that if the law requires payment records to be kept for longer, we keep only what it requires.</p>
 
       <h2 style={h2}>Your choices</h2>
       <ul style={ul}>

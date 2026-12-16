@@ -8,7 +8,7 @@ export const GAS_URL = 'https://script.test/exec'
 export const SERVICE = 'service-key-secret'
 export const ANON = 'anon-key'
 
-export function makeBackend({ tokens = {}, users = [], schedules = [], results = [], profiles = [], adminPolicy = null, gasFails = [], gasVersion = 2, gasSecret = 'gas-secret-xyz', gasQuota = 1000 } = {}) {
+export function makeBackend({ tokens = {}, users = [], schedules = [], results = [], profiles = [], adminPolicy = null, gasFails = [], gasVersion = 2, gasSecret = 'gas-secret-xyz', gasQuota = 1000, adminWriteFails = false } = {}) {
   const calls = []        // every request, for assertions
   const mail = []         // emails the "Apps Script" accepted, one entry per recipient
   const gasCalls = []     // every request body the "Apps Script" received (one per call, however many emails it carried)
@@ -61,7 +61,10 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
 
     if (url.pathname === '/auth/v1/user') {
       const u = tokens[bearer]
-      return u ? reply(200, u) : reply(401, { message: 'invalid' })
+      if (!u) return reply(401, { message: 'invalid' })
+      // Like the real service, the answer comes from the database: what an admin wrote to app_metadata since sign-in is already there
+      const fresh = state.users.find(x => x.id === u.id)
+      return reply(200, fresh ? { ...u, app_metadata: fresh.app_metadata } : u)
     }
 
     if (url.pathname.startsWith('/auth/v1/admin/users')) {
@@ -75,6 +78,7 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
       const u = state.users.find(x => x.id === id)
       if (!u) return reply(404, { message: 'not found' })
       if (init.method === 'PUT') {
+        if (adminWriteFails) return reply(500, { message: 'boom' })
         const patch = JSON.parse(init.body)
         for (const [k, v] of Object.entries(patch.app_metadata || {})) { if (v === null) delete u.app_metadata[k]; else u.app_metadata[k] = v }
         return reply(200, u)

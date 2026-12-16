@@ -1,10 +1,12 @@
 import { CalendarCheck, Dumbbell, ClipboardList, TrendingUp,
          Flame, Zap, Sun, Moon, LogOut, User, ChevronDown,
-         Calendar, ShieldCheck, Languages, Lock, GraduationCap } from 'lucide-react'
+         Calendar, ShieldCheck, Languages, Lock, GraduationCap, Smile } from 'lucide-react'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { signOut } from '../lib/supabase'
 import { totalXp } from '../lib/game'
+import { avatarOrDefault } from '../lib/avatar'
+import Avatar from './Avatar'
 
 // The six destinations, same order in the desktop top nav and the mobile bottom bar.
 // NavLink matches by path prefix, so Today stays highlighted on /today/plan,
@@ -26,7 +28,7 @@ export default function Nav({ dark, setDark, user, profile, results = [], streak
   // XP follows the game rules (src/lib/game.js): the same number the level card and the reminder email use
   const xp = useMemo(() => totalXp(results), [results])
   const displayName = profile?.full_name || user?.email?.split('@')[0] || 'Student'
-  const initials = displayName.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
+  const avatar = useMemo(() => avatarOrDefault(user?.user_metadata?.avatar), [user])
 
   useEffect(() => {
     function handleClick(e) {
@@ -101,7 +103,7 @@ export default function Nav({ dark, setDark, user, profile, results = [], streak
             <div ref={dropRef} style={{ position: 'relative' }}
               onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setDropdownOpen(false) }}>
               <button ref={triggerRef} onClick={() => setDropdownOpen(o => !o)} aria-expanded={dropdownOpen} aria-label="Account menu" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px 4px 4px', borderRadius: 12, border: '2px solid var(--border)', borderBottom: '3px solid var(--borderB)', background: 'var(--bg3)', cursor: 'pointer', fontFamily: 'Nunito, sans-serif' }}>
-                <div style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--green)', border: '2px solid var(--greenD)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 900, color: '#fff' }}>{initials}</div>
+                <Avatar avatar={avatar} size={30} style={{ border: '2px solid var(--borderB)' }} />
                 <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', maxWidth: 70, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} className="hide-mobile">{displayName.split(' ')[0]}</span>
                 <ChevronDown size={12} color="var(--textM)" style={{ transform: dropdownOpen ? 'rotate(180deg)' : 'rotate(0)', transition: 'transform .2s' }} />
               </button>
@@ -113,6 +115,7 @@ export default function Nav({ dark, setDark, user, profile, results = [], streak
                   </div>
                   {[
                     { icon: User,     label: 'My Profile',   to: '/progress' },
+                    { icon: Smile,    label: 'My Buddy',     to: '/profile' },
                     { icon: Calendar, label: 'Edit My Plan', to: '/today/plan/edit' },
                     { icon: Lock,     label: 'Privacy',      to: '/privacy' },
                   ].map(({ icon: Icon, label, to }) => (

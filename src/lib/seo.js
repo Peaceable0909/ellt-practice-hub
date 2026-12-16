@@ -6,7 +6,7 @@
 export const PUBLIC_PATHS = ['/', '/play', '/privacy']
 
 // Prefix matches, so '/det' also covers '/det/speaking'. Keep these in step with the routes in src/App.jsx.
-export const PRIVATE_PATHS = ['/today', '/learn', '/practice', '/mock', '/det', '/progress', '/plan', '/mentor', '/admin', '/api/']
+export const PRIVATE_PATHS = ['/today', '/learn', '/profile', '/practice', '/mock', '/det', '/progress', '/plan', '/mentor', '/admin', '/api/']
 
 const escapeXml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
 

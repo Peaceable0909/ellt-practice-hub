@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Lock, Trophy, AlertTriangle, Info } from 'lucide-react'
+import { Lock, LockKeyhole, Trophy, AlertTriangle, Info } from 'lucide-react'
 import { saveResult } from '../../lib/supabase'
 import { xpForRow, LEARN_PASS } from '../../lib/game'
 import { INDEX, learnSummary, runRow, summarizeRun, challengeSet, reviewSet, fixSet, missedIds } from '../../lib/learn/engine'
 import { planFor } from '../../lib/learn/plan'
+import { unitAccess } from '../../lib/learn/access'
 import { CONCEPTS } from '../../lib/learn/outline'
 import { loadUnit } from '../../data/learn'
 import { quietCard } from '../PlanBits'
@@ -70,10 +71,19 @@ function Loading({ what }) {
   return <Page><div role="status" style={{ padding: '48px 20px', textAlign: 'center', fontSize: 14, fontWeight: 700, color: 'var(--textM)' }}>Getting your {what}…</div></Page>
 }
 
-/** Why an address does not open (reasons: src/lib/learn/plan.js). */
-function Blocked({ plan }) {
+/** Why an address does not open (reasons: src/lib/learn/plan.js). `label` is the price as a student reads it ("$1"), when payments are on. */
+function Blocked({ plan, label }) {
   const go = plan.next ? <Link key="go" className="duo-btn duo-btn-green" to={`/learn/lesson/${plan.next.id}`} style={btn}>Go to: {plan.next.title}</Link> : null
   switch (plan.reason) {
+    case 'paywall':
+      return (
+        <Card icon={LockKeyhole} title="This part is in the full course"
+          actions={[<Link key="unlock" className="duo-btn duo-btn-green" to="/learn/unlock" data-unlock="open" style={btn}>Unlock{label ? ` for ${label}` : ''}</Link>, <BackBtn key="back" />]}>
+          Unit 1 is free. {label ? `One payment of ${label}` : 'One payment'} opens every unit after it, for good.
+        </Card>
+      )
+    case 'checking':
+      return <Loading what="lessons" />
     case 'locked':
       return (
         <Card icon={Lock} title="Not open yet" actions={[go, <BackBtn key="back" primary={!go} />]}>
@@ -99,20 +109,33 @@ function Blocked({ plan }) {
   }
 }
 
-export default function Runner({ kind, ready, ...rest }) {
-  const params = useParams()
-  if (!ready) return <Loading what="lessons" />
-  // A new address is a new session, so nothing carries over from the last lesson
-  const key = [kind, params.id, params.unit, params.lesson, params.stage, params.concept].join('|')
-  return <Session key={key} kind={kind} params={params} {...rest} />
+/** The unit a lesson or challenge address belongs to (reviews and weak-spot practice are built on lessons already finished, so they have none). */
+function unitOf(kind, params) {
+  if (kind === 'lesson') return INDEX.lessons.get(params.id)?.unit || null
+  if (kind === 'challenge') return params.unit || null
+  return null
 }
 
-function Session({ kind, params, rows, addResult, learn, todayKey }) {
+export default function Runner({ kind, ready, unlock, ...rest }) {
+  const params = useParams()
+  if (!ready) return <Loading what="lessons" />
+  const gate = unlock?.gate
+  // Whether a unit is behind the payment is decided before the session opens, and the session works it out once. So it waits for
+  // the server's first answer (a few seconds at most) rather than opening and then changing its mind in the middle of a lesson.
+  const unit = unitOf(kind, params)
+  if (unit && unitAccess(gate, unit) === 'checking') return <Loading what="lessons" />
+  // A new address is a new session, so nothing carries over from the last lesson
+  const key = [kind, params.id, params.unit, params.lesson, params.stage, params.concept].join('|')
+  return <Session key={key} kind={kind} params={params} gate={gate} price={unlock?.price} {...rest} />
+}
+
+function Session({ kind, params, rows, addResult, learn, todayKey, gate, price }) {
   const navigate = useNavigate()
   const tz = -new Date().getTimezoneOffset()
+  const label = price?.label || ''
   // Worked out once, when the screen opens. Finishing a lesson changes the rows, and the screen must not change under the student.
   const [open] = useState(() => {
-    const plan = planFor(kind, params, rows, { todayKey, tz })
+    const plan = planFor(kind, params, rows, { todayKey, tz, gate })
     return { rows, plan, before: learnSummary(rows, { todayKey, tz }) }
   })
   const { plan, before } = open
@@ -165,6 +188,8 @@ function Session({ kind, params, rows, addResult, learn, todayKey }) {
       ok: exercises.map(e => run.first[e.id] === true),
       testedOut: passed && unit ? unit.lessons.filter(l => !before.progress.lessons[l.id]).length : 0,
       next: kind === 'lesson' || passed ? after.next : null,
+      // the lesson that comes next is behind the payment: the screen offers the unlock instead of a button that would lead to a wall
+      nextPaid: (kind === 'lesson' || passed) && !!after.next && unitAccess(gate, after.next.unit) === 'locked',
       // what this adds to the student's total: a retry replaces the earlier attempt, so only the gain over it counts
       xp: Math.max(0, xpForRow(row) - xpForRow(latestRow(rows, plan.testId))),
     })
@@ -179,7 +204,7 @@ function Session({ kind, params, rows, addResult, learn, todayKey }) {
     setAttempt(a => a + 1)
   }
 
-  if (!plan.ok) return <Blocked plan={plan} />
+  if (!plan.ok) return <Blocked plan={plan} label={label} />
   if (content.status === 'loading') return <Loading what={kind === 'lesson' ? 'lesson' : 'questions'} />
   if (content.status !== 'ready' || !exercises?.length) {
     return (
@@ -195,7 +220,7 @@ function Session({ kind, params, rows, addResult, learn, todayKey }) {
       <Page>
         <Result mode={kind} title={plan.heading} ok={done.ok} score={done.row.score} total={done.row.total}
           xp={done.xp} saveState={saveState} onRetry={() => save(done.row)}
-          passed={done.passed} testedOut={done.testedOut} watch={done.watch} next={done.next}
+          passed={done.passed} testedOut={done.testedOut} watch={done.watch} next={done.next} nextPaid={done.nextPaid} priceLabel={label}
           firstLesson={kind === 'lesson' && !plan.practice} onAgain={kind === 'challenge' ? again : undefined} />
       </Page>
     )

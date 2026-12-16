@@ -469,7 +469,7 @@ function OverviewTab({ results, streak, top = null }) {
 }
 
 // ── MAIN EXPORT ──────────────────────────────────────────────────────────────
-export default function Progress({ results = [], loading, streak = 0 }) {
+export default function Progress({ results = [], loading, streak = 0, avatar }) {
   const [tab, setTab] = useState('overview')
 
   // Real test attempts only. Vocab drills and the Daily Challenge are local-only rows that vanish
@@ -539,7 +539,7 @@ export default function Progress({ results = [], loading, streak = 0 }) {
       </div>
 
       {/* Tab content */}
-      {tab === 'overview' && <OverviewTab results={tests} streak={streak} top={<LevelCard results={results} todayKey={todayOnDevice()} />} />}
+      {tab === 'overview' && <OverviewTab results={tests} streak={streak} top={<LevelCard results={results} todayKey={todayOnDevice()} avatar={avatar} />} />}
       {tab === 'listening' && <ListeningReadingTab results={bySkill.listening} skill="listening" />}
       {tab === 'reading'   && <ListeningReadingTab results={bySkill.reading}   skill="reading"   />}
       {tab === 'writing'   && <WritingSpeakingTab  results={bySkill.writing}   skill="writing"   />}

@@ -3,7 +3,7 @@
 // without someone updating the page.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
 const privacy = read('src/components/game/Privacy.jsx')
@@ -41,4 +41,50 @@ test('lessons that wait on the device are disclosed, and the page says what Lear
   assert.ok(pending.includes('ellt-learn-pending'), 'the waiting-lessons key moved: update this test and the privacy page together')
   assert.ok(privacy.includes('lessons that could not be sent yet'), 'the privacy page must say unsent lessons are kept on the device')
   assert.ok(privacy.includes('your lessons (which ones you finished'), 'the privacy page must list lessons among what we keep')
+})
+
+test('the buddy is disclosed, and mentors seeing it and the full-course status is said out loud', () => {
+  assert.ok(privacy.includes('Your buddy'), 'the privacy page must list the buddy among what we keep')
+  assert.ok(privacy.includes('your mentor sees it next to your name'), 'the privacy page must say mentors see the buddy')
+  assert.ok(privacy.includes('whether you have the full course'), 'the privacy page must say mentors see who has the full course')
+  assert.ok(read('src/lib/mentorInsights.js').includes('avatar: readAvatar'), 'mentors no longer receive the buddy: update this test and the page together')
+  assert.ok(read('src/lib/mentorInsights.js').includes('unlock: readUnlock'), 'mentors no longer receive the unlock: update this test and the page together')
+})
+
+test('every payment provider the code can use is named on the privacy page, with what it receives', () => {
+  const names = { 'stripe.js': 'Stripe', 'paystack.js': 'Paystack' }
+  const shared = new Set(['config.js', 'crypto.js', 'grant.js'])      // not providers
+  for (const f of readdirSync(new URL('../src/lib/payments/', import.meta.url)).filter(f => f.endsWith('.js') && !shared.has(f))) {
+    assert.ok(names[f], `src/lib/payments/${f} is a new payment provider: name it in this test and on the privacy page first`)
+    assert.ok(privacy.includes(names[f]), `the privacy page must name ${names[f]}`)
+  }
+  assert.ok(privacy.includes('card details'), 'the privacy page must say where card details are typed and that we never get them')
+})
+
+test('what is sent to each payment provider is what the privacy page says', () => {
+  const checkoutOf = file => {
+    const src = read(`src/lib/payments/${file}`)
+    const from = src.indexOf('export async function createCheckout')
+    return src.slice(from, src.indexOf('export async function verifyPayment', from))
+  }
+  assert.ok(!/email/i.test(checkoutOf('stripe.js')), 'Stripe now receives an email address: say so on the privacy page, then update this test')
+  assert.ok(/email/i.test(checkoutOf('paystack.js')) && privacy.includes('Paystack receives your email address'), 'Paystack needs the email address, and the page must say so')
+  for (const file of ['stripe.js', 'paystack.js']) {
+    assert.ok(!/full_name|user_metadata|phone/i.test(checkoutOf(file)), `${file} sends more about the student than the privacy page says`)
+  }
+})
+
+test('the note of a payment in progress is kept on the device only briefly, and the page says so', () => {
+  const api = read('src/lib/unlockApi.js')
+  assert.ok(api.includes("'ellt-unlock-pending'"), 'the pending-payment key moved: update this test and the privacy page together')
+  assert.match(api, /PENDING_MAX_AGE_MS = 24 \* 60 \* 60 \* 1000/, 'the note is kept for up to a day; the privacy page says "up to a day"')
+  assert.ok(privacy.includes('a note of the payment you started') && privacy.includes('kept for up to a day'))
+})
+
+test('what we keep about a payment is what the privacy page lists (date, amount, reference), not more', () => {
+  const access = read('src/lib/learn/access.js')
+  const keeps = access.slice(access.indexOf('export function readUnlock'), access.indexOf('export const unlockOf'))
+  for (const field of ['raw.at', 'raw.provider', 'raw.ref', 'raw.amount', 'raw.currency']) assert.ok(keeps.includes(field), `readUnlock no longer reads ${field}`)
+  assert.ok(!/card|pan|cvv|name|address/i.test(keeps.replace(/raw\.provider|provider/g, '')), 'a record of a payment must never hold card or personal details')
+  assert.ok(privacy.includes('that you paid, the amount, the date and the payment provider'), 'the privacy page must list what is kept about a payment')
 })

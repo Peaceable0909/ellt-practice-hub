@@ -5,11 +5,15 @@
 import feedback from '../api/feedback.js'
 import mentor from '../api/mentor.js'
 import sendReminder from '../api/send-reminder.js'
+import unlock from '../api/unlock.js'
+import unlockWebhook from '../api/unlock-webhook.js'
 
 const ROUTES = {
   '/api/feedback': feedback,
   '/api/mentor': mentor,
   '/api/send-reminder': sendReminder,
+  '/api/unlock': unlock,
+  '/api/unlock-webhook': unlockWebhook,
 }
 
 const json = (status, body) => new Response(JSON.stringify(body), {

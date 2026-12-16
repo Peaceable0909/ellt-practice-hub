@@ -170,7 +170,7 @@ export default function Broadcast() {
               <li key={s.id}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 2px', cursor: 'pointer', fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
                   <input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s.id)} style={{ width: 18, height: 18 }} />
-                  <Avatar name={s.name} size={26} />
+                  <Avatar name={s.name} avatar={s.avatar} size={26} />
                   <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
                   {!s.email && <span style={{ fontSize: 11, color: 'var(--textM)' }}>no email</span>}
                 </label>

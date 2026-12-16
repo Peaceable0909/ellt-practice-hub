@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { GraduationCap, Play, Repeat, Target, ChevronRight, CloudOff, RefreshCw, Lock, Trophy, Sparkles } from 'lucide-react'
+import { GraduationCap, Play, Repeat, Target, ChevronRight, CloudOff, RefreshCw, Lock, LockKeyhole, Trophy, Sparkles } from 'lucide-react'
 import { INDEX, learnSummary } from '../../lib/learn/engine'
+import { unitAccess } from '../../lib/learn/access'
 import { SECTIONS, CONCEPTS } from '../../lib/learn/outline'
 import { prettyDate } from '../../lib/daily5Days'
 import { quietCard, sectionLabel } from '../PlanBits'
@@ -11,11 +12,12 @@ import UnitPath, { nodeCount } from './Path'
 
 const Page = ({ children }) => <div className="app-container fade-up" style={{ maxWidth: 640 }}>{children}</div>
 
-function UpNext({ sum }) {
+function UpNext({ sum, gated, label }) {
   const next = sum.next
   const unit = next ? INDEX.byUnit.get(next.unit) : null
   const started = sum.doneCount > 0
   const hero = { color: '#fff', borderRadius: 20, padding: '18px 18px 20px', background: 'linear-gradient(135deg, #3b8a00 0%, #2d6b00 100%)', border: '2px solid #255a00', borderBottom: '5px solid #1c4500', boxShadow: 'var(--shadow)' }
+  const whiteBtn = { marginTop: 14, textDecoration: 'none', background: '#fff', color: '#2d6b00', borderBottom: '4px solid rgba(0,0,0,0.22)', minHeight: 50 }
 
   if (!next) {
     return (
@@ -27,7 +29,25 @@ function UpNext({ sum }) {
             <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4, opacity: 0.95, lineHeight: 1.5 }}>More units are on the way. Keep your streak with the Daily 5, or revise what you have learned.</div>
           </div>
         </div>
-        <Link to="/today" className="duo-btn" style={{ marginTop: 14, textDecoration: 'none', background: '#fff', color: '#2d6b00', borderBottom: '4px solid rgba(0,0,0,0.22)', minHeight: 50 }}>Back to Today</Link>
+        <Link to="/today" className="duo-btn" style={whiteBtn}>Back to Today</Link>
+      </section>
+    )
+  }
+
+  if (gated) {
+    return (
+      <section aria-label="Up next" data-offer="up-next" style={hero}>
+        <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 11, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.8px', opacity: 0.95 }}>Up next · Unit {unit.n}</div>
+            <div style={{ fontSize: 24, fontWeight: 900, lineHeight: 1.2, margin: '4px 0' }}>Unlock the full course</div>
+            <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.5, opacity: 0.95 }}>{label ? `One payment of ${label}` : 'One payment'} opens Unit {unit.n} and every unit after it, for good.</div>
+          </div>
+          <img src="/brand/mascot.webp" alt="" width="64" height="52" style={{ display: 'block', width: 64, height: 52, flexShrink: 0 }} />
+        </div>
+        <Link to="/learn/unlock" className="duo-btn" data-start="unlock" style={whiteBtn}>
+          <LockKeyhole size={17} aria-hidden="true" /> Unlock{label ? ` for ${label}` : ''}
+        </Link>
       </section>
     )
   }
@@ -47,8 +67,7 @@ function UpNext({ sum }) {
           Each lesson starts with a short rule, then you practise it. Anything you miss comes back until you get it.
         </p>
       )}
-      <Link to={`/learn/lesson/${next.id}`} className="duo-btn" data-start="up-next"
-        style={{ marginTop: 14, textDecoration: 'none', background: '#fff', color: '#2d6b00', borderBottom: '4px solid rgba(0,0,0,0.22)', minHeight: 50 }}>
+      <Link to={`/learn/lesson/${next.id}`} className="duo-btn" data-start="up-next" style={whiteBtn}>
         <Play size={17} fill="currentColor" aria-hidden="true" /> {started ? 'Continue' : 'Start'}
       </Link>
     </section>
@@ -101,7 +120,7 @@ function Revision({ sum, todayKey }) {
   )
 }
 
-function UnitHeader({ unit, unitState }) {
+function UnitHeader({ unit, unitState, gated }) {
   const complete = unitState.state === 'complete'
   const locked = unitState.state === 'locked'
   const pct = Math.round((unitState.doneCount / unitState.total) * 100)
@@ -109,7 +128,7 @@ function UnitHeader({ unit, unitState }) {
     <header style={{ ...quietCard, padding: '14px 16px', opacity: locked ? 0.8 : 1, borderColor: complete ? 'var(--green)' : 'var(--border)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div style={{ fontSize: 11, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.7px', color: complete ? 'var(--greenT)' : 'var(--textM)' }}>
-          Unit {unit.n}{complete ? ' · Complete' : locked ? ' · Locked' : ''}
+          Unit {unit.n}{complete ? ' · Complete' : gated ? ' · Full course' : locked ? ' · Locked' : ''}
         </div>
         <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--textM)' }}>{unitState.doneCount} of {unitState.total} lessons</div>
       </div>
@@ -118,7 +137,7 @@ function UnitHeader({ unit, unitState }) {
       <div className="xp-bar" style={{ height: 8, marginTop: 10 }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${unitState.doneCount} of ${unitState.total} lessons in ${unit.title}`}>
         <div className="xp-bar-fill" style={{ width: `${pct}%`, background: 'var(--green)' }} />
       </div>
-      {unitState.state === 'current' && unitState.challenge === 'open' && (
+      {!gated && unitState.state === 'current' && unitState.challenge === 'open' && (
         <Link to={`/learn/challenge/${unit.id}`} data-testout={unit.id}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 8, minHeight: 44, fontSize: 13, fontWeight: 800, color: 'var(--purpleT)' }}>
           <Trophy size={15} aria-hidden="true" /> Already know this? Take the unit challenge
@@ -141,7 +160,9 @@ function Soon({ title, blurb, tag }) {
   )
 }
 
-export default function Learn({ rows, ready, learn, todayKey }) {
+export default function Learn({ rows, ready, learn, todayKey, unlock }) {
+  const gate = unlock?.gate
+  const label = unlock?.price?.label || ''
   const tz = -new Date().getTimezoneOffset()
   const sum = useMemo(() => (ready ? learnSummary(rows, { todayKey, tz }) : null), [ready, rows, todayKey, tz])
   const [toast, setToast] = useState('')
@@ -151,12 +172,18 @@ export default function Learn({ rows, ready, learn, todayKey }) {
     return () => clearTimeout(t)
   }, [toast])
 
-  if (!sum) {
+  // Until the server has said whether payments are on, the path would flicker between open and paid units, so it waits (a few seconds
+  // at most). A student whose own account already carries the unlock has nothing to wait for.
+  if (!sum || (gate?.loading && !gate.unlocked)) {
     return <Page><div role="status" style={{ padding: '48px 20px', textAlign: 'center', fontSize: 14, fontWeight: 700, color: 'var(--textM)' }}>Getting your lessons…</div></Page>
   }
 
   const waiting = learn?.pending?.length || 0
   const stateOf = id => sum.path.units.find(u => u.id === id)
+  const paid = id => unitAccess(gate, id) === 'locked'          // behind the one-time payment, and this student has not paid
+  const nextPaid = !!sum.next && paid(sum.next.unit)
+  const offerLine = `${label ? `One payment of ${label}` : 'One payment'} opens every unit after Unit 1, for good.`
+  let offered = nextPaid                                         // the big card at the top already makes the offer
   let wave = 0
 
   return (
@@ -187,7 +214,7 @@ export default function Learn({ rows, ready, learn, todayKey }) {
         </div>
       )}
 
-      <UpNext sum={sum} />
+      <UpNext sum={sum} gated={nextPaid} label={label} />
       <Revision sum={sum} todayKey={todayKey} />
 
       {SECTIONS.map((section, si) => {
@@ -205,13 +232,24 @@ export default function Learn({ rows, ready, learn, todayKey }) {
               {section.units.filter(u => !u.soon).map(u => {
                 const unit = INDEX.byUnit.get(u.id)
                 const unitState = stateOf(u.id)
+                const gated = paid(u.id)
+                const offer = gated && !offered
+                if (offer) offered = true
                 const wave0 = wave
                 wave += nodeCount(unit)
                 return (
-                  <div key={u.id} data-unit={u.id} data-unit-state={unitState.state}>
-                    <UnitHeader unit={unit} unitState={unitState} />
-                    <UnitPath unit={unit} unitState={unitState} progress={sum.progress} status={sum.path.status} wave0={wave0} blocker={sum.next?.title} onLocked={setToast} />
-                  </div>
+                  <Fragment key={u.id}>
+                    {offer && (
+                      <div data-offer="path">
+                        <Row to="/learn/unlock" icon={LockKeyhole} tone="var(--purple)" title="The rest is the full course"
+                          sub={offerLine} label={`Unlock the full course. ${offerLine}`} />
+                      </div>
+                    )}
+                    <div data-unit={u.id} data-unit-state={unitState.state} data-unit-paid={gated ? 'true' : undefined}>
+                      <UnitHeader unit={unit} unitState={unitState} gated={gated} />
+                      <UnitPath unit={unit} unitState={unitState} progress={sum.progress} status={sum.path.status} wave0={wave0} blocker={sum.next?.title} onLocked={setToast} gated={gated} />
+                    </div>
+                  </Fragment>
                 )
               })}
               {section.units.some(u => u.soon) && (

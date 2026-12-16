@@ -3,6 +3,8 @@
 import { Link } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
 import { quietCard, sectionLabel } from '../PlanBits'
+import Buddy from '../Avatar'
+import { readAvatar } from '../../lib/avatar'
 
 export { quietCard, sectionLabel }
 
@@ -35,7 +37,11 @@ export function flagTone(f) {
 export const FlagChip = ({ flag }) => <Chip tone={flagTone(flag)} title={flag.reason}>{flag.title}</Chip>
 
 const AVATAR_TONES = ['green', 'blue', 'purple', 'amber', 'coral', 'teal']
-export function Avatar({ name = '?', size = 38 }) {
+// A student's picture: the buddy they chose, or their initials until they choose one. `avatar` is re-read here, so even a
+// damaged value from the server can only ever show known parts.
+export function Avatar({ name = '?', size = 38, avatar = null }) {
+  const buddy = readAvatar(avatar)
+  if (buddy) return <Buddy avatar={buddy} size={size} style={{ flexShrink: 0, border: '2px solid var(--borderB)' }} />
   const initials = String(name).trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
   const hash = [...String(name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
   const [line, bg, text] = toneVars(AVATAR_TONES[hash % AVATAR_TONES.length])

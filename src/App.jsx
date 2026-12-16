@@ -12,7 +12,9 @@ import Progress from './components/Progress'
 import SessionReminder from './components/SessionReminder'
 import { useScheduleStore, ScheduleProvider } from './lib/useSchedule'
 import { useMentorAccess } from './lib/mentorApi'
+import { useUnlock } from './lib/unlockApi'
 import { mergeLearnRows } from './lib/learn/engine'
+import { avatarOrDefault } from './lib/avatar'
 import { pendingRows } from './lib/learn/pending'
 import { todayOnDevice } from './lib/daily5Days'
 import useLearnSync from './components/learn/useLearnSync'
@@ -22,6 +24,8 @@ const DET = lazy(() => import('./components/DET'))
 const Mentor = lazy(() => import('./components/Mentor'))
 // Learn (lessons, unit challenges, reviews) loads on first visit too; only its small Today card is part of the app itself
 const LearnArea = lazy(() => import('./components/learn'))
+// The buddy editor loads when someone opens it; the picture itself is part of the app (the header shows it)
+const Profile = lazy(() => import('./components/Profile'))
 // Pages anyone can open without signing in. They load on their own, so they add nothing to the app itself.
 const Play = lazy(() => import('./components/game/Play'))
 const Privacy = lazy(() => import('./components/game/Privacy'))
@@ -79,6 +83,8 @@ export default function App() {
   const scheduleStore = useScheduleStore(session?.user?.id, session?.user?.email, !isPasswordRecovery)
   // Asked once per sign-in. Everyone gets a quiet answer; only mentors see the tools.
   const mentorAccess = useMentorAccess(isPasswordRecovery ? null : session?.user?.id)
+  // Whether the full Learn course needs paying for, and whether this student has. Off unless the server says payments are on.
+  const unlock = useUnlock(isPasswordRecovery ? null : session?.user)
 
   useEffect(() => {
     document.body.className = dark ? 'dark' : ''
@@ -159,7 +165,8 @@ export default function App() {
 
   if (!session) return <Auth />
 
-  const sharedProps = { results, addResult, userId: session.user.id, userEmail: session.user.email }
+  const avatar = avatarOrDefault(session.user.user_metadata?.avatar)
+  const sharedProps = { results, addResult, userId: session.user.id, userEmail: session.user.email, avatar }
   const todayKey = todayOnDevice()
 
   return (
@@ -179,13 +186,18 @@ export default function App() {
         <SessionReminder />
         <Routes>
           <Route path="/" element={<RedirectTo to="/today" />} />
-          <Route path="/today" element={<Today {...sharedProps} profile={profile} user={session.user} learnRows={learnRows} learnReady={resultsReady} />} />
+          <Route path="/today" element={<Today {...sharedProps} profile={profile} user={session.user} learnRows={learnRows} learnReady={resultsReady} unlock={unlock} />} />
           <Route path="/today/plan" element={<Plan results={results} />} />
           <Route path="/today/plan/edit" element={<PlanEdit />} />
           <Route path="/today/session/:dayNum/:slot" element={<TodaySession {...sharedProps} />} />
           <Route path="/learn/*" element={
             <Suspense fallback={<div className="app-container" style={{ textAlign: 'center', color: 'var(--textM)', fontWeight: 700, fontSize: 14, paddingTop: 60 }}>Loading Learn…</div>}>
-              <LearnArea rows={learnRows} ready={resultsReady} addResult={addResult} learn={learnSync} todayKey={todayKey} />
+              <LearnArea rows={learnRows} ready={resultsReady} addResult={addResult} learn={learnSync} todayKey={todayKey} unlock={unlock} />
+            </Suspense>
+          } />
+          <Route path="/profile" element={
+            <Suspense fallback={<div className="app-container" style={{ textAlign: 'center', color: 'var(--textM)', fontWeight: 700, fontSize: 14, paddingTop: 60 }}>Loading…</div>}>
+              <Profile user={session.user} results={results} profile={profile} />
             </Suspense>
           } />
           <Route path="/practice/:skill?/:testId?" element={<Practice {...sharedProps} />} />

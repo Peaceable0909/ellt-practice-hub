@@ -5,7 +5,7 @@ import { Download, Flame, MessageSquare, Search, Users } from 'lucide-react'
 import { suggestionsFor } from '../../lib/mentorInsights'
 import { useMentor } from './context'
 import { studentsCsv } from './templates'
-import { Avatar, Btn, Empty, FlagChip, downloadText, fieldStyle, lastSeen, quietCard } from './ui'
+import { Avatar, Btn, Chip, Empty, FlagChip, downloadText, fieldStyle, lastSeen, quietCard } from './ui'
 
 const FILTERS = [
   { key: 'all', label: 'All', test: () => true },
@@ -79,7 +79,7 @@ export default function Students() {
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {shown.map(s => (
             <li key={s.id} style={{ ...quietCard, padding: '12px 14px', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-              <Avatar name={s.name} />
+              <Avatar name={s.name} avatar={s.avatar} />
               <div style={{ flex: '1 1 200px', minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                   <Link to={`/mentor/students/${s.id}`} style={{ fontSize: 15, fontWeight: 900, color: 'var(--text)', textDecoration: 'none' }}>{s.name}</Link>
@@ -87,6 +87,11 @@ export default function Students() {
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, fontWeight: 900, color: 'var(--amberT)' }}>
                       <Flame size={13} color="var(--streak)" fill="var(--streak)" aria-hidden="true" />{s.streak}
                     </span>
+                  )}
+                  {s.unlock && (
+                    <Chip tone={s.unlock.provider === 'mentor' ? 'purple' : 'green'} title={s.unlock.provider === 'mentor' ? 'You opened the full course for them' : 'They paid for the full course'}>
+                      Full course{s.unlock.provider === 'mentor' ? ' (gift)' : ''}
+                    </Chip>
                   )}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--textM)', fontWeight: 700, marginTop: 1 }}>
