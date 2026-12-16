@@ -19,6 +19,10 @@ Mentor messages and the daily study reminders go out through a Google Apps Scrip
 
 Every finished practice earns XP, XP builds levels, and a small daily goal keeps students coming back. The **Daily 5** is five original questions a day, the same for everyone, with a share card; `/play` lets anyone try it without an account, and `/privacy` explains in plain words what the app keeps. An optional, clearly labelled sponsor slot is off until you set `VITE_SPONSOR_URL` and `VITE_SPONSOR_TITLE`. XP rules, how to add questions, the sponsor and privacy notes, and the search-engine files are in [docs/GAME.md](docs/GAME.md).
 
+## Learn path: guided lessons
+
+`/learn` teaches, where the rest of the app practises and tests. It is a winding path of short lessons: a rule in a few lines, eight or nine exercises with a reason after every answer, then anything missed is asked again. There are 12 lessons in three units (Section 1, "Foundations", roughly A2 to B1), and each unit ends with a ten-question challenge that doubles as a test-out for students who already know it. Finished lessons come back for a quick review 1, 3 and 7 days later, and a weak-spot practice appears when one idea keeps going wrong. Lessons earn XP and count towards the streak and the daily goal. Everything is saved as ordinary result rows (`game:learn:...`), so there is no database change, and a lesson finished without a connection waits on the device and uploads later. All lesson text is original and **has not been checked by a teacher yet**. The design, the unlocking rules, how to add a lesson and what is not built yet are in [docs/LEARN.md](docs/LEARN.md).
+
 ## Duolingo English Test (DET) practice
 
 `/det` has practice for every DET question type: Read and Complete, Read and Select, Fill in the Blanks, Listen and Type, Interactive Reading, Interactive Listening, Read Aloud, Write/Speak About the Photo, Interactive Writing, Read Then Speak, Listen Then Speak, Writing Sample and Speaking Sample, plus a Quick Check mix.

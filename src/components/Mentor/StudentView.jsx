@@ -205,10 +205,11 @@ function Timeline({ history }) {
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {g.items.map((h, i) => (
               <li key={`${h.at}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', borderTop: i ? '1px solid var(--border)' : 'none', fontSize: 13, fontWeight: 700, color: 'var(--textD)' }}>
-                <span style={{ flexShrink: 0, width: 8, height: 8, borderRadius: 4, background: SKILL_META[h.skill]?.color || 'var(--textM)' }} aria-hidden="true" />
-                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cap(h.skill)}{h.title ? ` · ${h.title}` : ''}</span>
+                <span style={{ flexShrink: 0, width: 8, height: 8, borderRadius: 4, background: (h.kind === 'game' || h.kind === 'learn' ? null : SKILL_META[h.skill]?.color) || 'var(--textM)' }} aria-hidden="true" />
+                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.kind === 'game' || h.kind === 'learn' ? (h.title || cap(h.skill)) : `${cap(h.skill)}${h.title ? ` · ${h.title}` : ''}`}</span>
                 {h.kind === 'det' && <Chip tone="purple">DET</Chip>}
                 {h.kind === 'game' && <Chip tone="teal">Game</Chip>}
+                {h.kind === 'learn' && <Chip tone="green">Lesson</Chip>}
                 <span style={{ flexShrink: 0, color: 'var(--text)', fontWeight: 900 }}>{resultText(h)}</span>
               </li>
             ))}

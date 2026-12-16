@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { sponsorConfig, SPONSOR_LIMITS } from '../src/lib/sponsor.js'
 import { buildRobots, buildSitemap, PUBLIC_PATHS, PRIVATE_PATHS } from '../src/lib/seo.js'
 import { contactAddress } from '../src/lib/contact.js'
@@ -73,6 +74,18 @@ test('robots.txt keeps the signed-in app and the API away from crawlers, and lea
 test('the public pages are not hidden by a prefix of a private path', () => {
   const blocks = path => PRIVATE_PATHS.some(p => path.startsWith(p))
   for (const p of PUBLIC_PATHS) assert.equal(blocks(p), false, `${p} would be blocked`)
+})
+
+test('every signed-in page in App.jsx is kept away from crawlers (a new tab cannot be forgotten)', () => {
+  const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
+  const routes = [...app.matchAll(/<Route\s+path="([^"]+)"/g)].map(m => m[1])
+  assert.ok(routes.length >= 8, 'the routes were not found: update this test with App.jsx')
+  const blocked = path => PRIVATE_PATHS.some(p => path.startsWith(p))
+  for (const path of routes) {
+    if (path === '*' || PUBLIC_PATHS.includes(path)) continue
+    assert.ok(blocked(path), `${path} is a signed-in page: add it to PRIVATE_PATHS in src/lib/seo.js`)
+  }
+  assert.ok(routes.includes('/learn/*') && blocked('/learn/lesson/f1-l1'), 'Learn must be listed')
 })
 
 test('robots.txt points to the sitemap once the address is known', () => {

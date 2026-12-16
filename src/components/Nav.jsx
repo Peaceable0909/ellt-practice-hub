@@ -1,16 +1,17 @@
 import { CalendarCheck, Dumbbell, ClipboardList, TrendingUp,
          Flame, Zap, Sun, Moon, LogOut, User, ChevronDown,
-         Calendar, ShieldCheck, Languages, Lock } from 'lucide-react'
+         Calendar, ShieldCheck, Languages, Lock, GraduationCap } from 'lucide-react'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { signOut } from '../lib/supabase'
 import { totalXp } from '../lib/game'
 
-// The five destinations, same order in the desktop top nav and the mobile bottom bar.
+// The six destinations, same order in the desktop top nav and the mobile bottom bar.
 // NavLink matches by path prefix, so Today stays highlighted on /today/plan,
-// /today/plan/edit and /today/session/... and Practice on /practice/:skill.
+// /today/plan/edit and /today/session/..., Learn on /learn/lesson/... and Practice on /practice/:skill.
 const NAV_ITEMS = [
   { to: '/today',    icon: CalendarCheck, label: 'Today'    },
+  { to: '/learn',    icon: GraduationCap, label: 'Learn'    },
   { to: '/practice', icon: Dumbbell,      label: 'Practice' },
   { to: '/mock',     icon: ClipboardList, label: 'Mock'     },
   { to: '/det',      icon: Languages,     label: 'DET'      },
@@ -159,16 +160,19 @@ export default function Nav({ dark, setDark, user, profile, results = [], streak
         .hide-mobile { display: inline-flex; }
         .show-mobile-only { display: none; }
         .bottom-nav { display: flex; }
-        /* The top nav needs about 860px, so the bottom bar stays until 880px (keep in step with index.css) */
-        @media (min-width: 880px) {
+        /* The top nav (six tabs, streak, XP, theme and account) needs about 960px, more with a long first name, so the bottom bar stays until 1000px (keep in step with index.css) */
+        @media (min-width: 1000px) {
           .hide-mobile { display: inline-flex !important; }
           .show-mobile-only { display: none !important; }
           .bottom-nav { display: none !important; }
         }
-        @media (max-width: 879px) {
+        @media (max-width: 999px) {
           .hide-mobile { display: none !important; }
           .show-mobile-only { display: flex !important; }
         }
+        /* Six labels in the bottom bar: on the narrowest phones squeeze the spacing, then the size, so PRACTICE and PROGRESS are never clipped */
+        @media (max-width: 380px) { .bottom-nav span { letter-spacing: 0 !important; } }
+        @media (max-width: 340px) { .bottom-nav span { font-size: 9px !important; } }
       `}</style>
     </>
   )

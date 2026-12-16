@@ -35,3 +35,10 @@ test('the privacy page keeps its core promises in plain words', () => {
     assert.ok(privacy.includes(phrase), `the privacy page should still say "${phrase}"`)
   }
 })
+
+test('lessons that wait on the device are disclosed, and the page says what Learn keeps', () => {
+  const pending = read('src/lib/learn/pending.js')
+  assert.ok(pending.includes('ellt-learn-pending'), 'the waiting-lessons key moved: update this test and the privacy page together')
+  assert.ok(privacy.includes('lessons that could not be sent yet'), 'the privacy page must say unsent lessons are kept on the device')
+  assert.ok(privacy.includes('your lessons (which ones you finished'), 'the privacy page must list lessons among what we keep')
+})

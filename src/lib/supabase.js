@@ -97,6 +97,25 @@ export async function loadResults() {
   return data || []
 }
 
+/**
+ * The student's Learn rows (lessons, unit challenges, reviews), on their own. loadResults only returns the newest 500 rows, and a
+ * student who keeps learning would push their early lessons out of that window and see the path forget them.
+ */
+export async function loadLearnRows() {
+  const { data, error } = await supabase
+    .from('ellt_test_results')
+    .select('*')
+    .like('test_id', 'game:learn:%')
+    .order('completed_at', { ascending: false })
+    .limit(1000)
+
+  if (error) {
+    console.error('[ELLTPulse] loadLearnRows failed:', error.message)
+    return []
+  }
+  return data || []
+}
+
 export async function getProfile(userId) {
   const { data } = await supabase
     .from('profiles')

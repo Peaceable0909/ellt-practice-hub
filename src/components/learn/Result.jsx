@@ -1,0 +1,117 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Zap, AlertTriangle, CloudOff, Trophy, ArrowRight, RotateCcw, Repeat } from 'lucide-react'
+import Confetti from '../Confetti'
+import { Squares, prefersReducedMotion } from '../game/parts'
+import { quietCard } from '../PlanBits'
+import { verdict } from '../../lib/learn/engine'
+import { CONCEPTS } from '../../lib/learn/outline'
+
+const chip = { display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 99, fontSize: 13, fontWeight: 900 }
+const KIND = { lesson: 'Lesson complete', challenge: 'Unit challenge', review: 'Review done', fix: 'Practice done' }
+
+/**
+ * The end of a run.
+ *   saveState  'saving', 'saved', 'queued' (kept on the device, uploads later), 'lost' (not even the device would keep it)
+ *              or 'practice' (the student had finished this one before, so nothing was saved)
+ *   next       the lesson to offer next (after a lesson or a passed challenge), or null
+ *   watch      ideas that had a miss: each links back to its lesson
+ */
+export default function Result({ mode, title, ok, score, total, xp = 0, saveState, onRetry, passed = false, testedOut = 0, watch = [], next = null, firstLesson = false, onAgain }) {
+  const [confetti, setConfetti] = useState(() => !prefersReducedMotion() && saveState !== 'practice' && (mode === 'challenge' ? passed : total > 0 && score === total))
+  const head = useRef(null)
+  useEffect(() => { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }) }, [])
+
+  const headline = mode === 'challenge' ? (passed ? 'Unit challenge passed!' : 'Not this time, and that is fine') : verdict(score, total)
+  const goesOn = next && (mode === 'lesson' || (mode === 'challenge' && passed))
+  const needed = Math.ceil(total * 0.8)
+
+  return (
+    <section aria-label="Your result" style={{ ...quietCard, padding: 20 }}>
+      <Confetti active={confetti} onDone={() => setConfetti(false)} />
+      <div style={{ textAlign: 'center', marginBottom: 14 }}>
+        <img src="/brand/mascot.webp" alt="" width="72" height="58" style={{ display: 'block', margin: '0 auto 6px', width: 72, height: 58 }} />
+        <div style={{ fontSize: 11, fontWeight: 900, color: 'var(--textM)', textTransform: 'uppercase', letterSpacing: '0.7px' }}>{KIND[mode]}{title ? ` · ${title}` : ''}</div>
+        <h1 ref={head} tabIndex={-1} style={{ fontSize: 24, fontWeight: 900, color: 'var(--text)', margin: '4px 0 2px', outline: 'none' }}>{headline}</h1>
+        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--textM)' }}>{score} of {total} right the first time</div>
+      </div>
+
+      <Squares ok={ok} size={total > 8 ? 28 : 36} />
+
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', margin: '14px 0', minHeight: 30 }} aria-live="polite">
+        {saveState === 'saving' && <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--textM)' }}>Saving…</span>}
+        {saveState === 'saved' && xp > 0 && (
+          <span style={{ ...chip, background: 'var(--purpleBg)', color: 'var(--purpleT)', border: '2px solid var(--purpleBdr)' }}><Zap size={14} fill="currentColor" aria-hidden="true" /> +{xp} XP</span>
+        )}
+        {mode === 'challenge' && passed && (
+          <span style={{ ...chip, background: 'var(--amberBg)', color: 'var(--amberT)', border: '2px solid var(--amberBdr)' }}><Trophy size={14} aria-hidden="true" /> Unit mastered</span>
+        )}
+      </div>
+
+      {saveState === 'practice' && (
+        <p style={{ margin: '0 0 14px', textAlign: 'center', fontSize: 13, fontWeight: 700, lineHeight: 1.5, color: 'var(--textM)' }}>
+          You had already finished this one, so this round was just practice. Nothing was changed.
+        </p>
+      )}
+
+      {mode === 'challenge' && (
+        <p style={{ margin: '0 0 14px', textAlign: 'center', fontSize: 14, fontWeight: 700, lineHeight: 1.55, color: 'var(--text)' }}>
+          {passed
+            ? (testedOut > 0 ? `Every lesson in this unit now counts as done${testedOut === 1 ? ' (1 you had not taken)' : ` (${testedOut} you had not taken)`}.` : 'You have shown you know this unit.')
+            : `You need ${needed} of ${total} to pass. Nothing is lost: look at the ideas below, then try again with new questions.`}
+        </p>
+      )}
+
+      {mode === 'lesson' && firstLesson && saveState !== 'practice' && (
+        <p style={{ margin: '0 0 14px', fontSize: 13, fontWeight: 700, lineHeight: 1.5, color: 'var(--textM)', textAlign: 'center' }}>
+          <Repeat size={14} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 6 }} />A quick review of this lesson will be waiting for you tomorrow.
+        </p>
+      )}
+
+      {saveState === 'queued' && (
+        <div role="status" style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 14, padding: '10px 12px', borderRadius: 12, border: '2px solid var(--amber)', background: 'var(--amberBg)' }}>
+          <CloudOff size={18} color="var(--amber)" style={{ flexShrink: 0 }} aria-hidden="true" />
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', lineHeight: 1.45 }}>No connection right now. This is kept on your device and will upload by itself. Your XP will count once it does.</div>
+        </div>
+      )}
+      {saveState === 'lost' && (
+        <div role="alert" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14, padding: '10px 12px', borderRadius: 12, border: '2px solid var(--coral)', background: 'var(--coralBg)' }}>
+          <AlertTriangle size={18} color="var(--coral)" style={{ flexShrink: 0 }} aria-hidden="true" />
+          <div style={{ flex: 1, minWidth: 160, fontSize: 13, fontWeight: 700, color: 'var(--text)', lineHeight: 1.45 }}>This could not be saved, and your browser would not keep it either. Try again while you are online, or it will not count.</div>
+          <button type="button" onClick={onRetry} className="duo-btn duo-btn-outline" style={{ padding: '9px 14px', fontSize: 12 }}>Try again</button>
+        </div>
+      )}
+
+      {watch.length > 0 && (
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--textM)', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: 8 }}>Worth another look</div>
+          <ul style={{ display: 'flex', gap: 8, flexWrap: 'wrap', listStyle: 'none', margin: 0, padding: 0 }}>
+            {watch.map(id => CONCEPTS[id] && (
+              <li key={id}>
+                <Link to={`/learn/lesson/${CONCEPTS[id].lesson}`} style={{ ...chip, minHeight: 40, textDecoration: 'none', background: 'var(--bg3)', color: 'var(--text)', border: '2px solid var(--border)' }}>
+                  {CONCEPTS[id].label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        {mode === 'challenge' && !passed && onAgain && (
+          <button type="button" className="duo-btn duo-btn-green" onClick={onAgain} style={{ flex: '1 1 180px', minHeight: 52 }}>
+            <RotateCcw size={17} aria-hidden="true" /> Try again
+          </button>
+        )}
+        {goesOn && (
+          <Link className="duo-btn duo-btn-green" to={`/learn/lesson/${next.id}`} style={{ flex: '1 1 180px', minHeight: 52, textDecoration: 'none' }}>
+            Next: {next.title} <ArrowRight size={17} aria-hidden="true" />
+          </Link>
+        )}
+        <Link className={`duo-btn ${goesOn || (mode === 'challenge' && !passed) ? 'duo-btn-outline' : 'duo-btn-green'}`} to="/learn" style={{ flex: '1 1 180px', minHeight: 52, textDecoration: 'none' }}>
+          Back to the path
+        </Link>
+      </div>
+    </section>
+  )
+}

@@ -33,7 +33,7 @@ export default function Privacy({ loggedIn, dark, setDark }) {
       <h2 style={h2}>What we keep</h2>
       <ul style={ul}>
         <li><b>Your account:</b> your name, your email address and your password. The password is stored scrambled by our sign-in service, so nobody at ELLTPulse can read it. If you sign in with Google we receive your name and email address from Google.</li>
-        <li><b>Your practice:</b> your answers, scores and band estimates, the essays you write and the AI feedback on them, the date and time of each attempt, and your Daily 5 results. XP and levels are worked out from these results.</li>
+        <li><b>Your practice:</b> your answers, scores and band estimates, the essays you write and the AI feedback on them, the date and time of each attempt, your Daily 5 results, and your lessons (which ones you finished, how you scored, and which ideas you got wrong). XP and levels are worked out from these results.</li>
         <li><b>Your study plan:</b> the plan you chose, its start date, your session times and time zone, whether you want reminder emails, your exam date if you add one, and which sessions you have finished.</li>
         <li><b>Messages:</b> notes and emails your mentor sends you through the site.</li>
       </ul>
@@ -48,7 +48,7 @@ export default function Privacy({ loggedIn, dark, setDark }) {
       </ul>
 
       <h2 style={h2}>Cookies and storage on your device</h2>
-      <p style={p}>We use your browser's storage only for things you would expect: keeping you signed in, remembering light or dark theme, your daily goal, a DET timer, and (if you play the Daily 5 without an account) which days you played, so the page can show your result and streak. We do not use advertising or tracking cookies and we do not run analytics scripts. Clearing your browser data removes all of this from your device.</p>
+      <p style={p}>We use your browser's storage only for things you would expect: keeping you signed in, remembering light or dark theme, your daily goal, a DET timer, lessons that could not be sent yet (for example because you had no connection), which wait on your device until they can be, and (if you play the Daily 5 without an account) which days you played, so the page can show your result and streak. We do not use advertising or tracking cookies and we do not run analytics scripts. Clearing your browser data removes all of this from your device.</p>
 
       <h2 id="sponsors" style={h2}>Sponsored links</h2>
       <p style={p}>{sponsorIsOn

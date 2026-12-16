@@ -14,11 +14,19 @@ export const XP_RULES = Object.freeze({
   speaking: 20,       // extra for a spoken answer
   mock: 10,           // extra for a mock test section
   perfectDaily5: 10,  // 5 out of 5 on the Daily 5
+  perfectLesson: 10,  // a Learn lesson, review or challenge with no mistake on the first try (five or more questions)
+  challengePass: 20,  // passing a Learn unit challenge
 })
 const MAX_ROW_XP = 300   // one corrupted row must not be able to give someone level 10
 
 export const DAILY5_PREFIX = 'game:daily5:'
 export const isDaily5 = r => typeof r?.test_id === 'string' && r.test_id.startsWith(DAILY5_PREFIX)
+
+// Learn (docs/LEARN.md): lessons, unit challenges, reviews and weak-spot practice are all saved as game:learn:... rows
+export const LEARN_PREFIX = 'game:learn:'
+export const LEARN_PASS = 0.8            // share of a unit challenge that has to be right to pass it
+export const isLearn = r => typeof r?.test_id === 'string' && r.test_id.startsWith(LEARN_PREFIX)
+export const isLearnChallenge = r => typeof r?.test_id === 'string' && /^game:learn:[a-z]\d+-c$/.test(r.test_id)
 
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0)
 
@@ -33,6 +41,8 @@ export function xpForRow(r) {
   else if (r.skill === 'speaking') xp += XP_RULES.speaking
   if (r.is_mock) xp += XP_RULES.mock
   if (isDaily5(r) && total >= 5 && correct === total) xp += XP_RULES.perfectDaily5
+  if (isLearn(r) && total >= 5 && correct === total) xp += XP_RULES.perfectLesson
+  if (isLearnChallenge(r) && total > 0 && correct / total >= LEARN_PASS) xp += XP_RULES.challengePass
   return Math.min(xp, MAX_ROW_XP)
 }
 
