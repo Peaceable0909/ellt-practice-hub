@@ -58,8 +58,9 @@ export async function createCheckout({ key, price, userId, email, reference, red
         redirect_url: redirectUrl,
         customer: { email },
         customizations: { title: TITLE, description: NOTE },
-        // What we asked for, written on the payment itself: confirming later compares what was paid with this, not with today's setting
-        meta: { user_id: uid, amount: price.amount, currency: price.currency },
+        // Only for your own eyes in Flutterwave's dashboard (and a cross-check on whose payment it is). The amount is NOT read back from
+        // here: anyone with this account's public key can make a payment with notes of their own, so what counts is the price set now.
+        meta: { user_id: uid },
       }),
     })
   } catch { return { ok: false, status: 0 } }
@@ -86,12 +87,11 @@ async function look(path, { key, ref, owner, price, fetchImpl }) {
   if (typeof meta.user_id === 'string' && meta.user_id.toLowerCase() !== owner) return { state: 'mismatch' }
   if (d.status !== 'successful') return { state: ['pending', 'new', 'processing', 'queued'].includes(d.status) ? 'pending' : 'unpaid' }
 
-  const asked = Number(meta.amount)
-  const expected = Number.isFinite(asked) && asked > 0 ? asked : price.amount
-  const expectedCurrency = String(meta.currency || price.currency).toUpperCase()
+  // At least today's price, in today's currency. (Stripe and Paystack compare with what was asked when the checkout started; here
+  // the notes on the payment could have been written by anyone holding the account's public key, so they are not believed.)
   const paid = Number(d.amount)
-  if (String(d.currency || '').toUpperCase() !== expectedCurrency || !Number.isFinite(paid) || paid < expected) return { state: 'mismatch' }
-  return { state: 'paid', userId: owner, grant: { provider: 'flutterwave', ref, amount: Math.round(paid * 100) / 100, currency: expectedCurrency } }
+  if (String(d.currency || '').toUpperCase() !== price.currency || !Number.isFinite(paid) || paid < price.amount) return { state: 'mismatch' }
+  return { state: 'paid', userId: owner, grant: { provider: 'flutterwave', ref, amount: Math.round(paid * 100) / 100, currency: price.currency } }
 }
 
 /**

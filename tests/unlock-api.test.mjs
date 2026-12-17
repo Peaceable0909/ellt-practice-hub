@@ -575,7 +575,7 @@ test('a Flutterwave checkout carries the email, a reference that names the accou
   assert.equal(sent.currency, 'NGN')
   assert.deepEqual(sent.customer, { email: 'ada@example.com' }, 'the email and nothing else about the student')
   assert.equal(sent.redirect_url, 'https://learn.example.org/learn/unlock', 'no query string: Flutterwave adds its own answer to the end')
-  assert.deepEqual(sent.meta, { user_id: ADA.id, amount: 500, currency: 'NGN' })
+  assert.deepEqual(sent.meta, { user_id: ADA.id })
   assert.ok(!JSON.stringify(body).includes(FLUTTERWAVE_KEY))
   const second = await read(await call('checkout'))
   assert.notEqual(second.body.ref, body.ref, 'every checkout has its own reference')
@@ -598,8 +598,8 @@ test('Flutterwave: paid, once, for this student, whichever way Flutterwave hands
 
   // the notes may come back as text, as a list of pairs, as nothing useful, or not at all: the reference itself names the student
   const notes = [
-    me => JSON.stringify({ user_id: me.id, amount: 1, currency: 'USD' }),
-    me => [{ metaname: 'user_id', metavalue: me.id }, { metaname: 'amount', metavalue: '1' }],
+    me => JSON.stringify({ user_id: me.id }),
+    me => [{ metaname: 'user_id', metavalue: me.id }, { metaname: 'extra', metavalue: 'x' }],
     () => ({}),
     () => [],
     () => undefined,
@@ -612,12 +612,29 @@ test('Flutterwave: paid, once, for this student, whichever way Flutterwave hands
   }
 })
 
-test('Flutterwave: notes that name a different student than the reference are not believed', async () => {
+test('Flutterwave: notes on a payment are never believed over the price set now, or over the reference', async () => {
   boot(FLUTTERWAVE)
   const { body } = await read(await call('checkout'))
-  providers.payFlutterwave(body.ref, { meta: { user_id: KOFI.id, amount: 1, currency: 'USD' } })
-  assert.equal((await call('confirm', { ref: body.ref })).status, 403)
+  providers.payFlutterwave(body.ref, { meta: { user_id: KOFI.id } })
+  assert.equal((await call('confirm', { ref: body.ref })).status, 403, 'notes that name a different student than the reference')
+  providers.payFlutterwave(body.ref, { amount: 0.01, meta: { user_id: ADA.id, amount: 0.01, currency: 'USD' } })
+  assert.equal((await call('confirm', { ref: body.ref })).status, 403, 'notes that claim a lower price than the price now')
+  providers.payFlutterwave(body.ref, { amount: 1, currency: 'JPY', meta: { user_id: ADA.id, amount: 1, currency: 'JPY' } })
+  assert.equal((await call('confirm', { ref: body.ref })).status, 403, 'notes that claim a cheaper currency')
   assert.deepEqual(stored(ADA), {})
+  providers.payFlutterwave(body.ref)
+  assert.equal((await read(await call('confirm', { ref: body.ref }))).body.unlocked, true)
+
+  boot(FLUTTERWAVE)                                                     // a payment of more than the price is fine; one made before the price went up is not enough
+  const first = (await read(await call('checkout'))).body.ref
+  providers.payFlutterwave(first, { amount: 3 })
+  assert.equal((await read(await call('confirm', { ref: first }))).body.unlocked, true)
+  assert.equal(stored(ADA).unlocks.learn.amount, 3)
+  boot(FLUTTERWAVE)
+  const second = (await read(await call('checkout'))).body.ref
+  providers.payFlutterwave(second)
+  process.env.UNLOCK_PRICE = '5'
+  assert.equal((await call('confirm', { ref: second })).status, 403)
 })
 
 test('Flutterwave: not tried yet, failed, still processing, too little, another currency, someone else\'s', async () => {
