@@ -32,7 +32,7 @@ export function ownerOf(ref) {
 /** A transaction number as Flutterwave gives it (digits), or null. */
 export const cleanTransactionId = v => ((typeof v === 'string' || typeof v === 'number') && TX_ID.test(String(v)) ? String(v) : null)
 
-const auth = key => ({ Authorization: `Bearer ${key}` })
+const auth = key => ({ Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' })      // Flutterwave's reference lists Content-Type on its read calls too
 const hostOk = url => { try { const u = new URL(url); return u.protocol === 'https:' && (u.hostname === 'flutterwave.com' || u.hostname.endsWith('.flutterwave.com')) } catch { return false } }
 
 /** Flutterwave hands our own notes back as an object, as text, or as a list of { metaname, metavalue }. All three become one object. */
@@ -50,7 +50,7 @@ export async function createCheckout({ key, price, userId, email, reference, red
   try {
     res = await fetchImpl(`${API}/payments`, {
       method: 'POST',
-      headers: { ...auth(key), 'Content-Type': 'application/json' },
+      headers: auth(key),
       body: JSON.stringify({
         tx_ref: reference,
         amount: price.amount,
