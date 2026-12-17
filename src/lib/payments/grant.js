@@ -1,7 +1,7 @@
 // Writing (and, for gifts, taking back) the unlock on a student's account. It lives in app_metadata, which only the server can
 // write (a student can edit their own user_metadata, so that is never trusted for access). Needs the Supabase service key.
 //
-// app_metadata.unlocks.learn = { at, provider: 'stripe' | 'paystack' | 'mentor', ref?, amount?, currency?, by? }
+// app_metadata.unlocks.learn = { at, provider: 'stripe' | 'paystack' | 'flutterwave' | 'mentor', ref?, amount?, currency?, by? }
 
 import { readUnlock } from '../learn/access.js'
 

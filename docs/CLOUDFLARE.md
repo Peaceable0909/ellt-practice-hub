@@ -51,8 +51,9 @@ The website only needs the two values above. The server code (the `/api/*` route
 | `CRON_SECRET` | Secret | Any long random string |
 | `MENTOR_EMAILS` | Text | Optional, comma separated |
 | `GEMINI_MODEL`, `FEEDBACK_DAILY_LIMIT` | Text | Optional |
-| `STRIPE_SECRET_KEY` or `PAYSTACK_SECRET_KEY` | Secret | Optional: charge for the full course. Leave it out until you have read [PAYMENTS.md](PAYMENTS.md) and tried a test key |
+| `STRIPE_SECRET_KEY`, `PAYSTACK_SECRET_KEY` or `FLUTTERWAVE_SECRET_KEY` | Secret | Optional: charge for the full course. Leave it out until you have read [PAYMENTS.md](PAYMENTS.md) and tried a test key |
 | `STRIPE_WEBHOOK_SECRET` | Secret | Optional, only with Stripe |
+| `FLUTTERWAVE_SECRET_HASH` | Secret | Optional, only with Flutterwave: the secret hash you typed in its Webhooks settings |
 | `PAYMENT_PROVIDER`, `UNLOCK_PRICE`, `UNLOCK_CURRENCY`, `UNLOCK_ENABLED` | Text | Optional, see [PAYMENTS.md](PAYMENTS.md) |
 
 Do **not** add `CRON_ENABLED` yet (see step 6). Deploy again after saving. Settings you add in the dashboard are kept on every later deploy.

@@ -52,7 +52,7 @@ test('the buddy is disclosed, and mentors seeing it and the full-course status i
 })
 
 test('every payment provider the code can use is named on the privacy page, with what it receives', () => {
-  const names = { 'stripe.js': 'Stripe', 'paystack.js': 'Paystack' }
+  const names = { 'stripe.js': 'Stripe', 'paystack.js': 'Paystack', 'flutterwave.js': 'Flutterwave' }
   const shared = new Set(['config.js', 'crypto.js', 'grant.js'])      // not providers
   for (const f of readdirSync(new URL('../src/lib/payments/', import.meta.url)).filter(f => f.endsWith('.js') && !shared.has(f))) {
     assert.ok(names[f], `src/lib/payments/${f} is a new payment provider: name it in this test and on the privacy page first`)
@@ -68,8 +68,8 @@ test('what is sent to each payment provider is what the privacy page says', () =
     return src.slice(from, src.indexOf('export async function verifyPayment', from))
   }
   assert.ok(!/email/i.test(checkoutOf('stripe.js')), 'Stripe now receives an email address: say so on the privacy page, then update this test')
-  assert.ok(/email/i.test(checkoutOf('paystack.js')) && privacy.includes('Paystack receives your email address'), 'Paystack needs the email address, and the page must say so')
-  for (const file of ['stripe.js', 'paystack.js']) {
+  assert.ok(/email/i.test(checkoutOf('paystack.js')) && /email/i.test(checkoutOf('flutterwave.js')) && privacy.includes('Paystack and Flutterwave receive your email address'), 'Paystack and Flutterwave need the email address, and the page must say so')
+  for (const file of ['stripe.js', 'paystack.js', 'flutterwave.js']) {
     assert.ok(!/full_name|user_metadata|phone/i.test(checkoutOf(file)), `${file} sends more about the student than the privacy page says`)
   }
 })

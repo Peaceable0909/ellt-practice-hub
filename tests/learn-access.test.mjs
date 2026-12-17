@@ -131,10 +131,12 @@ test('a gate never changes what an unknown address says', () => {
 // ── the record on the account ────────────────────────────────────────────────
 
 test('the unlock record is read only in its known shapes', () => {
-  assert.deepEqual(GRANT_PROVIDERS, ['stripe', 'paystack', 'mentor'])
+  assert.deepEqual(GRANT_PROVIDERS, ['stripe', 'paystack', 'flutterwave', 'mentor'])
   const paid = { at: '2026-12-01T10:00:00Z', provider: 'stripe', ref: 'cs_test_a1B2c3', amount: 1, currency: 'USD' }
   assert.deepEqual(readUnlock(paid), { at: '2026-12-01T10:00:00.000Z', provider: 'stripe', ref: 'cs_test_a1B2c3', amount: 1, currency: 'USD' })
   assert.deepEqual(readUnlock({ at: '2026-12-01T10:00:00Z', provider: 'paystack', ref: 'ell_abc-123' }), { at: '2026-12-01T10:00:00.000Z', provider: 'paystack', ref: 'ell_abc-123' })
+  const flw = { at: '2026-12-01T10:00:00Z', provider: 'flutterwave', ref: 'ellf_0123456789abcdef0123456789abcdef_0123456789abcdef', amount: 500, currency: 'NGN' }
+  assert.deepEqual(readUnlock(flw), { ...flw, at: '2026-12-01T10:00:00.000Z' }, 'a Flutterwave payment is read like any other')
   assert.deepEqual(readUnlock({ at: '2026-12-01T10:00:00Z', provider: 'mentor', by: 'someone', ref: 'x', amount: 5 }), { at: '2026-12-01T10:00:00.000Z', provider: 'mentor' }, 'a gift carries no payment details')
   for (const bad of [null, undefined, 'yes', 7, true, [], {}, { provider: 'stripe' }, { at: 'tomorrow', provider: 'stripe' }, { at: '2026-12-01', provider: 'bitcoin' }, { at: '2026-12-01', provider: '__proto__' }, { at: 5, provider: 'stripe' }]) {
     assert.equal(readUnlock(bad), null, JSON.stringify(bad))

@@ -362,6 +362,22 @@ test('the roster carries the same payments summary, so the setup screen stays cu
   assert.ok(!JSON.stringify(body).includes('sk_test_abcdefgh12345678'), 'the key itself is never sent')
 })
 
+test('the payments summary names Flutterwave, says its notifications still need the secret hash until it is set, and flags a key of the wrong kind', async () => {
+  const key = 'FLWSECK_TEST-abcdefgh12345678abcdefgh-X', hash = 'a-long-random-secret-hash-123'
+  boot({ FLUTTERWAVE_SECRET_KEY: key, UNLOCK_PRICE: '500', UNLOCK_CURRENCY: 'ngn' })
+  const first = (await read(await call('whoami'))).body.payments
+  assert.deepEqual([first.enabled, first.provider, first.test, first.webhook], [true, 'flutterwave', true, false])
+  assert.equal(first.price.currency, 'NGN')
+  boot({ FLUTTERWAVE_SECRET_KEY: key, FLUTTERWAVE_SECRET_HASH: hash })
+  const second = (await read(await call('whoami'))).body
+  assert.equal(second.payments.webhook, true)
+  assert.ok(!JSON.stringify(second).includes(key) && !JSON.stringify(second).includes(hash), 'neither the key nor the secret hash is ever sent')
+  boot({ FLUTTERWAVE_SECRET_KEY: 'FLWSECK_TEST7a5f3e9c2b1d', FLUTTERWAVE_SECRET_HASH: undefined })      // the encryption key, pasted by mistake
+  const wrong = (await read(await call('whoami'))).body.payments
+  assert.equal(wrong.enabled, false)
+  assert.ok(wrong.problems.some(p => /FLUTTERWAVE_SECRET_KEY/.test(p)))
+})
+
 test('broadcast resolves addresses on the server, personalises, and escapes HTML', async () => {
   boot()
   const r = await read(await call('broadcast', { userIds: [AMINA.id, KOFI.id], subject: 'Hi <script>', message: 'Hello {name}, <b>go</b>!', to: ['attacker@evil.test'], secret: 'client-secret' }))

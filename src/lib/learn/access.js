@@ -8,7 +8,7 @@
 // pays for the work. It is not copy protection (docs/PAYMENTS.md says how to make it hard if that ever matters).
 
 export const FREE_UNITS = ['f1']
-export const GRANT_PROVIDERS = ['stripe', 'paystack', 'mentor']      // who opened the full course: a payment provider, or a mentor as a gift
+export const GRANT_PROVIDERS = ['stripe', 'paystack', 'flutterwave', 'mentor']      // who opened the full course: a payment provider, or a mentor as a gift
 
 /** No gate: everything is open. Used while payments are off and whenever the server's answer is missing. */
 export const GATE_OPEN = Object.freeze({ enabled: false, unlocked: false, exempt: false, loading: false })

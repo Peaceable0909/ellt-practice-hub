@@ -14,6 +14,8 @@ import { quietCard } from '../PlanBits'
 const Page = ({ children }) => <div className="app-container fade-up" style={{ maxWidth: 560 }}>{children}</div>
 const btn = { textDecoration: 'none', minHeight: 52 }
 
+const PROVIDER = { stripe: 'Stripe', paystack: 'Paystack', flutterwave: 'Flutterwave' }
+
 const INCLUDED = [
   'Every unit and every unit challenge, including the ones we add later',
   'Quick reviews and weak-spot practice for all of it',
@@ -42,7 +44,7 @@ export default function Unlock({ unlock }) {
   const [params] = useSearchParams()
   const { gate } = unlock
   const label = unlock.price?.label || ''
-  const providerName = unlock.provider === 'paystack' ? 'Paystack' : 'Stripe'
+  const providerName = PROVIDER[unlock.provider] || 'Stripe'
 
   const [phase, setPhase] = useState('idle')          // idle | starting | checking | pending | done | problem
   const [message, setMessage] = useState('')
@@ -58,14 +60,15 @@ export default function Unlock({ unlock }) {
   }, [unlock])
 
   /** Ask the server about a payment. `quiet`: a check made on the student's behalf, so a payment that never happened says nothing. */
-  const confirm = useCallback(async (ref, { quiet = false } = {}) => {
+  const confirm = useCallback(async (ref, { quiet = false, backedOut = false, transactionId = '' } = {}) => {
     refInUse.current = ref
     setPhase('checking'); setMessage('')
-    const res = await callUnlock('confirm', { ref })
+    const res = await callUnlock('confirm', transactionId ? { ref, transactionId } : { ref })
     if (res.ok && res.unlocked) return finish()
     if (res.ok && res.pending) { setPhase('pending'); return }
     clearPending()
     if (res.ok && res.reason === 'unpaid') {
+      if (backedOut) { setPhase('idle'); setMessage('No payment was taken.'); return }
       setPhase(quiet ? 'idle' : 'problem')
       setMessage(quiet ? '' : 'We cannot see a finished payment yet. If you were charged, wait a minute and press Check again, or tell your mentor.')
       return
@@ -81,8 +84,14 @@ export default function Unlock({ unlock }) {
     if (started.current) return
     started.current = true
     unlock.refresh()
-    const fromAddress = params.get('session_id') || params.get('reference') || params.get('trxref')
-    if (fromAddress) { confirm(fromAddress); return }
+    // Stripe sends the student back with session_id, Paystack with reference and trxref, Flutterwave with tx_ref (and its own number
+    // for the try, transaction_id, plus a status that says whether they paid or backed out; the status only chooses the wording here)
+    const fromAddress = params.get('session_id') || params.get('reference') || params.get('trxref') || params.get('tx_ref')
+    if (fromAddress) {
+      const backedOut = /^(cancel|fail)/i.test(params.get('status') || '')
+      confirm(fromAddress, { backedOut, transactionId: params.get('transaction_id') || '' })
+      return
+    }
     if (params.get('cancelled')) setMessage('No payment was taken.')
     const earlier = readPending()
     if (earlier) confirm(earlier.ref, { quiet: true })
