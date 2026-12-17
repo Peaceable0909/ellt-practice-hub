@@ -170,7 +170,7 @@ function paymentSummary() {
     provider: c.provider,
     test: c.test,
     price: c.provider ? { amount: c.price.amount, currency: c.price.currency, label: formatPrice(c.price) } : null,
-    webhook: c.provider === 'stripe' ? !!c.webhookSecret : c.provider === 'paystack',
+    webhook: c.provider === 'stripe' ? !!c.webhookSecret : c.provider === 'flutterwave' ? !!c.secretHash : c.provider === 'paystack',
     problems: c.problems,
   }
 }

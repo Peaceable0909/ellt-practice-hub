@@ -1,7 +1,7 @@
 // Edge function: the one-time unlock of the full Learn course (docs/PAYMENTS.md). Runs unchanged on Vercel and on a Cloudflare Worker.
 //
-// Unit 1 is free; a student pays once to open every other unit. The payment happens on Stripe's or Paystack's own page, so
-// card details never reach this app. What this endpoint does:
+// Unit 1 is free; a student pays once to open every other unit. The payment happens on Stripe's, Paystack's or Flutterwave's own
+// page, so card details never reach this app. What this endpoint does:
 //   1. checks who is asking (Supabase access token in the Authorization header),
 //   2. starts a checkout for that student, and
 //   3. when the student comes back, asks the provider (with our secret key) whether it was paid, by this student, in full,
@@ -12,19 +12,20 @@
 // Actions (POST JSON { action, ... }):
 //   status    { ok, enabled, unlocked, exempt, price, provider, test }   everything the screens need (answers 200 for everyone)
 //   checkout  starts a payment: { ok, url, ref }   send the student to `url`
-//   confirm   { ref } after coming back: { ok, unlocked, pending? }
+//   confirm   { ref, transactionId? } after coming back: { ok, unlocked, pending? }   (transactionId: Flutterwave's number for the try)
 //
 // Payments are OFF until a provider key and the Supabase service key are set (src/lib/payments/config.js). Mentors are never
 // charged, and a mentor can open the course for a student (api/mentor.js, action `unlock`).
 //
 // Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
-//      STRIPE_SECRET_KEY or PAYSTACK_SECRET_KEY (PAYMENT_PROVIDER picks one when both are set),
+//      STRIPE_SECRET_KEY, PAYSTACK_SECRET_KEY or FLUTTERWAVE_SECRET_KEY (PAYMENT_PROVIDER picks one when more than one is set),
 //      UNLOCK_PRICE (default 1), UNLOCK_CURRENCY (default USD), UNLOCK_ENABLED (set to false to switch payments off),
 //      MENTOR_EMAILS, SITE_URL (where the student is sent back to).
 
 import { paymentConfig } from '../src/lib/payments/config.js'
 import * as stripe from '../src/lib/payments/stripe.js'
 import * as paystack from '../src/lib/payments/paystack.js'
+import * as flutterwave from '../src/lib/payments/flutterwave.js'
 import { grantUnlock } from '../src/lib/payments/grant.js'
 import { readUnlock, formatPrice } from '../src/lib/learn/access.js'
 import { isMentorUser } from '../src/lib/mentorList.js'
@@ -103,7 +104,12 @@ async function checkout(cfg, who, req) {
     out = await stripe.createCheckout({ key: cfg.key, price: cfg.price, userId: who.id, successUrl: `${back}?paid=stripe&session_id={CHECKOUT_SESSION_ID}`, cancelUrl: `${back}?cancelled=1` })
   } else {
     if (!validEmail(who.email)) return fail(400, 'no_email', 'This account has no email address to send a receipt to.')
-    out = await paystack.createCheckout({ key: cfg.key, price: cfg.price, userId: who.id, email: who.email, reference: paystack.newReference(), callbackUrl: `${back}?paid=paystack` })
+    if (cfg.provider === 'flutterwave') {
+      // No "?..." on this address: Flutterwave adds its own answer (status, tx_ref, transaction_id) to the end of whatever it is given
+      out = await flutterwave.createCheckout({ key: cfg.key, price: cfg.price, userId: who.id, email: who.email, reference: flutterwave.newReference(who.id), redirectUrl: back })
+    } else {
+      out = await paystack.createCheckout({ key: cfg.key, price: cfg.price, userId: who.id, email: who.email, reference: paystack.newReference(), callbackUrl: `${back}?paid=paystack` })
+    }
   }
   if (!out.ok) {
     console.error('unlock: could not start a checkout', cfg.provider, out.status, out.code || '')   // the provider's message can echo a key fragment, so only its status goes in the log
@@ -117,14 +123,16 @@ async function confirm(cfg, e, who, body) {
   if (isMentorUser(who, process.env)) return json(200, { ok: true, unlocked: true })
   if (!cfg.enabled) return fail(409, 'not_enabled', 'Payments are not switched on.')
   const ref = typeof body.ref === 'string' ? body.ref.trim() : ''
-  const provider = stripe.isStripeRef(ref) ? 'stripe' : paystack.isPaystackRef(ref) ? 'paystack' : null
+  // Flutterwave's references are checked first: they are also valid Paystack references, but only Flutterwave's own start with ellf_
+  const provider = flutterwave.isFlutterwaveRef(ref) ? 'flutterwave' : stripe.isStripeRef(ref) ? 'stripe' : paystack.isPaystackRef(ref) ? 'paystack' : null
   if (!provider) return fail(400, 'bad_ref', 'That payment reference is not valid.')
   const key = cfg.keys[provider]
   if (!key) return fail(409, 'not_enabled', 'That kind of payment is not switched on.')
   if (overBrake('confirm', who.id, MAX_CONFIRMS_PER_HOUR)) return fail(429, 'slow_down', 'Too many checks. Please wait a little and try again.')
 
-  const check = provider === 'stripe' ? stripe.verifyPayment : paystack.verifyPayment
-  const result = await check({ key, ref, userId: who.id, price: cfg.price })
+  const check = { stripe: stripe.verifyPayment, paystack: paystack.verifyPayment, flutterwave: flutterwave.verifyPayment }[provider]
+  const extra = provider === 'flutterwave' ? { transactionId: flutterwave.cleanTransactionId(body.transactionId) } : {}
+  const result = await check({ key, ref, userId: who.id, price: cfg.price, ...extra })
   switch (result.state) {
     case 'paid': {
       let granted

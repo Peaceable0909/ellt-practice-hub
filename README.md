@@ -35,7 +35,7 @@ Every finished practice earns XP, XP builds levels, and a small daily goal keeps
 
 ### Paying for the full course (optional, off by default)
 
-Unit 1 is free. When you switch payments on, one payment of **$1** (a setting) opens every unit after it, once, on every device. It uses **Stripe** or **Paystack**: add the provider's secret key (and `SUPABASE_SERVICE_ROLE_KEY`) in your hosting settings and redeploy. Until then every unit is open, exactly as before. Mentors always have everything open and can open the full course for a student as a gift. If the payment server cannot be reached, nobody is locked out. **The providers were tested only against fakes made from their documentation, so start with a test key and work through the checklist in [docs/PAYMENTS.md](docs/PAYMENTS.md)**, which also covers fees at $1, refunds, taxes, and why this is a soft gate rather than copy protection.
+Unit 1 is free. When you switch payments on, one payment of **$1** (a setting) opens every unit after it, once, on every device. It uses **Stripe**, **Paystack** or **Flutterwave**: add the provider's secret key (and `SUPABASE_SERVICE_ROLE_KEY`) in your hosting settings and redeploy. Until then every unit is open, exactly as before. Mentors always have everything open and can open the full course for a student as a gift. If the payment server cannot be reached, nobody is locked out. **The providers were tested only against fakes made from their documentation, so start with a test key and work through the checklist in [docs/PAYMENTS.md](docs/PAYMENTS.md)**, which also covers fees at $1, refunds, taxes, and why this is a soft gate rather than copy protection.
 
 ## Profile pictures
 

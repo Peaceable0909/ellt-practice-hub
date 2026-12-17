@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import handler from '../api/unlock.js'
 import hook from '../api/unlock-webhook.js'
 import { makeBackend, URL_BASE, SERVICE, ANON } from './helpers/fakeSupabase.mjs'
-import { makeProviders, route, STRIPE_KEY, PAYSTACK_KEY, STRIPE_HOOK_SECRET, stripeSignature, paystackSignature } from './helpers/fakePayments.mjs'
+import { makeProviders, route, STRIPE_KEY, PAYSTACK_KEY, FLUTTERWAVE_KEY, FLUTTERWAVE_HASH, STRIPE_HOOK_SECRET, stripeSignature, paystackSignature } from './helpers/fakePayments.mjs'
 
 // ── people (new ids for every test, so the per-student brakes of one test never reach another) ──
 let seq = 0
@@ -14,7 +14,7 @@ const person = (name, extra = {}) => {
 
 let ADA, KOFI, COACH, backend, providers, realFetch, realError
 const saved = {}
-const ENV_KEYS = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'MENTOR_EMAILS', 'STRIPE_SECRET_KEY', 'PAYSTACK_SECRET_KEY', 'PAYMENT_PROVIDER', 'STRIPE_WEBHOOK_SECRET', 'UNLOCK_PRICE', 'UNLOCK_CURRENCY', 'UNLOCK_ENABLED', 'SITE_URL']
+const ENV_KEYS = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'MENTOR_EMAILS', 'STRIPE_SECRET_KEY', 'PAYSTACK_SECRET_KEY', 'FLUTTERWAVE_SECRET_KEY', 'FLUTTERWAVE_SECRET_HASH', 'PAYMENT_PROVIDER', 'STRIPE_WEBHOOK_SECRET', 'UNLOCK_PRICE', 'UNLOCK_CURRENCY', 'UNLOCK_ENABLED', 'SITE_URL']
 function setEnv(over = {}) {
   const base = { VITE_SUPABASE_URL: URL_BASE, VITE_SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, MENTOR_EMAILS: 'coach@example.com', STRIPE_SECRET_KEY: STRIPE_KEY, STRIPE_WEBHOOK_SECRET: STRIPE_HOOK_SECRET, SITE_URL: 'https://learn.example.org' }
   for (const k of ENV_KEYS) { if (!(k in saved)) saved[k] = process.env[k] }
@@ -59,6 +59,14 @@ async function paystackPaid(token = 'tok-ada') {
   return body.ref
 }
 const PAYSTACK = { STRIPE_SECRET_KEY: undefined, PAYSTACK_SECRET_KEY: PAYSTACK_KEY, STRIPE_WEBHOOK_SECRET: undefined }
+/** The same for Flutterwave: a checkout, then one successful try on its payment page. Returns the reference. */
+async function flutterwavePaid(token = 'tok-ada', over = {}) {
+  const { body } = await read(await call('checkout', {}, token))
+  providers.payFlutterwave(body.ref, over)
+  return body.ref
+}
+const FLUTTERWAVE = { STRIPE_SECRET_KEY: undefined, STRIPE_WEBHOOK_SECRET: undefined, FLUTTERWAVE_SECRET_KEY: FLUTTERWAVE_KEY, FLUTTERWAVE_SECRET_HASH: FLUTTERWAVE_HASH }
+const hex32 = who => who.id.replace(/-/g, '')
 
 // ── off by default ───────────────────────────────────────────────────────────
 
@@ -530,19 +538,285 @@ test('Paystack webhook: a genuine charge.success unlocks the student on the paym
   assert.equal((await read(await hookCall(ignored, { 'x-paystack-signature': await paystackSignature(ignored) }))).body.ignored, 'transfer.success')
 })
 
+// ── Flutterwave ──────────────────────────────────────────────────────────────
+
+test('Flutterwave is used when it is the only key or is asked for, and a key of the wrong kind is refused', async () => {
+  boot(FLUTTERWAVE)
+  const only = (await read(await call('status'))).body
+  assert.equal(only.provider, 'flutterwave')
+  assert.equal(only.test, true)
+  boot({ FLUTTERWAVE_SECRET_KEY: FLUTTERWAVE_KEY })                     // Stripe has a key too: Stripe unless told otherwise
+  assert.equal((await read(await call('status'))).body.provider, 'stripe')
+  boot({ FLUTTERWAVE_SECRET_KEY: FLUTTERWAVE_KEY, PAYMENT_PROVIDER: 'flutterwave' })
+  assert.equal((await read(await call('status'))).body.provider, 'flutterwave')
+  boot({ ...FLUTTERWAVE, FLUTTERWAVE_SECRET_KEY: 'FLWSECK-livekey1234567890abcdef-X' })
+  const live = (await read(await call('status'))).body
+  assert.deepEqual([live.enabled, live.test], [true, false], 'a live key is not marked as a test')
+  for (const wrong of ['FLWSECK_TEST7a5f3e9c2b1d', 'FLWPUBK_TEST-abcdefgh1234567890-X', 'sk_test_abcdefgh12345678', 'not-a-key']) {
+    boot({ ...FLUTTERWAVE, FLUTTERWAVE_SECRET_KEY: wrong })              // the encryption key, the public key, another provider's key, a typo
+    assert.equal((await read(await call('status'))).body.enabled, false, wrong)
+  }
+})
+
+test('a Flutterwave checkout carries the email, a reference that names the account, and the price in whole units', async () => {
+  boot({ ...FLUTTERWAVE, UNLOCK_PRICE: '500', UNLOCK_CURRENCY: 'NGN' })
+  const { status, body } = await read(await call('checkout'))
+  assert.equal(status, 200)
+  assert.equal(body.provider, 'flutterwave')
+  assert.match(body.ref, /^ellf_[0-9a-f]{32}_[0-9a-f]{16}$/)
+  assert.ok(body.ref.startsWith(`ellf_${hex32(ADA)}_`), 'the reference says whose payment it is')
+  assert.match(body.url, /^https:\/\/checkout\.flutterwave\.com\/v3\/hosted\/pay\/flwlnk-/)
+  assert.equal(providers.flutterwaveCalls().length, 1)
+  const [c] = providers.flutterwaveCalls()
+  assert.deepEqual([c.method, c.path, c.bearer, c.headers['content-type']], ['POST', '/v3/payments', FLUTTERWAVE_KEY, 'application/json'])
+  const sent = JSON.parse(c.body)
+  assert.equal(sent.tx_ref, body.ref)
+  assert.equal(sent.amount, 500, 'whole naira: Flutterwave does not count in kobo')
+  assert.equal(sent.currency, 'NGN')
+  assert.deepEqual(sent.customer, { email: 'ada@example.com' }, 'the email and nothing else about the student')
+  assert.equal(sent.redirect_url, 'https://learn.example.org/learn/unlock', 'no query string: Flutterwave adds its own answer to the end')
+  assert.deepEqual(sent.meta, { user_id: ADA.id, amount: 500, currency: 'NGN' })
+  assert.ok(!JSON.stringify(body).includes(FLUTTERWAVE_KEY))
+  const second = await read(await call('checkout'))
+  assert.notEqual(second.body.ref, body.ref, 'every checkout has its own reference')
+
+  boot({ ...FLUTTERWAVE, UNLOCK_PRICE: '2.5' })
+  await call('checkout')
+  assert.equal(JSON.parse(providers.flutterwaveCalls()[0].body).amount, 2.5, 'dollars and cents stay as written, not multiplied by 100')
+})
+
+test('Flutterwave: paid, once, for this student, whichever way Flutterwave hands our notes back', async () => {
+  boot(FLUTTERWAVE)
+  const ref = await flutterwavePaid()
+  assert.deepEqual((await read(await call('confirm', { ref }))).body, { ok: true, unlocked: true })
+  const rec = stored(ADA).unlocks.learn
+  assert.deepEqual({ provider: rec.provider, ref: rec.ref, amount: rec.amount, currency: rec.currency }, { provider: 'flutterwave', ref, amount: 1, currency: 'USD' })
+  assert.equal((await call('confirm', { ref })).status, 200)
+  assert.equal(adminWrites().length, 1)
+  const asked = providers.flutterwaveCalls().find(c => c.method === 'GET')
+  assert.deepEqual([asked.path, asked.query, asked.bearer], ['/v3/transactions/verify_by_reference', `?tx_ref=${ref}`, FLUTTERWAVE_KEY])
+
+  // the notes may come back as text, as a list of pairs, as nothing useful, or not at all: the reference itself names the student
+  const notes = [
+    me => JSON.stringify({ user_id: me.id, amount: 1, currency: 'USD' }),
+    me => [{ metaname: 'user_id', metavalue: me.id }, { metaname: 'amount', metavalue: '1' }],
+    () => ({}),
+    () => [],
+    () => undefined,
+  ]
+  for (const make of notes) {
+    boot(FLUTTERWAVE)
+    const r = (await read(await call('checkout'))).body.ref
+    providers.payFlutterwave(r, { meta: make(ADA) })
+    assert.equal((await read(await call('confirm', { ref: r }))).body.unlocked, true, String(make))
+  }
+})
+
+test('Flutterwave: notes that name a different student than the reference are not believed', async () => {
+  boot(FLUTTERWAVE)
+  const { body } = await read(await call('checkout'))
+  providers.payFlutterwave(body.ref, { meta: { user_id: KOFI.id, amount: 1, currency: 'USD' } })
+  assert.equal((await call('confirm', { ref: body.ref })).status, 403)
+  assert.deepEqual(stored(ADA), {})
+})
+
+test('Flutterwave: not tried yet, failed, still processing, too little, another currency, someone else\'s', async () => {
+  boot(FLUTTERWAVE)
+  const { body } = await read(await call('checkout'))
+  const unpaid = { ok: true, unlocked: false, pending: false, reason: 'unpaid' }
+  assert.deepEqual((await read(await call('confirm', { ref: body.ref }))).body, unpaid, 'a payment page nobody has tried yet is a payment that has not happened')
+  providers.payFlutterwave(body.ref, { status: 'failed' })
+  assert.deepEqual((await read(await call('confirm', { ref: body.ref }))).body, unpaid)
+  providers.payFlutterwave(body.ref, { status: 'pending' })
+  assert.deepEqual((await read(await call('confirm', { ref: body.ref }))).body, { ok: true, unlocked: false, pending: true })
+  providers.payFlutterwave(body.ref, { amount: 0.5 })
+  assert.equal((await call('confirm', { ref: body.ref })).status, 403, 'less than was asked')
+  providers.payFlutterwave(body.ref, { currency: 'NGN' })
+  assert.equal((await call('confirm', { ref: body.ref })).status, 403, 'another currency')
+  assert.deepEqual(stored(ADA), {})
+
+  providers.payFlutterwave(body.ref)
+  const before = providers.flutterwaveCalls().length
+  assert.equal((await call('confirm', { ref: body.ref }, 'tok-kofi')).status, 403, 'a payment belongs to the student who started it')
+  assert.equal(providers.flutterwaveCalls().length, before, 'and that is known from the reference alone, without asking Flutterwave')
+  assert.equal((await read(await call('confirm', { ref: body.ref }))).body.unlocked, true)
+})
+
+test('Flutterwave: a reference we did not make never reaches Flutterwave, and a made-up one for yourself is just "not paid"', async () => {
+  boot(FLUTTERWAVE)
+  for (const ref of ['ellf_', 'ellf_xyz', `ellf_${hex32(ADA)}`, `ELLF_${hex32(ADA)}_0123456789abcdef`, `ellf_${hex32(ADA)}_0123456789abcdeg`, `ellf_${hex32(ADA)}_0123456789abcdef0`, `ellf_${hex32(ADA)}_../x`, `ellf_${hex32(ADA)}_0123456789abcdef?x=1`]) {
+    assert.ok([400, 409].includes((await call('confirm', { ref })).status), ref)
+  }
+  assert.equal(providers.calls.length, 0)
+  assert.deepEqual((await read(await call('confirm', { ref: `ellf_${hex32(ADA)}_0000000000000000` }))).body, { ok: true, unlocked: false, pending: false, reason: 'unpaid' })
+  assert.equal((await call('confirm', { ref: `ellf_${hex32(KOFI)}_0000000000000000` })).status, 403, 'a reference that names another student')
+  assert.deepEqual(stored(ADA), {})
+})
+
+test('Flutterwave: a later failed try does not hide an earlier payment, and a transaction number cannot claim someone else\'s payment', async () => {
+  boot(FLUTTERWAVE)
+  const ref = (await read(await call('checkout'))).body.ref
+  const paid = providers.payFlutterwave(ref)
+  providers.payFlutterwave(ref, { status: 'failed' })                   // a later try on the same page failed: asking by reference now finds that one
+  assert.equal((await read(await call('confirm', { ref }))).body.unlocked, false)
+  assert.equal((await read(await call('confirm', { ref, transactionId: String(paid.id) }))).body.unlocked, true, 'the number in the return address finds the try that was paid')
+
+  boot(FLUTTERWAVE)
+  await flutterwavePaid('tok-kofi')
+  const theirs = providers.flutterwaveTries().at(-1)
+  const mine = (await read(await call('checkout'))).body.ref
+  const claim = await read(await call('confirm', { ref: mine, transactionId: String(theirs.id) }))
+  assert.equal(claim.body.unlocked, false, 'a transaction that carries another reference is not mine')
+  assert.deepEqual(stored(ADA), {})
+
+  const seen = providers.flutterwaveCalls().length
+  for (const transactionId of ['abc', '../x', '12 34', '-5', '1.5', 1.5, {}, [1], 'x'.repeat(40), '9'.repeat(19)]) await call('confirm', { ref: mine, transactionId })
+  const asked = providers.flutterwaveCalls().slice(seen)
+  assert.equal(asked.length, 10)
+  assert.ok(asked.every(c => c.path === '/v3/transactions/verify_by_reference'), 'something that is not a number is never sent to Flutterwave')
+})
+
+test('references are told apart by how they start: Flutterwave\'s own are never mistaken for Paystack\'s', async () => {
+  boot({ ...FLUTTERWAVE, PAYSTACK_SECRET_KEY: PAYSTACK_KEY, PAYMENT_PROVIDER: 'flutterwave' })      // both keys are here: a Flutterwave reference still goes to Flutterwave
+  const ref = await flutterwavePaid()
+  assert.equal((await read(await call('confirm', { ref }))).body.unlocked, true)
+  assert.equal(providers.paystackCalls().length, 0)
+
+  boot({ PAYSTACK_SECRET_KEY: PAYSTACK_KEY })                           // a Flutterwave reference on a site that has no Flutterwave key
+  assert.equal((await call('confirm', { ref: `ellf_${hex32(ADA)}_0123456789abcdef` })).status, 409)
+  assert.equal(providers.calls.length, 0)
+
+  boot(FLUTTERWAVE)                                                     // paid with Flutterwave, then the owner switches to Stripe: the payment still counts
+  const earlier = await flutterwavePaid()
+  process.env.STRIPE_SECRET_KEY = STRIPE_KEY
+  assert.equal((await read(await call('status'))).body.provider, 'stripe')
+  assert.equal((await read(await call('confirm', { ref: earlier }))).body.unlocked, true)
+})
+
+test('Flutterwave: an outage, a refused key or too many questions is not a verdict, and a checkout that cannot start says so calmly', async () => {
+  boot(FLUTTERWAVE)
+  const ref = await flutterwavePaid()
+  for (const status of [401, 429, 500, 503]) {
+    providers.ctl.flutterwaveStatus = status
+    assert.equal((await call('confirm', { ref })).status, 502, String(status))
+  }
+  providers.ctl.flutterwaveStatus = null
+  providers.ctl.down = true
+  assert.equal((await call('confirm', { ref })).status, 502)
+  providers.ctl.down = false
+  assert.deepEqual(stored(ADA), {})
+
+  providers.ctl.flutterwaveStatus = 401
+  const refused = await read(await call('checkout'))
+  assert.equal(refused.status, 502)
+  assert.equal(refused.body.error, 'provider_error')
+  assert.ok(!/authori|key/i.test(refused.body.message), 'nothing from the provider reaches the student')
+  providers.ctl.flutterwaveStatus = null
+  providers.ctl.down = true
+  assert.equal((await call('checkout')).status, 502)
+})
+
+test('a provider that needs an email address says so when the account has none, and is asked nothing', async () => {
+  for (const env of [FLUTTERWAVE, PAYSTACK]) {
+    boot(env)
+    const bare = { ...ADA, email: undefined }
+    backend = makeBackend({ tokens: { 'tok-ada': bare }, users: [bare] })
+    globalThis.fetch = route(backend, providers)
+    const res = await read(await call('checkout'))
+    assert.equal(res.status, 400)
+    assert.equal(res.body.error, 'no_email')
+    assert.equal(providers.calls.length, 0)
+  }
+})
+
+const flwEvent = (ref, data = {}, event = 'charge.completed') => JSON.stringify({ event, data: { id: 1, tx_ref: ref, status: 'successful', amount: 1, currency: 'USD', ...data } })
+const flwHook = (raw, hash) => hookCall(raw, hash === undefined ? {} : { 'verif-hash': hash })
+
+test('Flutterwave webhook: a notice with our secret hash for a paid payment unlocks the student it names, even if they never came back', async () => {
+  boot(FLUTTERWAVE)
+  const ref = await flutterwavePaid()
+  const raw = flwEvent(ref, { id: providers.flutterwaveTries().at(-1).id })
+  const res = await read(await flwHook(raw, FLUTTERWAVE_HASH))
+  assert.equal(res.status, 200)
+  assert.equal(res.body.recorded, true)
+  assert.equal(stored(ADA).unlocks.learn.provider, 'flutterwave')
+  assert.equal(stored(ADA).unlocks.learn.ref, ref)
+  assert.deepEqual(stored(KOFI), {}, 'only the student on the payment')
+  const again = await read(await flwHook(raw, FLUTTERWAVE_HASH))
+  assert.equal(again.status, 200, 'a repeat delivery is fine')
+  assert.equal(again.body.recorded, false)
+  assert.equal(adminWrites().length, 1)
+
+  boot(FLUTTERWAVE)                                                     // the number in the notice finds the try that was paid, even after a later failed one
+  const r2 = (await read(await call('checkout'))).body.ref
+  const paid = providers.payFlutterwave(r2)
+  providers.payFlutterwave(r2, { status: 'failed' })
+  assert.equal((await read(await flwHook(flwEvent(r2, { id: paid.id }), FLUTTERWAVE_HASH))).body.recorded, true)
+})
+
+test('Flutterwave webhook: a missing or wrong secret hash grants nothing, and nothing is looked up for it', async () => {
+  boot(FLUTTERWAVE)
+  const ref = await flutterwavePaid()
+  const raw = flwEvent(ref)
+  for (const hash of [undefined, '', 'wrong', FLUTTERWAVE_HASH + 'x', FLUTTERWAVE_HASH.slice(1), FLUTTERWAVE_HASH.toUpperCase(), `Bearer ${FLUTTERWAVE_HASH}`]) {
+    assert.equal((await flwHook(raw, hash)).status, 400, String(hash))
+  }
+  assert.deepEqual(stored(ADA), {})
+  assert.equal(providers.flutterwaveCalls().filter(c => c.method === 'GET').length, 0)
+})
+
+test('Flutterwave webhook: a genuine notice is still checked with Flutterwave, so one that claims a payment that did not happen grants nothing', async () => {
+  boot(FLUTTERWAVE)
+  const ref = (await read(await call('checkout'))).body.ref            // never tried
+  let res = await read(await flwHook(flwEvent(ref), FLUTTERWAVE_HASH))
+  assert.deepEqual([res.status, res.body.recorded, res.body.state], [200, false, 'unpaid'])
+  const failed = providers.payFlutterwave(ref, { status: 'failed' })
+  res = await read(await flwHook(flwEvent(ref, { id: failed.id, status: 'failed' }), FLUTTERWAVE_HASH))
+  assert.deepEqual([res.status, res.body.recorded, res.body.state], [200, false, 'unpaid'])
+  providers.payFlutterwave(ref, { amount: 0.5 })
+  res = await read(await flwHook(flwEvent(ref, { amount: 100 }), FLUTTERWAVE_HASH))      // the notice says 100: what Flutterwave says (0.5) is what counts
+  assert.deepEqual([res.status, res.body.recorded, res.body.state], [200, false, 'mismatch'])
+  assert.deepEqual(stored(ADA), {})
+  const other = JSON.stringify({ event: 'transfer.completed', data: {} })
+  assert.equal((await read(await flwHook(other, FLUTTERWAVE_HASH))).body.ignored, 'transfer.completed')
+})
+
+test('Flutterwave webhook: not set up here means 503; recording trouble asks Flutterwave to try again; a deleted account or a stranger\'s reference is let go', async () => {
+  boot({ ...FLUTTERWAVE, FLUTTERWAVE_SECRET_HASH: undefined })
+  assert.equal((await flwHook(flwEvent('ellf_x'), 'anything')).status, 503, 'no secret hash is set here')
+  boot({ ...FLUTTERWAVE, SUPABASE_SERVICE_ROLE_KEY: undefined })
+  assert.equal((await flwHook(flwEvent('ellf_x'), FLUTTERWAVE_HASH)).status, 503)
+  boot()                                                                // Stripe only
+  assert.equal((await flwHook(flwEvent('ellf_x'), FLUTTERWAVE_HASH)).status, 503, 'a notice from a provider that is not set up here')
+
+  boot(FLUTTERWAVE, { adminWriteFails: true })
+  const ref = await flutterwavePaid()
+  assert.equal((await flwHook(flwEvent(ref), FLUTTERWAVE_HASH)).status, 500)
+
+  boot(FLUTTERWAVE)
+  const gone = await flutterwavePaid()
+  backend.state.users = backend.state.users.filter(u => u.id !== ADA.id)      // the account is gone
+  assert.equal((await flwHook(flwEvent(gone), FLUTTERWAVE_HASH)).status, 200)
+
+  boot(FLUTTERWAVE)
+  const res = await read(await flwHook(flwEvent('not-a-reference'), FLUTTERWAVE_HASH))
+  assert.deepEqual([res.status, res.body.recorded, res.body.state], [200, false, 'not_found'])
+  assert.equal(providers.flutterwaveCalls().length, 0)
+})
+
 // ── nothing leaks ────────────────────────────────────────────────────────────
 
 test('no answer from any action contains a secret key, and every one is marked not to be cached', async () => {
-  boot({ PAYSTACK_SECRET_KEY: PAYSTACK_KEY })
+  boot({ PAYSTACK_SECRET_KEY: PAYSTACK_KEY, FLUTTERWAVE_SECRET_KEY: FLUTTERWAVE_KEY, FLUTTERWAVE_SECRET_HASH: FLUTTERWAVE_HASH })
   const answers = []
   const ref = await stripePaid()
-  for (const [action, extra] of [['status'], ['checkout'], ['confirm', { ref }], ['confirm', { ref: 'cs_test_missing123456' }], ['confirm', { ref: '!' }], ['nope']]) {
+  for (const [action, extra] of [['status'], ['checkout'], ['confirm', { ref }], ['confirm', { ref: 'cs_test_missing123456' }], ['confirm', { ref: `ellf_${hex32(ADA)}_0123456789abcdef` }], ['confirm', { ref: '!' }], ['nope']]) {
     answers.push(await call(action, extra || {}))
   }
   answers.push(await call('status', {}, null))
   for (const r of answers) {
     assert.equal(r.headers.get('cache-control'), 'no-store')
     const text = await r.text()
-    for (const secret of [STRIPE_KEY, PAYSTACK_KEY, SERVICE, STRIPE_HOOK_SECRET]) assert.ok(!text.includes(secret), `${r.status} leaked a secret`)
+    for (const secret of [STRIPE_KEY, PAYSTACK_KEY, FLUTTERWAVE_KEY, FLUTTERWAVE_HASH, SERVICE, STRIPE_HOOK_SECRET]) assert.ok(!text.includes(secret), `${r.status} leaked a secret`)
   }
 })

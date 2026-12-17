@@ -1,4 +1,4 @@
-// Edge function: payment notifications from Stripe and Paystack (docs/PAYMENTS.md). Optional, but worth setting up: without it, a student
+// Edge function: payment notifications from Stripe, Paystack and Flutterwave (docs/PAYMENTS.md). Optional, but worth setting up: without it, a student
 // who pays and then closes the tab before the site loads again is only unlocked the next time they open the unlock page
 // on the same device.
 //
@@ -6,9 +6,11 @@
 // with our secret key; the unlock is recorded only if that second look says "paid, in full". The student it is for is the one
 // named on the payment itself (we wrote it there when the checkout started).
 //
-// Point both providers at the same address: https://<your site>/api/unlock-webhook
+// Point every provider at the same address: https://<your site>/api/unlock-webhook
 //   Stripe: send checkout.session.completed and checkout.session.async_payment_succeeded; put the signing secret in STRIPE_WEBHOOK_SECRET.
 //   Paystack: it signs with your secret key, so there is nothing more to set. Send charge.success.
+//   Flutterwave: it does not sign anything. You choose a "secret hash" in its dashboard, it repeats that word in a header called verif-hash,
+//     and the same word goes in FLUTTERWAVE_SECRET_HASH. It sends charge.completed (for failed tries as well, which are looked up and let go).
 //
 // Answers: 200 when the notification was understood (even if it needed no action), 400 when the signature is wrong,
 // 503 when this provider is not set up here, 500 when recording failed (the provider then tries again later).
@@ -16,6 +18,7 @@
 import { paymentConfig } from '../src/lib/payments/config.js'
 import * as stripe from '../src/lib/payments/stripe.js'
 import * as paystack from '../src/lib/payments/paystack.js'
+import * as flutterwave from '../src/lib/payments/flutterwave.js'
 import { grantUnlock } from '../src/lib/payments/grant.js'
 
 export const config = { runtime: 'edge' }
@@ -46,6 +49,7 @@ export default async function handler(req) {
   const raw = await req.text()               // exactly as sent: the signature is over these bytes
   const stripeHeader = req.headers.get('stripe-signature')
   const paystackSig = req.headers.get('x-paystack-signature')
+  const flutterwaveHash = req.headers.get('verif-hash')
 
   try {
     if (stripeHeader) {
@@ -63,6 +67,14 @@ export default async function handler(req) {
       if (event.event !== 'charge.success') return json(200, { ok: true, ignored: event.event })
       const ref = event.data?.reference
       return await record(e, await paystack.verifyPayment({ key: cfg.keys.paystack, ref, price: cfg.price }))
+    }
+    if (flutterwaveHash) {
+      if (!cfg.keys.flutterwave || !cfg.secretHash) return json(503, { ok: false, error: 'not_configured' })
+      const event = flutterwave.verifyWebhook({ raw, hash: flutterwaveHash, secret: cfg.secretHash })
+      if (!event) return json(400, { ok: false, error: 'bad_signature' })
+      if (event.event !== 'charge.completed') return json(200, { ok: true, ignored: event.event })
+      // Only the reference and the number are taken from the notice; what was paid, by whom and how much comes from asking Flutterwave
+      return await record(e, await flutterwave.verifyPayment({ key: cfg.keys.flutterwave, ref: event.data?.tx_ref, transactionId: event.data?.id, price: cfg.price }))
     }
   } catch (err) {
     console.error('unlock webhook: failed', String(err?.message || err).slice(0, 120))

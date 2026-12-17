@@ -176,7 +176,7 @@ function NoteEditor({ student, current, canNote, onSaved, earlier }) {
   )
 }
 
-const PROVIDER = { stripe: 'Stripe', paystack: 'Paystack' }
+const PROVIDER = { stripe: 'Stripe', paystack: 'Paystack', flutterwave: 'Flutterwave' }
 
 /**
  * Who can open every Learn unit: Unit 1 is free, the rest needs the one-time payment (docs/PAYMENTS.md). A mentor can open it for
