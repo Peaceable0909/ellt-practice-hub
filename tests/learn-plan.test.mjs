@@ -41,7 +41,7 @@ test('typed addresses that mean nothing are refused, whatever they look like', (
   for (const id of ['f9-l1', 'f1-l9', '', undefined, null, '__proto__', 'constructor', 'f1-c', '../f1-l1']) {
     assert.equal(plan('lesson', { id }).reason, 'unknown', String(id))
   }
-  for (const unit of ['f9', '', undefined, '__proto__', 'f4', 'f6']) {
+  for (const unit of ['f9', '', undefined, '__proto__', 'f6']) {
     assert.equal(plan('challenge', { unit }).reason, 'unknown', String(unit))
   }
   for (const concept of ['nope', '', undefined, '__proto__', 'constructor', 'toString', 'hasOwnProperty']) {

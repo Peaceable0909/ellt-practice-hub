@@ -18,6 +18,10 @@ export const CONCEPTS = Object.freeze({
   'articles':              { label: 'A, an and the',                    lesson: 'f3-l2' },
   'countable-uncountable': { label: 'Countable and uncountable nouns',  lesson: 'f3-l3' },
   'possessives':           { label: 'My, its, their and friends',       lesson: 'f3-l4' },
+  'prep-time':             { label: 'At, on and in for time',           lesson: 'f4-l1' },
+  'prep-place':            { label: 'At, in and on for place',          lesson: 'f4-l2' },
+  'prep-movement':         { label: 'Prepositions of movement',         lesson: 'f4-l3' },
+  'verb-prep':             { label: 'Words that take a preposition',    lesson: 'f4-l4' },
 })
 
 const challenge = id => ({ id, minutes: 5 })
@@ -57,7 +61,16 @@ export const SECTIONS = Object.freeze([
         ],
         challenge: challenge('f3-c'),
       },
-      { id: 'f4', title: 'Small words that matter', blurb: 'Prepositions of time, place and movement, and the verbs that go with them.', soon: true },
+      {
+        id: 'f4', title: 'Small words that matter', blurb: 'Prepositions of time, place and movement, and the verbs that go with them.',
+        lessons: [
+          { id: 'f4-l1', title: 'When does it happen?',   minutes: 6, concept: 'prep-time' },
+          { id: 'f4-l2', title: 'Where is it?',           minutes: 6, concept: 'prep-place' },
+          { id: 'f4-l3', title: 'Which way?',             minutes: 6, concept: 'prep-movement' },
+          { id: 'f4-l4', title: 'Words that go together', minutes: 6, concept: 'verb-prep' },
+        ],
+        challenge: challenge('f4-c'),
+      },
       { id: 'f5', title: 'Reading for meaning',     blurb: 'Find the main idea, pick out details and work out what the writer means.', soon: true },
       { id: 'f6', title: 'Checkpoint',              blurb: 'A longer mixed test of the whole section.', soon: true },
     ],

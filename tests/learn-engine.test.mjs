@@ -32,8 +32,8 @@ test('test ids round-trip and anything else is not a Learn row', () => {
 
 test('the outline is a straight path: unique ids, "coming soon" units left out, every lesson teaches a known idea', () => {
   const idx = buildIndex()
-  assert.equal(idx.units.length, 3)
-  assert.equal(idx.order.length, 12)
+  assert.equal(idx.units.length, 4)
+  assert.equal(idx.order.length, 16)
   assert.equal(new Set(idx.order).size, idx.order.length)
   for (const id of idx.order) {
     const l = idx.lessons.get(id)
@@ -42,7 +42,7 @@ test('the outline is a straight path: unique ids, "coming soon" units left out, 
     assert.ok(l.minutes >= 3 && l.minutes <= 10, `${id} minutes`)
   }
   const soon = SECTIONS.flatMap(s => s.units).filter(u => u.soon)
-  assert.ok(soon.length >= 3)
+  assert.ok(soon.length + SECTIONS.filter(s => s.soon).length >= 3, 'later units and sections are shown as coming soon')
   for (const u of soon) assert.equal(idx.byUnit.has(u.id), false)
 })
 
