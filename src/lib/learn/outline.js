@@ -26,6 +26,10 @@ export const CONCEPTS = Object.freeze({
   'detail':                { label: 'Finding the detail',               lesson: 'f5-l2' },
   'inference':             { label: 'Reading between the lines',        lesson: 'f5-l3' },
   'vocab-context':         { label: 'Word meaning from context',        lesson: 'f5-l4' },
+  'modal-can':             { label: 'Can and could',                    lesson: 'f6-l1' },
+  'modal-must':            { label: "Must, mustn't and have to",        lesson: 'f6-l2' },
+  'modal-should':          { label: 'Should for advice',                lesson: 'f6-l3' },
+  'modal-might':           { label: 'Might and may',                    lesson: 'f6-l4' },
 })
 
 const challenge = id => ({ id, minutes: 5 })
@@ -85,7 +89,17 @@ export const SECTIONS = Object.freeze([
         ],
         challenge: challenge('f5-c'),
       },
-      { id: 'f6', title: 'Checkpoint',              blurb: 'A longer mixed test of the whole section.', soon: true },
+      {
+        id: 'f6', title: 'Can, must and should', blurb: 'What you can do, what you must do, good advice and what might happen.',
+        lessons: [
+          { id: 'f6-l1', title: 'What can you do?', minutes: 5, concept: 'modal-can' },
+          { id: 'f6-l2', title: "Must or mustn't?", minutes: 6, concept: 'modal-must' },
+          { id: 'f6-l3', title: 'Good advice',      minutes: 5, concept: 'modal-should' },
+          { id: 'f6-l4', title: 'Maybe, maybe not', minutes: 5, concept: 'modal-might' },
+        ],
+        challenge: challenge('f6-c'),
+      },
+      { id: 'f7', title: 'Checkpoint',              blurb: 'A longer mixed test of the whole section.', soon: true },
     ],
   },
   { id: 's2', title: 'Confident English', level: 'B1',          blurb: 'Opinions, experiences, plans and linking your ideas.', soon: true, units: [] },

@@ -8,6 +8,7 @@ const LOADERS = {
   f3: () => import('./f3.js'),
   f4: () => import('./f4.js'),
   f5: () => import('./f5.js'),
+  f6: () => import('./f6.js'),
 }
 
 /** The units that have lesson text written, in path order. */

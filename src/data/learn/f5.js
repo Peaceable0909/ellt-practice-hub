@@ -246,7 +246,7 @@ export default {
         'Find a word in the text that means "very pleased": ______', ['delighted'],
         'The children laughed and thanked everyone, so they were very pleased with the gifts. "Delighted" means very pleased.'),
       a('"Fragile" means easily broken. Put the words in order to make a sentence with this word.', 'Be careful with the fragile glass.',
-        '"Fragile" means easily broken, so we have to be careful with it.', ['broken']),
+        '"Fragile" means easily broken, so we have to be careful with it.', ['easily']),
     ]),
   ],
 }
