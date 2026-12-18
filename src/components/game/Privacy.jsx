@@ -6,7 +6,7 @@ import { quietCard } from '../PlanBits'
 // The privacy page, in plain language. It describes what the app really does (see the notes in docs/GAME.md);
 // if the app changes what it collects or who it sends data to, change this page in the same pull request.
 
-const UPDATED = '16 December 2026'
+const UPDATED = '18 December 2026'
 const CONTACT = contactAddress(import.meta.env.VITE_CONTACT_EMAIL)
 
 const h2 = { fontSize: 19, fontWeight: 900, color: 'var(--text)', margin: '28px 0 8px', scrollMarginTop: 16 }
@@ -51,12 +51,15 @@ export default function Privacy({ loggedIn, dark, setDark }) {
       </ul>
 
       <h2 style={h2}>Cookies and storage on your device</h2>
-      <p style={p}>We use your browser's storage only for things you would expect: keeping you signed in, remembering light or dark theme, your daily goal, a DET timer, lessons that could not be sent yet (for example because you had no connection), which wait on your device until they can be, a note of the payment you started (if you buy the full course), kept for up to a day so we can check on it if you close the page before coming back, and (if you play the Daily 5 without an account) which days you played, so the page can show your result and streak. We do not use advertising or tracking cookies and we do not run analytics scripts. Clearing your browser data removes all of this from your device.</p>
+      <p style={p}>We use your browser's storage only for things you would expect: keeping you signed in, remembering light or dark theme, your daily goal, a DET timer, lessons that could not be sent yet (for example because you had no connection), which wait on your device until they can be, a note of the payment you started (if you buy the full course), kept for up to a day so we can check on it if you close the page before coming back, which units you have already watched the ad for (if the site shows a short ad before new units), and (if you play the Daily 5 without an account) which days you played, so the page can show your result and streak. We do not use advertising or tracking cookies and we do not run analytics scripts. Clearing your browser data removes all of this from your device.</p>
 
       <h2 id="sponsors" style={h2}>Sponsored links</h2>
       <p style={p}>{sponsorIsOn
         ? 'Some pages show one link marked "Sponsored" from a sponsor we deal with directly.'
         : 'Right now there are no sponsored links. If we add one, it will be marked "Sponsored".'} It is an ordinary link: it does not know who you are, we do not give the sponsor any information about you, and no advertising network is involved. If you click it you leave ELLTPulse, and the sponsor's own site has its own privacy rules. Sponsored links never appear on practice or exam screens.</p>
+
+      <h2 id="ads" style={h2}>Ads before a new unit</h2>
+      <p style={p}>If the site's owner switches them on, you see one short ad before you start each new unit. Never before Unit 1, and never in the middle of a lesson, a practice test or an exam. The ad is marked "Advertisement" and is a picture, a video or a few lines chosen by the site's owner. Mentors and anyone who has bought the full course do not see it. No advertising network is involved: we do not load scripts from advertisers, we do not tell anyone who you are, and we do not share your results with them. The picture or video may be stored on the advertiser's own website, which can then see that your browser asked for it (your IP address, as with any picture on the web). If you tap the ad you leave ELLTPulse, and the advertiser's own site has its own privacy rules. So that you are not shown the same ad twice, your browser keeps a short list of unit names on your device. Nothing about it is sent to us.</p>
 
       <h2 style={h2}>Emails</h2>
       <p style={p}>We email you for sign-up confirmation and password resets, for messages from your mentor, and (if you leave it switched on) for a daily study reminder. You can switch the reminders off any time in <b>Edit My Plan</b>.</p>

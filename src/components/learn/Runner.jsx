@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Lock, LockKeyhole, Trophy, AlertTriangle, Info } from 'lucide-react'
 import { saveResult } from '../../lib/supabase'
 import { xpForRow, LEARN_PASS } from '../../lib/game'
@@ -82,6 +82,9 @@ function Blocked({ plan, label }) {
           Unit 1 is free. {label ? `One payment of ${label}` : 'One payment'} opens every unit after it, for good.
         </Card>
       )
+    case 'ad':
+      // Not a dead end: the unit is one short ad away, so the address becomes the ad page, which returns to this address afterwards
+      return <Navigate to={`/learn/ad/${plan.unit.id}`} replace state={{ then: plan.lesson ? `/learn/lesson/${plan.lesson.id}` : `/learn/challenge/${plan.unit.id}` }} />
     case 'checking':
       return <Loading what="lessons" />
     case 'locked':
@@ -190,6 +193,8 @@ function Session({ kind, params, rows, addResult, learn, todayKey, gate, price }
       next: kind === 'lesson' || passed ? after.next : null,
       // the lesson that comes next is behind the payment: the screen offers the unlock instead of a button that would lead to a wall
       nextPaid: (kind === 'lesson' || passed) && !!after.next && unitAccess(gate, after.next.unit) === 'locked',
+      // the lesson that comes next is in a unit that starts with a short ad (src/lib/learn/ads.js)
+      nextAd: (kind === 'lesson' || passed) && !!after.next && unitAccess(gate, after.next.unit) === 'ad',
       // what this adds to the student's total: a retry replaces the earlier attempt, so only the gain over it counts
       xp: Math.max(0, xpForRow(row) - xpForRow(latestRow(rows, plan.testId))),
     })
@@ -220,7 +225,7 @@ function Session({ kind, params, rows, addResult, learn, todayKey, gate, price }
       <Page>
         <Result mode={kind} title={plan.heading} ok={done.ok} score={done.row.score} total={done.row.total}
           xp={done.xp} saveState={saveState} onRetry={() => save(done.row)}
-          passed={done.passed} testedOut={done.testedOut} watch={done.watch} next={done.next} nextPaid={done.nextPaid} priceLabel={label}
+          passed={done.passed} testedOut={done.testedOut} watch={done.watch} next={done.next} nextPaid={done.nextPaid} nextAd={done.nextAd} priceLabel={label}
           firstLesson={kind === 'lesson' && !plan.practice} onAgain={kind === 'challenge' ? again : undefined} />
       </Page>
     )

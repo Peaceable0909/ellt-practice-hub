@@ -56,6 +56,8 @@ The website only needs the two values above. The server code (the `/api/*` route
 | `FLUTTERWAVE_SECRET_HASH` | Secret | Optional, only with Flutterwave: the secret hash you typed in its Webhooks settings |
 | `UNLOCK_ENABLED` | Text | The switch for payments: `true` switches them on, anything else (or nothing) keeps them off. See [PAYMENTS.md](PAYMENTS.md) |
 | `PAYMENT_PROVIDER`, `UNLOCK_PRICE`, `UNLOCK_CURRENCY` | Text | Optional, see [PAYMENTS.md](PAYMENTS.md) |
+| `ADS_ENABLED` | Text | The switch for the short ad before each new unit: `true` switches it on, anything else (or nothing) keeps it off. See [ADS.md](ADS.md) |
+| `AD_IMAGE_URL`, `AD_VIDEO_URL`, `AD_TITLE`, `AD_TEXT`, `AD_LINK_URL`, `AD_SPONSOR`, `AD_ALT`, `AD_SECONDS` | Text | Optional: your own ad. Without them students see a built-in ELLTPulse message. See [ADS.md](ADS.md) |
 
 Do **not** add `CRON_ENABLED` yet (see step 6). Deploy again after saving. Settings you add in the dashboard are kept on every later deploy.
 

@@ -10,13 +10,15 @@
 
 export const SPONSOR_LIMITS = Object.freeze({ title: 60, text: 140, name: 40, url: 500 })
 
+// (cleanText, httpsUrl and imageUrl are also used by the ad before a new unit, src/lib/learn/ads.js.)
+
 // Visible text only: no control characters, no angle brackets, one space between words
-function cleanText(value, max) {
+export function cleanText(value, max) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim()
 }
 
 // https addresses with a real host name and no embedded password. Anything else (http, javascript:, data:) is refused.
-function httpsUrl(value) {
+export function httpsUrl(value) {
   const text = String(value ?? '').trim()
   if (!text || text.length > SPONSOR_LIMITS.url) return null
   let url
@@ -25,7 +27,7 @@ function httpsUrl(value) {
   return url.href
 }
 
-function imageUrl(value) {
+export function imageUrl(value) {
   const text = String(value ?? '').trim()
   if (!text) return null
   if (/^\/(?!\/)[A-Za-z0-9_./-]+$/.test(text) && !text.includes('..')) return text   // a file of this site

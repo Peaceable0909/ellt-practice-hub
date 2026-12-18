@@ -21,6 +21,7 @@ export default function LearnCard({ rows = [], ready = true, todayKey, gate, pri
   const pct = lessonCount ? Math.round((doneCount / lessonCount) * 100) : 0
 
   const gated = !!next && unitAccess(gate, next.unit) === 'locked'
+  const adFirst = !!next && unitAccess(gate, next.unit) === 'ad'          // the next lesson is in a unit that starts with a short ad
   const label = price?.label || ''
 
   const title = gated ? 'Unlock the full course' : !next ? 'You have finished every lesson that is ready' : doneCount === 0 ? 'Learn English step by step' : `Next: ${next.title}`
@@ -30,11 +31,13 @@ export default function LearnCard({ rows = [], ready = true, todayKey, gate, pri
       ? 'Revise what you learned, or wait for the next unit.'
       : doneCount === 0
         ? `Start with Lesson 1: ${next.title} · ${next.minutes} min`
-        : `Unit ${unit.n} · Lesson ${next.n} · ${next.minutes} min`
+        : adFirst
+          ? `Unit ${unit.n} · Lesson ${next.n} · starts with a short ad`
+          : `Unit ${unit.n} · Lesson ${next.n} · ${next.minutes} min`
 
   const spoken = [
     `Learn. ${title}.`,
-    gated ? `${sub}.` : '',
+    gated || adFirst ? `${sub}.` : '',
     `${doneCount} of ${lessonCount} lessons done.`,
     waiting ? `${waiting} ${waiting === 1 ? 'review' : 'reviews'} waiting.` : '',
   ].filter(Boolean).join(' ')

@@ -20,14 +20,15 @@ const knownConcept = id => typeof id === 'string' && Object.prototype.hasOwnProp
  *   'needs-lesson' reviews and weak-spot practice come after the lesson they are about
  *   'done'         that review was already done
  *   'paywall'      the unit is not free and the student has not unlocked the full course (access.js; only when payments are on)
- *   'checking'     as 'paywall', but the server has not yet said whether payments are on
+ *   'ad'           the unit needs its short ad first (access.js; only when ads are on). Only said for work that could otherwise open
+ *   'checking'     as 'paywall', but the server has not yet said whether payments or ads are on
  * `next` is the lesson the student should do instead (or null when the whole path is finished).
  *
  * `practice: true` means the student finished this one before: it can be played again, but nothing is saved, so replaying can
  * never lower the XP of the first time.
  *
- * `gate` is the paywall (access.js). It only ever holds back NEW work in a paid unit: whatever a student has already finished
- * stays open to them, and so do the reviews and weak-spot practice built on it.
+ * `gate` is the paywall and the ad (access.js). It only ever holds back NEW work in a unit that is not free: whatever a student has
+ * already finished stays open to them, and so do the reviews and weak-spot practice built on it.
  */
 export function planFor(kind, params = {}, rows = [], { todayKey, tz = 0, index = INDEX, gate = GATE_OPEN } = {}) {
   const { progress, path } = learnSummary(rows, { todayKey, tz, index })
@@ -38,9 +39,10 @@ export function planFor(kind, params = {}, rows = [], { todayKey, tz = 0, index 
     const entry = index.lessons.get(params.id)
     if (!entry) return no('unknown')
     const access = progress.done.has(entry.id) ? 'open' : unitAccess(gate, entry.unit)
-    if (access !== 'open') return no(access === 'locked' ? 'paywall' : 'checking', { lesson: entry, unit: index.byUnit.get(entry.unit) })
-    if (path.status[entry.id] === 'locked') return no('locked', { lesson: entry })
     const unit = index.byUnit.get(entry.unit)
+    if (access === 'locked' || access === 'checking') return no(access === 'locked' ? 'paywall' : 'checking', { lesson: entry, unit })
+    if (path.status[entry.id] === 'locked') return no('locked', { lesson: entry })
+    if (access === 'ad') return no('ad', { lesson: entry, unit })
     return {
       ok: true, kind, key: `lesson:${entry.id}`,
       testId: lessonTestId(entry.id), title: `Lesson: ${entry.title}`, heading: entry.title,
@@ -57,8 +59,9 @@ export function planFor(kind, params = {}, rows = [], { todayKey, tz = 0, index 
     const state = path.units.find(u => u.id === unit.id)
     if (state.challenge === 'passed') return no('passed', { unit })
     const access = unitAccess(gate, unit.id)
-    if (access !== 'open') return no(access === 'locked' ? 'paywall' : 'checking', { unit })
+    if (access === 'locked' || access === 'checking') return no(access === 'locked' ? 'paywall' : 'checking', { unit })
     if (state.challenge === 'locked') return no('locked', { unit })
+    if (access === 'ad') return no('ad', { unit })
     return {
       ok: true, kind, key: `challenge:${unit.id}`,
       testId: challengeTestId(unit.id), title: `Unit challenge: ${unit.title}`, heading: unit.title,

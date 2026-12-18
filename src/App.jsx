@@ -87,8 +87,6 @@ export default function App() {
   const scheduleStore = useScheduleStore(session?.user?.id, session?.user?.email, !isPasswordRecovery)
   // Asked once per sign-in. Everyone gets a quiet answer; only mentors see the tools.
   const mentorAccess = useMentorAccess(isPasswordRecovery ? null : session?.user?.id)
-  // Whether the full Learn course needs paying for, and whether this student has. Off unless the server says payments are on.
-  const unlock = useUnlock(isPasswordRecovery ? null : session?.user)
 
   useEffect(() => {
     document.body.className = dark ? 'dark' : ''
@@ -144,6 +142,9 @@ export default function App() {
   // Finished lessons that could not be saved wait on the device and upload later. They already count on the Learn path (not toward XP until uploaded).
   const learnSync = useLearnSync(session?.user?.id, addResult)
   const learnRows = useMemo(() => mergeLearnRows(results, pendingRows(learnSync.pending)), [results, learnSync.pending])
+  // Whether the full Learn course needs paying for (and whether this student has), and whether a short ad comes before each new unit.
+  // Both are off unless the server says they are on. It takes the Learn rows so that a unit the student has already begun never asks for the ad.
+  const unlock = useUnlock(isPasswordRecovery ? null : session?.user, learnRows)
 
   // Loading screen
   if (!authReady) return (

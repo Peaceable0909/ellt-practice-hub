@@ -358,6 +358,31 @@ test('whoami says whether payments are on, without a key, and lists what to fix'
   assert.ok(typos.problems.some(p => /STRIPE_SECRET_KEY/.test(p)) && typos.problems.some(p => /UNLOCK_PRICE/.test(p)))
 })
 
+test('whoami says whether the short ad before each unit is on, and what is wrong with the settings, without sending anything private', async () => {
+  const ADS_KEYS = { ADS_ENABLED: undefined, AD_IMAGE_URL: undefined, AD_VIDEO_URL: undefined, AD_TITLE: undefined, AD_TEXT: undefined, AD_LINK_URL: undefined, AD_SPONSOR: undefined, AD_ALT: undefined, AD_SECONDS: undefined }
+  boot(ADS_KEYS)
+  const off = (await read(await call('whoami'))).body.ads
+  assert.deepEqual(off, { enabled: false, custom: false, seconds: 8, sponsor: '', media: 'words', link: false, problems: [] })
+
+  boot({ ...ADS_KEYS, ADS_ENABLED: 'true' })
+  const house = (await read(await call('whoami'))).body.ads
+  assert.deepEqual(house, { enabled: true, custom: false, seconds: 8, sponsor: '', media: 'words', link: false, problems: [] })
+
+  boot({ ...ADS_KEYS, ADS_ENABLED: 'true', AD_IMAGE_URL: 'https://cdn.example.org/a.jpg', AD_ALT: 'A student', AD_LINK_URL: 'https://example.org/join', AD_SPONSOR: 'Acme Prep', AD_SECONDS: '12' })
+  const own = (await read(await call('whoami'))).body.ads
+  assert.deepEqual(own, { enabled: true, custom: true, seconds: 12, sponsor: 'Acme Prep', media: 'picture', link: true, problems: [] })
+
+  boot({ ...ADS_KEYS, ADS_ENABLED: 'maybe', AD_IMAGE_URL: 'http://cdn.example.org/a.jpg', AD_TITLE: 'Hi' })
+  const typos = (await read(await call('whoami'))).body.ads
+  assert.equal(typos.enabled, false)
+  assert.ok(typos.problems.some(p => /ADS_ENABLED "maybe"/.test(p)), 'a switch that is not true or false is named')
+  assert.ok(typos.problems.some(p => /AD_IMAGE_URL/.test(p)), 'an address that cannot be used is named')
+
+  // the roster carries the same summary, so the setup screen stays current without a second request
+  boot({ ...ADS_KEYS, ADS_ENABLED: 'true' })
+  assert.deepEqual((await read(await call('roster'))).body.meta.ads, (await read(await call('whoami'))).body.ads)
+})
+
 test('the roster carries the same payments summary, so the setup screen stays current without a second request', async () => {
   boot({ PAYSTACK_SECRET_KEY: 'sk_test_abcdefgh12345678', UNLOCK_PRICE: '500', UNLOCK_CURRENCY: 'ngn', UNLOCK_ENABLED: 'true' })
   const body = (await read(await call('roster'))).body
