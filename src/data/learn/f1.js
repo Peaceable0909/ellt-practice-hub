@@ -30,7 +30,7 @@ export default {
       c('Choose the correct sentence.', ['He reads a book every night.', 'He reads every night a book.', 'Every night reads he a book.'], 'Keep the verb and its object together (reads a book). Then add the time.'),
       c('In this sentence, what is the object? "Tom opens the window."', ['the window', 'Tom', 'opens', 'Tom opens'], 'The object is the thing the action is done to: the window.'),
       c('Choose the correct sentence.', ['They have a new teacher.', 'They have a teacher new.', 'They a new teacher have.'], 'The adjective (new) goes before the noun (teacher).'),
-      a('Put the words in order.', 'Maria sends a message to her mother.', 'Subject (Maria), verb (sends), object (a message), then who it goes to.'),
+      a('Put the words in order.', ['Maria sends a message every morning.', 'Every morning Maria sends a message.'], 'Subject (Maria), verb (sends), object (a message), then when it happens.'),
       w('In the sentence "We eat lunch at noon", the verb is ______.', ['eat'], 'The verb is the action word: eat.'),
     ]),
 

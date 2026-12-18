@@ -31,7 +31,7 @@ export default {
       c('I washed all the ______.', ['dishes', 'dishs', 'dishies'], 'Dish ends in sh, so add -es: dishes.'),
       c('Choose the correct sentence.', ['The two babies are asleep.', 'The two babys are asleep.', 'The two baby are asleep.'], 'Baby ends in consonant + y, so y becomes ies: babies. "Two" needs a plural.'),
       w('one man, two ______', ['men'], 'Man is irregular. The plural is men.'),
-      a('Put the words in order.', 'My feet hurt after the long walk.', 'The plural of foot is feet, and a plural subject takes hurt.', ['foots']),
+      a('Put the words in order.', ['My feet hurt after the long walk.', 'After the long walk my feet hurt.'], 'The plural of foot is feet, and a plural subject takes hurt.', ['foots']),
     ]),
 
     // ── 3.2 ──────────────────────────────────────────────────────────────────
@@ -52,7 +52,7 @@ export default {
       c('Choose the best sentence about water in general.', ['Water is important for life.', 'The water is important for life.', 'A water is important for life.'], 'In a general statement, an uncountable noun like water takes no article.'),
       c('She plays ______ piano very well.', ['the', 'a', 'an'], 'With musical instruments we say the: play the piano.'),
       w('Write a or an: I saw ______ elephant at the zoo.', ['an'], 'Elephant starts with a vowel sound, so use an.'),
-      a('Put the words in order. Choose the right article.', 'She saw an old man in the park.', 'Old starts with a vowel sound, so it needs an, not a.', ['a']),
+      a('Put the words in order. Choose the right article.', ['She saw an old man in the park.', 'In the park she saw an old man.'], 'Old starts with a vowel sound, so it needs an, not a.', ['a']),
     ], [
       c('He wants to be ______ pilot.', ['a', 'an', 'the'], 'Pilot starts with a consonant sound, so use a.'),
       c('It was ______ honest answer.', ['an', 'a', 'the'], 'The h in honest is silent, so the word starts with a vowel sound: an honest answer.'),
@@ -87,7 +87,7 @@ export default {
       c("She doesn't eat ______ sugar.", ['much', 'many', 'few'], 'Sugar is uncountable, so use much.'),
       c('How much ______ do you have?', ['luggage', 'suitcases', 'bag'], 'Luggage is uncountable, so it goes with "how much". Suitcases can be counted, so they need "how many".'),
       w('There are too many ______ on this road. (car)', ['cars'], 'Many goes with plural countable nouns: cars.'),
-      a('Put the words in order.', "I don't have much time today.", 'Time is uncountable here, so use much.', ['many']),
+      a('Put the words in order.', ["I don't have much time today.", "Today I don't have much time."], 'Time is uncountable here, so use much.', ['many']),
     ]),
 
     // ── 3.4 ──────────────────────────────────────────────────────────────────

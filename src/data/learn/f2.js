@@ -24,7 +24,7 @@ export default {
       c('Choose the correct sentence.', ['The teachers explain the rules.', 'The teachers explains the rules.', 'The teacher explain the rules.'], '"The teachers" is plural (they), so the verb has no -s: explain. A single teacher needs explains.'),
       c('Tom and Ben ______ football every Friday.', ['play', 'plays', 'playing'], '"Tom and Ben" is two people (they), so use the base verb: play.'),
       w('My brother ______ (fix) bikes at the weekend.', ['fixes'], 'With he, add -s. After x, add -es: fixes.'),
-      a('Build the sentence. Choose the right verb form.', 'My cousin teaches maths at a language school.', '"My cousin" is one person, so the verb needs -es: teaches.', ['teach']),
+      a('Build the sentence. Choose the right verb form.', ['My cousin teaches maths at a language school.', 'At a language school my cousin teaches maths.'], '"My cousin" is one person, so the verb needs -es: teaches.', ['teach']),
     ], [
       c('The list of names ______ very long.', ['is', 'are', 'be'], 'The real subject is "list" (one thing), not "names". One thing takes is.'),
       c('Everyone in the class ______ the answer.', ['knows', 'know', 'knowing'], '"Everyone" counts as one person, like "he", so the verb needs -s.'),

@@ -21,8 +21,8 @@ This page is the design. The first slice of it is built; the later stages are li
 | **1. The path** | A winding path of lessons with done, next and locked states, unit challenges, the Today card. | Built |
 | **2. The lesson engine** | Teach card, four kinds of exercise, instant explanations, mistakes asked again, result screen, XP. | Built |
 | **3. Adaptive layer** | Concept scores from recent answers, weak-spot practice, spaced reviews 1, 3 and 7 days after a lesson. | Built |
-| **Content** | Section 1, units 1 to 5 (20 lessons and 5 unit challenges), all written for this app. | Built |
-| Content, rest | Section 1 unit 6; sections 2 to 4. | Outline only, shown as "Coming soon" |
+| **Content** | Section 1, units 1 to 6 (24 lessons and 6 unit challenges), all written for this app. | Built |
+| Content, rest | Section 1 unit 7 (the checkpoint); sections 2 to 4. | Outline only, shown as "Coming soon" |
 | **Paying for the units after the first** | Unit 1 free, one payment of $1 (a setting) opens the rest. Off until the owner adds `UNLOCK_ENABLED=true` (a saved key alone does nothing). | Built, see [PAYMENTS.md](PAYMENTS.md) |
 | **An ad before each new unit** | One short ad, once per unit, after Unit 1. Off until the owner adds `ADS_ENABLED=true`. | Built, see [ADS.md](ADS.md) |
 | **Placement** | A short test that puts a new student at the right unit. | Not built. Meanwhile every unit has a *test-out* (below). |
@@ -55,7 +55,8 @@ The first section is pitched at what exam candidates still get wrong, so it is n
 | **3. Nouns, articles and quantities** | 3.1 One or many? · 3.2 A, an or the? · 3.3 Countable or not? · 3.4 Whose is it? | `plurals`, `articles`, `countable-uncountable`, `possessives` |
 | **4. Small words that matter** | 4.1 When does it happen? · 4.2 Where is it? · 4.3 Which way? · 4.4 Words that go together | `prep-time`, `prep-place`, `prep-movement`, `verb-prep` |
 | **5. Reading for meaning** | 5.1 What is it about? · 5.2 Find the detail · 5.3 Read between the lines · 5.4 A word you do not know | `main-idea`, `detail`, `inference`, `vocab-context` |
-| 6. Checkpoint | A longer mixed test of the whole section | Outline only |
+| **6. Can, must and should** | 6.1 What can you do? · 6.2 Must or mustn't? · 6.3 Good advice · 6.4 Maybe, maybe not | `modal-can`, `modal-must`, `modal-should`, `modal-might` |
+| 7. Checkpoint | A longer mixed test of the whole section | Outline only |
 
 Later sections, outline only: **2. Confident English (B1)**: opinions, experiences, plans, linking ideas. **3. Academic English (B2)**: formal writing, argument, summarising. **4. Advanced English (C1 and above)**: precision, nuance, exam-level tasks.
 
@@ -152,7 +153,7 @@ Learn does not need a new table. Every finished lesson, challenge and review is 
 | What an address may open (route guards, replay rule, the payment gate, the ad) | `src/lib/learn/plan.js`, `src/lib/learn/access.js` |
 | The ad before a new unit | `src/lib/learn/ads.js` (the owner's settings), `src/lib/learn/adBreak.js` (units passed, the countdown), `src/components/learn/AdBreak.jsx`, `api/unlock.js` (`status` carries it) |
 | Lessons that failed to save | `src/lib/learn/pending.js`, and `src/components/learn/useLearnSync.js` (uploads them again) |
-| Lesson text and exercises (one file per unit, loaded when needed) | `src/data/learn/f1.js`, `f2.js`, `f3.js`, `f4.js`, `f5.js`, `index.js` |
+| Lesson text and exercises (one file per unit, loaded when needed) | `src/data/learn/f1.js`, `f2.js`, `f3.js`, `f4.js`, `f5.js`, `f6.js`, `index.js` |
 | Screens: path page, path drawing, lesson player, exercises, result, routes | `src/components/learn/` (`Learn.jsx`, `Path.jsx`, `Runner.jsx`, `Player.jsx`, `Exercise.jsx`, `Teach.jsx`, `Result.jsx`, `index.jsx`) |
 | Today card | `src/components/learn/LearnCard.jsx` |
 | The unlock page (payment) | `src/components/learn/Unlock.jsx`, `src/lib/unlockApi.js`, `api/unlock.js` |
