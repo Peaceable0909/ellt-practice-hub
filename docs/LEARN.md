@@ -23,7 +23,7 @@ This page is the design. The first slice of it is built; the later stages are li
 | **3. Adaptive layer** | Concept scores from recent answers, weak-spot practice, spaced reviews 1, 3 and 7 days after a lesson. | Built |
 | **Content** | Section 1, units 1 to 3 (12 lessons and 3 unit challenges), all written for this app. | Built |
 | Content, rest | Section 1 units 4 to 6; sections 2 to 4. | Outline only, shown as "Coming soon" |
-| **Paying for the units after the first** | Unit 1 free, one payment of $1 (a setting) opens the rest. Off until a payment key is set. | Built, see [PAYMENTS.md](PAYMENTS.md) |
+| **Paying for the units after the first** | Unit 1 free, one payment of $1 (a setting) opens the rest. Off until the owner adds `UNLOCK_ENABLED=true` (a saved key alone does nothing). | Built, see [PAYMENTS.md](PAYMENTS.md) |
 | **Placement** | A short test that puts a new student at the right unit. | Not built. Meanwhile every unit has a *test-out* (below). |
 | **"Use your English"** | A short writing or speaking task at the end of a unit, marked by the existing AI feedback. | Not built |
 | **4. Exams hub** | One *Exams* tab for ELLT and DET, with structured preparation tracks. | Not built |

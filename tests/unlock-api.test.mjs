@@ -16,7 +16,7 @@ let ADA, KOFI, COACH, backend, providers, realFetch, realError
 const saved = {}
 const ENV_KEYS = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'MENTOR_EMAILS', 'STRIPE_SECRET_KEY', 'PAYSTACK_SECRET_KEY', 'FLUTTERWAVE_SECRET_KEY', 'FLUTTERWAVE_SECRET_HASH', 'PAYMENT_PROVIDER', 'STRIPE_WEBHOOK_SECRET', 'UNLOCK_PRICE', 'UNLOCK_CURRENCY', 'UNLOCK_ENABLED', 'SITE_URL']
 function setEnv(over = {}) {
-  const base = { VITE_SUPABASE_URL: URL_BASE, VITE_SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, MENTOR_EMAILS: 'coach@example.com', STRIPE_SECRET_KEY: STRIPE_KEY, STRIPE_WEBHOOK_SECRET: STRIPE_HOOK_SECRET, SITE_URL: 'https://learn.example.org' }
+  const base = { VITE_SUPABASE_URL: URL_BASE, VITE_SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, MENTOR_EMAILS: 'coach@example.com', STRIPE_SECRET_KEY: STRIPE_KEY, STRIPE_WEBHOOK_SECRET: STRIPE_HOOK_SECRET, UNLOCK_ENABLED: 'true', SITE_URL: 'https://learn.example.org' }
   for (const k of ENV_KEYS) { if (!(k in saved)) saved[k] = process.env[k] }
   for (const k of ENV_KEYS) delete process.env[k]
   for (const [k, v] of Object.entries({ ...base, ...over })) { if (v !== undefined) process.env[k] = v }
@@ -70,8 +70,10 @@ const hex32 = who => who.id.replace(/-/g, '')
 
 // ── off by default ───────────────────────────────────────────────────────────
 
-test('payments are off until a provider key AND the service key are set: then the app behaves as if this did not exist', async () => {
+test('payments are off until the owner says yes (UNLOCK_ENABLED=true) AND a provider key AND the service key are set: then the app behaves as if this did not exist', async () => {
   for (const over of [
+    { UNLOCK_ENABLED: undefined },                                      // a key is saved, but nobody has switched payments on
+    { UNLOCK_ENABLED: 'maybe' },                                        // not a yes
     { STRIPE_SECRET_KEY: undefined },                                   // no provider
     { SUPABASE_SERVICE_ROLE_KEY: undefined },                           // nothing to record a payment with
     { STRIPE_SECRET_KEY: 'not-a-key' },                                 // a pasted mistake

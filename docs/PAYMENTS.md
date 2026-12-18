@@ -2,7 +2,7 @@
 
 Unit 1 of the Learn path is free. Every unit after it opens with **one payment of $1** (the price and the currency are settings). The payment is made once, stays on the student's account and works on every device. There is no subscription.
 
-**It is off.** Until you add a payment key (see "Turning it on"), nothing changes for anyone: every unit is open, as before.
+**It is off.** A payment key on its own changes nothing: payments start only when you also add `UNLOCK_ENABLED` with the value `true` (see "Turning it on"). Until then every unit is open, as before. A key can sit in your settings for as long as you like.
 
 ## What is built, and what is not
 
@@ -57,25 +57,25 @@ You set everything in your hosting dashboard (Vercel: Settings, Environment Vari
 | `PAYMENT_PROVIDER` | You | Only if you set more than one key: `stripe`, `paystack` or `flutterwave`. Otherwise the one with a key is used (Stripe first, then Paystack, then Flutterwave) |
 | `UNLOCK_PRICE` | You | A number, default `1`. Whole units of the currency (`1`, `2.5`, `500`). At most 10000 |
 | `UNLOCK_CURRENCY` | You | Three letters, default `USD`. It must be a currency your provider account can take |
-| `UNLOCK_ENABLED` | You | Set to `false` to switch payments off again without removing the key |
+| `UNLOCK_ENABLED` | You | **The switch.** Set it to `true` to switch payments on. Without it payments stay off, even when a key is saved. Set it to `false` (or remove it) to switch them off again without removing the key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase: Project Settings, API | **Required.** This is how a payment is written onto the student's account. Without it payments stay off |
 | `SITE_URL` | You | Your site's address. The provider sends the student back to it |
 
-Payments are on only when a provider key **and** `SUPABASE_SERVICE_ROLE_KEY` are both set (and `UNLOCK_ENABLED` is not `false`). The **Today** tab of the mentor area has an optional line, "Charge for the full course", that says whether they are on, the price, whether it is test mode, and lists anything that looks wrong (a key that does not look like a key, a price that is not a number).
+Payments are on only when `UNLOCK_ENABLED` is `true` **and** a provider key **and** `SUPABASE_SERVICE_ROLE_KEY` are both set. Add `UNLOCK_ENABLED` last, once the rest is saved. The **Today** tab of the mentor area has an optional line, "Charge for the full course", that says whether they are on, the price, whether it is test mode, and lists anything that looks wrong (a key that does not look like a key, a price that is not a number).
 
 ### Stripe, step by step
 
 1. Create a Stripe account and stay in **test mode**.
 2. Developers, API keys: copy the **Secret key** into `STRIPE_SECRET_KEY`.
 3. Developers, Webhooks, *Add endpoint*: the address is `https://YOUR-SITE/api/unlock-webhook`; send the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Copy the endpoint's **Signing secret** into `STRIPE_WEBHOOK_SECRET`.
-4. Redeploy.
+4. Add `UNLOCK_ENABLED` with the value `true`, then redeploy.
 
 ### Paystack, step by step
 
 1. Create a Paystack account and stay on the **test** keys.
 2. Settings, API Keys & Webhooks: copy the **Secret Key** into `PAYSTACK_SECRET_KEY`, and set the **Webhook URL** to `https://YOUR-SITE/api/unlock-webhook`. Paystack signs with your secret key, so there is nothing else to copy.
 3. Set `UNLOCK_CURRENCY` to a currency your Paystack account takes (for example `NGN`) and `UNLOCK_PRICE` in that currency.
-4. Redeploy.
+4. Add `UNLOCK_ENABLED` with the value `true`, then redeploy.
 
 ### Flutterwave, step by step
 
@@ -85,7 +85,7 @@ This uses Flutterwave's **v3** API with the *Secret key* from Settings, API Keys
 2. **Settings, API Keys**: copy the **Secret key** into `FLUTTERWAVE_SECRET_KEY`. Do not copy the Public key or the Encryption key.
 3. **Settings, Webhooks** (optional but worth it): set the **Webhook URL** to `https://YOUR-SITE/api/unlock-webhook`. Invent a **Secret hash**: a long random word of twenty or more letters and numbers. Type it here *and* put the very same word in `FLUTTERWAVE_SECRET_HASH`. Tick the boxes, switch **webhook retries** on, and save. Flutterwave does not sign its notices; it repeats this word in every one, and our server also asks Flutterwave about each payment before it believes it. The test and the live dashboard have their own webhook settings, so do this again when you go live.
 4. Set `UNLOCK_CURRENCY` to a currency your Flutterwave account takes (for example `NGN`) and `UNLOCK_PRICE` in that currency. Flutterwave counts in whole units: `500` is five hundred naira.
-5. Redeploy.
+5. Add `UNLOCK_ENABLED` with the value `true`, then redeploy.
 
 Three things to know. First, Flutterwave may have no record of a payment until the student first tries to pay on its page, so until then the app says "We cannot see a finished payment yet", which is correct. Second, the reference of every payment starts with `ellf_` (you can find it under *Transactions* in the Flutterwave dashboard) and contains the student's private account number, which is how the payment is matched to the right account. Third, Flutterwave payments are compared with the price **as it is now**, not as it was when the student pressed **Unlock** (the notes on a payment could have been written by anyone who has your Flutterwave public key, so they are not believed). Change the price when nobody is in the middle of paying; a student who paid at the old price just before a rise can be opened with **Give full access**.
 
@@ -128,7 +128,7 @@ where id = 'THE-STUDENT-ID';
 
 ## Turning it off
 
-Set `UNLOCK_ENABLED` to `false` (or remove the provider key) and redeploy. Every unit is open for everyone again. Students who paid keep their record, and it counts again if you switch payments back on.
+Set `UNLOCK_ENABLED` to `false` (or remove it, or remove the provider key) and redeploy. Every unit is open for everyone again. Students who paid keep their record, and it counts again if you switch payments back on.
 
 ## This is a soft gate
 

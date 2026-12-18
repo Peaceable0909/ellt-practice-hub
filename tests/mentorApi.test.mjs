@@ -332,9 +332,9 @@ test('giving access is for mentors, with the service key, for a real student, an
 test('whoami says whether payments are on, without a key, and lists what to fix', async () => {
   boot()
   const off = (await read(await call('whoami'))).body.payments
-  assert.deepEqual(off, { enabled: false, provider: null, test: false, price: null, webhook: false, problems: [] })
+  assert.deepEqual(off, { enabled: false, ready: false, provider: null, test: false, price: null, webhook: false, problems: [] })
 
-  boot({ STRIPE_SECRET_KEY: 'sk_test_abcdefgh12345678', UNLOCK_PRICE: '2' })
+  boot({ STRIPE_SECRET_KEY: 'sk_test_abcdefgh12345678', UNLOCK_PRICE: '2', UNLOCK_ENABLED: 'true' })
   const on = (await read(await call('whoami'))).body
   assert.equal(on.payments.enabled, true)
   assert.equal(on.payments.provider, 'stripe')
@@ -343,17 +343,23 @@ test('whoami says whether payments are on, without a key, and lists what to fix'
   assert.equal(on.payments.webhook, false, 'no signing secret yet')
   assert.ok(!JSON.stringify(on).includes('sk_test_abcdefgh12345678'), 'the key itself is never sent')
 
-  boot({ STRIPE_SECRET_KEY: 'sk_live_abcdefgh12345678', SUPABASE_SERVICE_ROLE_KEY: undefined })
+  boot({ STRIPE_SECRET_KEY: 'sk_test_abcdefgh12345678', UNLOCK_ENABLED: undefined })        // a key is saved, nobody has said yes
+  const waiting = (await read(await call('whoami'))).body.payments
+  assert.deepEqual([waiting.enabled, waiting.ready, waiting.provider], [false, true, 'stripe'], 'a saved key is ready, but not on')
+  boot({ STRIPE_SECRET_KEY: 'sk_test_abcdefgh12345678', UNLOCK_ENABLED: 'maybe' })
+  assert.ok((await read(await call('whoami'))).body.payments.problems.some(p => /UNLOCK_ENABLED/.test(p)), 'a switch that is not true or false is named')
+
+  boot({ STRIPE_SECRET_KEY: 'sk_live_abcdefgh12345678', SUPABASE_SERVICE_ROLE_KEY: undefined, UNLOCK_ENABLED: 'true' })
   const stuck = (await read(await call('whoami'))).body.payments
   assert.equal(stuck.enabled, false)
   assert.ok(stuck.problems.some(p => /SUPABASE_SERVICE_ROLE_KEY/.test(p)))
-  boot({ STRIPE_SECRET_KEY: 'oops', UNLOCK_PRICE: 'lots' })
+  boot({ STRIPE_SECRET_KEY: 'oops', UNLOCK_PRICE: 'lots', UNLOCK_ENABLED: 'true' })
   const typos = (await read(await call('whoami'))).body.payments
   assert.ok(typos.problems.some(p => /STRIPE_SECRET_KEY/.test(p)) && typos.problems.some(p => /UNLOCK_PRICE/.test(p)))
 })
 
 test('the roster carries the same payments summary, so the setup screen stays current without a second request', async () => {
-  boot({ PAYSTACK_SECRET_KEY: 'sk_test_abcdefgh12345678', UNLOCK_PRICE: '500', UNLOCK_CURRENCY: 'ngn' })
+  boot({ PAYSTACK_SECRET_KEY: 'sk_test_abcdefgh12345678', UNLOCK_PRICE: '500', UNLOCK_CURRENCY: 'ngn', UNLOCK_ENABLED: 'true' })
   const body = (await read(await call('roster'))).body
   assert.equal(body.meta.payments.enabled, true)
   assert.equal(body.meta.payments.provider, 'paystack')
@@ -364,15 +370,15 @@ test('the roster carries the same payments summary, so the setup screen stays cu
 
 test('the payments summary names Flutterwave, says its notifications still need the secret hash until it is set, and flags a key of the wrong kind', async () => {
   const key = 'FLWSECK_TEST-abcdefgh12345678abcdefgh-X', hash = 'a-long-random-secret-hash-123'
-  boot({ FLUTTERWAVE_SECRET_KEY: key, UNLOCK_PRICE: '500', UNLOCK_CURRENCY: 'ngn' })
+  boot({ FLUTTERWAVE_SECRET_KEY: key, UNLOCK_PRICE: '500', UNLOCK_CURRENCY: 'ngn', UNLOCK_ENABLED: 'true' })
   const first = (await read(await call('whoami'))).body.payments
   assert.deepEqual([first.enabled, first.provider, first.test, first.webhook], [true, 'flutterwave', true, false])
   assert.equal(first.price.currency, 'NGN')
-  boot({ FLUTTERWAVE_SECRET_KEY: key, FLUTTERWAVE_SECRET_HASH: hash })
+  boot({ FLUTTERWAVE_SECRET_KEY: key, FLUTTERWAVE_SECRET_HASH: hash, UNLOCK_ENABLED: 'true' })
   const second = (await read(await call('whoami'))).body
   assert.equal(second.payments.webhook, true)
   assert.ok(!JSON.stringify(second).includes(key) && !JSON.stringify(second).includes(hash), 'neither the key nor the secret hash is ever sent')
-  boot({ FLUTTERWAVE_SECRET_KEY: 'FLWSECK_TEST7a5f3e9c2b1d', FLUTTERWAVE_SECRET_HASH: undefined })      // the encryption key, pasted by mistake
+  boot({ FLUTTERWAVE_SECRET_KEY: 'FLWSECK_TEST7a5f3e9c2b1d', FLUTTERWAVE_SECRET_HASH: undefined, UNLOCK_ENABLED: 'true' })      // the encryption key, pasted by mistake
   const wrong = (await read(await call('whoami'))).body.payments
   assert.equal(wrong.enabled, false)
   assert.ok(wrong.problems.some(p => /FLUTTERWAVE_SECRET_KEY/.test(p)))

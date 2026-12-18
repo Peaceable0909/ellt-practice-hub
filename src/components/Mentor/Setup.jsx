@@ -27,8 +27,11 @@ export default function Setup({ meta }) {
     { on: !!meta.siteSet, title: 'Point email links and the logo at your own address', env: 'SITE_URL',
       how: 'The full address of your site, for example https://practice.yourdomain.com. Until it is set, links in emails use the address you are visiting now (messages) or the original Vercel address (daily reminders). Add it in your hosting dashboard, as a runtime variable and as a build variable.' },
     { on: true, title: 'Add more mentors (optional)', env: 'MENTOR_EMAILS', how: 'A comma-separated list of confirmed email addresses, for example ada@example.com, kofi@example.com. Until you set it, only the original admin address has access.' },
-    { optional: true, on: !!pay?.enabled, title: 'Charge for the full course (optional)', env: 'STRIPE_SECRET_KEY, PAYSTACK_SECRET_KEY or FLUTTERWAVE_SECRET_KEY',
-      how: 'Unit 1 is free; the other units need a one-time payment. Until this is on, every unit is open to everyone. Add the secret key of your payment provider (start with a test key, where no real money moves) in your hosting dashboard, together with SUPABASE_SERVICE_ROLE_KEY, then redeploy. The price is UNLOCK_PRICE (default 1) in UNLOCK_CURRENCY (default USD). Step by step: docs/PAYMENTS.md.',
+    { optional: true, on: !!pay?.enabled, title: 'Charge for the full course (optional)',
+      env: pay?.ready ? 'UNLOCK_ENABLED' : 'UNLOCK_ENABLED, and STRIPE_SECRET_KEY, PAYSTACK_SECRET_KEY or FLUTTERWAVE_SECRET_KEY',
+      how: pay?.ready
+        ? 'A payment key is saved, but payments are switched off, so every unit is open to everyone. To switch them on, add UNLOCK_ENABLED with the value true in your hosting dashboard, then redeploy.'
+        : 'Unit 1 is free; the other units need a one-time payment. Until this is on, every unit is open to everyone. Add the secret key of your payment provider (start with a test key, where no real money moves) in your hosting dashboard, together with SUPABASE_SERVICE_ROLE_KEY and UNLOCK_ENABLED with the value true, then redeploy. The price is UNLOCK_PRICE (default 1) in UNLOCK_CURRENCY (default USD). Step by step: docs/PAYMENTS.md.',
       note: paymentsNote(pay), problems: pay?.problems || [] },
   ]
   const required = items.filter(i => !i.optional)          // an optional line never stops the setup from being "complete"
