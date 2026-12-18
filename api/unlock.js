@@ -14,12 +14,13 @@
 //   checkout  starts a payment: { ok, url, ref }   send the student to `url`
 //   confirm   { ref, transactionId? } after coming back: { ok, unlocked, pending? }   (transactionId: Flutterwave's number for the try)
 //
-// Payments are OFF until a provider key and the Supabase service key are set (src/lib/payments/config.js). Mentors are never
-// charged, and a mentor can open the course for a student (api/mentor.js, action `unlock`).
+// Payments are OFF until the owner switches them on: UNLOCK_ENABLED must be "true", and a provider key and the Supabase service
+// key must be set (src/lib/payments/config.js). A key saved on its own changes nothing. Mentors are never charged, and a mentor
+// can open the course for a student (api/mentor.js, action `unlock`).
 //
 // Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
 //      STRIPE_SECRET_KEY, PAYSTACK_SECRET_KEY or FLUTTERWAVE_SECRET_KEY (PAYMENT_PROVIDER picks one when more than one is set),
-//      UNLOCK_PRICE (default 1), UNLOCK_CURRENCY (default USD), UNLOCK_ENABLED (set to false to switch payments off),
+//      UNLOCK_PRICE (default 1), UNLOCK_CURRENCY (default USD), UNLOCK_ENABLED (set to true to switch payments on),
 //      MENTOR_EMAILS, SITE_URL (where the student is sent back to).
 
 import { paymentConfig } from '../src/lib/payments/config.js'

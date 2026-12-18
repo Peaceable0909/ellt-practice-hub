@@ -167,6 +167,7 @@ function paymentSummary() {
   const c = paymentConfig(process.env)
   return {
     enabled: c.enabled,
+    ready: c.ready,
     provider: c.provider,
     test: c.test,
     price: c.provider ? { amount: c.price.amount, currency: c.price.currency, label: formatPrice(c.price) } : null,

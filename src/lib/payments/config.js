@@ -1,7 +1,9 @@
 // What the server knows about payments, read from its environment (docs/PAYMENTS.md). Pure: pass `process.env`.
 //
-// Payments are OFF unless there is a provider key AND the Supabase service key (which is how a payment is recorded on the
-// student's account). With neither, the app behaves as if this feature did not exist.
+// Payments are OFF unless the owner says yes: UNLOCK_ENABLED is "true", there is a provider key, AND there is the Supabase
+// service key (which is how a payment is recorded on the student's account). Saving a key on its own never switches payments on,
+// so a key can wait in the settings until the owner decides. With any one of the three missing, the app behaves as if this
+// feature did not exist.
 
 export const DEFAULT_PRICE = 1
 export const DEFAULT_CURRENCY = 'USD'
@@ -49,7 +51,8 @@ export const toMajor = (minor, currency) => (ZERO_DECIMAL.has(String(currency ||
 
 /**
  * {
- *   enabled     payments are on: a provider key AND the service key are set, and UNLOCK_ENABLED is not "false"
+ *   enabled     payments are on: UNLOCK_ENABLED is "true", and a provider key AND the service key are set
+ *   ready       a provider key AND the service key are set, so the only thing missing may be UNLOCK_ENABLED = true
  *   provider    'stripe' | 'paystack' | 'flutterwave' | null   which one a new checkout uses
  *   keys        { stripe, paystack, flutterwave }   the keys that look right (an old payment can still be checked with another one)
  *   key         the key of `provider`
@@ -77,7 +80,9 @@ export function paymentConfig(env = {}) {
   const provider = (PROVIDERS.includes(want) && keys[want]) ? want : (PROVIDERS.find(name => keys[name]) || null)
   if (PROVIDERS.includes(want) && !keys[want] && provider) problems.push(`PAYMENT_PROVIDER is ${want} but its key is missing, so ${provider} is used.`)
 
-  const off = /^(false|0|off|no)$/i.test(clean(env.UNLOCK_ENABLED))
+  const rawSwitch = clean(env.UNLOCK_ENABLED)
+  const on = /^(true|1|on|yes)$/i.test(rawSwitch)
+  if (rawSwitch && !on && !/^(false|0|off|no)$/i.test(rawSwitch)) problems.push(`UNLOCK_ENABLED "${rawSwitch.slice(0, 12)}" is not true or false, so payments stay off.`)
   const service = !!clean(env.SUPABASE_SERVICE_ROLE_KEY)
   if (provider && !service) problems.push('Payments also need SUPABASE_SERVICE_ROLE_KEY, which is how a payment is recorded on the student\'s account. Until it is set, payments stay off.')
 
@@ -85,7 +90,8 @@ export function paymentConfig(env = {}) {
   problems.push(...price.problems)
   const key = provider ? keys[provider] : ''
   return {
-    enabled: !!provider && service && !off,
+    enabled: !!provider && service && on,
+    ready: !!provider && service,
     provider,
     keys,
     key,
@@ -93,7 +99,7 @@ export function paymentConfig(env = {}) {
     test: !!provider && KEYS[provider].test.test(key),
     webhookSecret: clean(env.STRIPE_WEBHOOK_SECRET),
     secretHash: clean(env.FLUTTERWAVE_SECRET_HASH),
-    switchedOff: off,
+    switchedOn: on,
     problems,
   }
 }
