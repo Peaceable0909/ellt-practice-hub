@@ -30,6 +30,8 @@
   .row .ico { width: 98px; height: 98px; border-radius: 50%; display: flex; align-items: center; justify-content: center; will-change: transform; }
   .row .ico svg { width: 54px; height: 54px; }
   .row span { font-weight: 900; font-size: 62px; letter-spacing: -0.01em; }
+  .sticker { left: 846px; top: 452px; width: 196px; height: 196px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 0 rgba(19, 31, 36, 0.18); }
+  .sticker span { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 62px; letter-spacing: 0.01em; text-transform: uppercase; color: var(--ink); margin-top: 4px; }
 
   /* Scenes 3 and 4: a real phone, with a camera that pushes in */
   .win { position: absolute; left: 0; top: 560px; width: 1080px; height: 1040px; overflow: hidden;
@@ -73,6 +75,8 @@
 
   /* Scene 6: the way in */
   .wordmark { font-size: 184px; color: #fff; text-align: center; left: 0; width: 1080px; }
+  .subline { left: 0; width: 1080px; display: flex; justify-content: center; align-items: center; gap: 24px; font-weight: 800; font-size: 54px; color: rgba(255, 255, 255, 0.86); }
+  .freepill { display: block; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 50px; letter-spacing: 0.03em; text-transform: uppercase; background: var(--green); color: var(--ink); border-radius: 99px; padding: 5px 28px 9px; will-change: transform; }
   .urlpill { left: 0; width: 1080px; display: flex; justify-content: center; }
   .urlpill span { display: block; background: #fff; color: var(--ink); font-weight: 900; font-size: 50px; letter-spacing: -0.01em; border-radius: 99px; padding: 26px 56px 28px; }
   .hint { left: 0; width: 1080px; display: flex; justify-content: center; align-items: center; gap: 28px; color: #fff; font-weight: 800; font-size: 46px; }
@@ -110,6 +114,7 @@
     <div class="row" id="s2-r1" style="top: 950px"><div class="ico" style="background: var(--purple)"><svg data-icon="book-open" viewBox="0 0 24 24"></svg></div><span>Reading</span></div>
     <div class="row" id="s2-r2" style="top: 1130px"><div class="ico" style="background: var(--amber)"><svg data-icon="pen-line" viewBox="0 0 24 24"></svg></div><span>Writing</span></div>
     <div class="row" id="s2-r3" style="top: 1310px"><div class="ico" style="background: var(--coral)"><svg data-icon="mic" viewBox="0 0 24 24"></svg></div><span>Speaking</span></div>
+    <div class="abs sticker" id="s2-free"><span>Free</span></div>
   </section>
 
   <!-- 3. A short lesson, in the real app -->
@@ -172,7 +177,7 @@
     <img class="abs" id="s6-mascot" src="assets/mascot.webp" style="left: 240px; top: 200px; width: 600px; height: 480px">
     <div class="abs h wordmark" id="s6-word" style="top: 700px"><span>ELLT</span><span style="color: var(--green)">Pulse</span></div>
     <svg class="abs" id="s6-ecg" width="1080" height="120" viewBox="0 0 1080 120" style="left: 0; top: 896px; overflow: visible"><polyline id="s6-ecg-line" fill="none" stroke="#58CC02" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>
-    <div class="abs" id="s6-sub" style="left: 0; width: 1080px; text-align: center; top: 1020px; font-weight: 800; font-size: 54px; color: rgba(255,255,255,0.86)">Free English exam practice</div>
+    <div class="abs subline" id="s6-sub" style="top: 1012px"><b class="freepill" id="s6-free">Free</b><span>English exam practice</span></div>
     <div class="abs urlpill" id="s6-url" style="top: 1150px"><span id="s6-url-text">ellt-practice-hub.vercel.app</span></div>
     <div class="abs hint" id="s6-hint" style="top: 1330px"><img src="assets/app-icon.png" alt=""><span>Add it to your home screen</span></div>
     <div class="abs fine" id="s6-fine" style="top: 1500px">Independent study tool. Not affiliated with Oxford, Cambridge, IELTS, Duolingo or any exam board.</div>
@@ -185,7 +190,11 @@
 <script src="screens/meta.js"></script>
 <script>
 // Every frame of the video is a pure function of the time t (in seconds), so each render is identical.
-const W = 1080, H = 1920, DURATION = 28.2
+const W = 1080, H = 1920
+// The whole timeline, in seconds, lives in these few numbers. T is when each scene's words arrive (just after its wipe has
+// started). The voice-over and every sound are placed from the same numbers (see CUES at the bottom), so a sound cannot drift from its picture.
+const T = { s2: 4.0, s3: 7.5, s4: 13.0, s5: 18.5, s6: 23.5 }
+const DURATION = 29.3
 const $ = id => document.getElementById(id)
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const lerp = (a, b, p) => a + (b - a) * p
@@ -209,7 +218,7 @@ const pts = list => list.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(
 const poly = list => 'polygon(' + list.map(p => `${p[0].toFixed(1)}px ${p[1].toFixed(1)}px`).join(', ') + ')'
 
 // Wipes: the next scene arrives below a moving heartbeat line. Each scene's own clock starts just after its wipe.
-const WIPE = [3.05, 7.05, 12.70, 17.55, 22.75], WD = 0.6
+const WIPE = [T.s2, T.s3, T.s4, T.s5, T.s6].map(t => t - 0.35), WD = 0.6
 function wipeEdge(t) {
   for (let i = 0; i < WIPE.length; i++) {
     if (t >= WIPE[i] && t <= WIPE[i] + WD) {
@@ -222,12 +231,17 @@ function wipeEdge(t) {
 
 // ── Scene 1: the question ─────────────────────────────────────────────────────
 const s1 = { el: $('s1'), ecgLen: 0 }
-const PILL_T = [0.85, 1.6, 2.35]
+const PILL_T = [0.64, 1.42, 2.48]   // each exam name arrives just before the voice says it
+const S1_DRAW = [-0.07, 3.3]        // when the heartbeat line starts drawing, and how long it takes
+// How far along the line each tall spike is (0 to 1), so a sound can be placed on it
+const lineLengths = pts => { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return c }
 {
   const y0 = 1290, line = [[-80, y0]]
   ;[300, 646, 992].forEach(cx => line.push(...ecgAt(cx, y0, 0.5)))
   line.push([W + 80, y0])
   $('s1-ecg-line').setAttribute('points', pts(line)); $('s1-ecg-glow').setAttribute('points', pts(line))
+  const c = lineLengths(line)
+  s1.peaks = [0, 1, 2].map(k => S1_DRAW[0] + S1_DRAW[1] * c[12 * k + 6] / c[c.length - 1])   // point 6 of each beat is the tall spike
 }
 s1.update = t => {
   // The very first picture already shows the question: it is what a feed shows before the video plays
@@ -241,7 +255,7 @@ s1.update = t => {
   }
   const line = $('s1-ecg-line'), glow = $('s1-ecg-glow'), dot = $('s1-ecg-dot')
   if (!s1.ecgLen) s1.ecgLen = line.getTotalLength()
-  const p = seg(t, 0.3, 2.6), L = s1.ecgLen
+  const p = seg(t, S1_DRAW[0], S1_DRAW[1]), L = s1.ecgLen
   for (const el of [line, glow]) { el.style.strokeDasharray = L; el.style.strokeDashoffset = L * (1 - p) }
   const pt = line.getPointAtLength(L * p)
   dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y); dot.style.opacity = p > 0 && p < 1 ? 1 : 0
@@ -250,15 +264,18 @@ s1.update = t => {
 
 // ── Scene 2: four skills ──────────────────────────────────────────────────────
 const s2 = { el: $('s2') }
+const FREE_T = 1.72   // the voice says "free" this many seconds after the scene arrives; the sticker lands with it
 s2.update = t => {
-  const lt = t - 3.40
+  const lt = t - T.s2
   rise($('s2-l1'), lt, 0.0, 0.6, 80)
   rise($('s2-l2'), lt, 0.12, 0.6, 80)
   for (let i = 0; i < 4; i++) {
     const t0 = 0.45 + i * 0.17
     set($('s2-r' + i), { x: (1 - easeBack(seg(lt, t0, 0.55))) * 460, o: easeOut(seg(lt, t0, 0.2)) })
-    set($('s2-r' + i).querySelector('.ico'), { s: 1 + 0.18 * Math.sin(seg(lt, 1.75 + i * 0.3, 0.5) * Math.PI) })
+    set($('s2-r' + i).querySelector('.ico'), { s: 1 + 0.18 * Math.sin(seg(lt, 2.1 + i * 0.25, 0.5) * Math.PI) })
   }
+  const fp = seg(lt, FREE_T, 0.6)
+  set($('s2-free'), { s: easeBack(fp, 2.3), r: -10 + (1 - easeBack(fp, 2.3)) * 24, o: easeOut(seg(lt, FREE_T, 0.08)) })
   set($('s2-blob'), { x: lt * 18, y: -lt * 12 })
 }
 
@@ -312,27 +329,29 @@ function phoneScene(id, cfg) {
 
 // Zoom 2.8 makes the app fill the width of the video, so its text is as big as it is on a real phone.
 // The second number of each camera point (cy) is the part of the app screen (CSS pixels from its top) at the top of the window.
+// Times below are seconds after the scene arrives (A), so moving a scene moves everything in it.
+const A3 = T.s3, A4 = T.s4
 const s3 = phoneScene('s3', {
-  anchor: 7.40, swap: 10.35,
-  states: [{}, { from: 8.95, fade: 0.3 }, { from: 10.22, fade: 0.1 }],
+  anchor: A3, swap: A3 + 2.75,
+  states: [{}, { from: A3 + 1.55, fade: 0.3 }, { from: A3 + 2.62, fade: 0.1 }],
   cam: [
-    { t: 7.4, k: 1.5, cx: 195, cy: -61 }, { t: 8.7, k: 1.5, cx: 195, cy: -58 },
-    { t: 9.6, k: 2.8, cx: 195, cy: 125 }, { t: 10.25, k: 2.8, cx: 195, cy: 128 },
-    { t: 10.95, k: 2.8, cx: 195, cy: 305 }, { t: 13.4, k: 2.8, cx: 195, cy: 312 },
+    { t: A3, k: 1.5, cx: 195, cy: -61 }, { t: A3 + 1.3, k: 1.5, cx: 195, cy: -58 },
+    { t: A3 + 2.0, k: 2.8, cx: 195, cy: 125 }, { t: A3 + 2.65, k: 2.8, cx: 195, cy: 128 },
+    { t: A3 + 3.35, k: 2.8, cx: 195, cy: 305 }, { t: A3 + 6.0, k: 2.8, cx: 195, cy: 312 },
   ],
-  taps: [{ t0: 9.55, t1: 10.08, t2: 10.2, from: { x: 340, y: 530 }, to: { x: SCREEN_META.taps.answer.x, y: SCREEN_META.taps.answer.y } }],
+  taps: [{ t0: A3 + 1.95, t1: A3 + 2.48, t2: A3 + 2.6, from: { x: 340, y: 530 }, to: { x: SCREEN_META.taps.answer.x, y: SCREEN_META.taps.answer.y } }],
 })
 
 const s4 = phoneScene('s4', {
-  anchor: 13.05, swap: 16.05,
-  states: [{}, { from: 13.95, fade: 0.3 }, { from: 14.93, fade: 0.1 }, { from: 16.0, fade: 0.2 }],
+  anchor: A4, swap: A4 + 3.0,
+  states: [{}, { from: A4 + 0.9, fade: 0.3 }, { from: A4 + 1.88, fade: 0.1 }, { from: A4 + 2.95, fade: 0.2 }],
   cam: [
-    { t: 13.05, k: 1.5, cx: 195, cy: -61 }, { t: 13.7, k: 1.5, cx: 195, cy: -58 },
-    { t: 14.4, k: 2.8, cx: 195, cy: 162 }, { t: 14.95, k: 2.8, cx: 195, cy: 165 },
-    { t: 15.55, k: 2.8, cx: 195, cy: 300 }, { t: 15.98, k: 2.8, cx: 195, cy: 302 },
-    { t: 16.5, k: 2.8, cx: 195, cy: 84 }, { t: 18.2, k: 2.8, cx: 195, cy: 90 },
+    { t: A4, k: 1.5, cx: 195, cy: -61 }, { t: A4 + 0.65, k: 1.5, cx: 195, cy: -58 },
+    { t: A4 + 1.35, k: 2.8, cx: 195, cy: 162 }, { t: A4 + 1.9, k: 2.8, cx: 195, cy: 165 },
+    { t: A4 + 2.5, k: 2.8, cx: 195, cy: 300 }, { t: A4 + 2.93, k: 2.8, cx: 195, cy: 302 },
+    { t: A4 + 3.45, k: 2.8, cx: 195, cy: 84 }, { t: A4 + 5.15, k: 2.8, cx: 195, cy: 90 },
   ],
-  taps: [{ t0: 14.3, t1: 14.8, t2: 14.92, from: { x: 340, y: 520 }, to: { x: SCREEN_META.taps.daily.x, y: SCREEN_META.taps.daily.y } }],
+  taps: [{ t0: A4 + 1.25, t1: A4 + 1.75, t2: A4 + 1.87, from: { x: 340, y: 520 }, to: { x: SCREEN_META.taps.daily.x, y: SCREEN_META.taps.daily.y } }],
 })
 
 // ── Scene 5: feedback on writing and speaking ─────────────────────────────────
@@ -344,13 +363,15 @@ const s5 = { el: $('s5') }
   tr.innerHTML = words.map(w => `<span>${w}</span>`).join(' ')
 }
 const SENTENCE = 'I am living here since 2019.', FLAG_FROM = 2, FLAG_TO = 11
+const TYPE_FROM = 0.65, TYPE_LEN = 1.1                  // the sentence types itself between these moments
+const SPEAK_CARD = 1.8, TALK_FROM = 2.3, TALK_TO = 3.65, CHIPS_AT = 3.6   // the speaking card: it arrives as the voice says "speaking"
 const WAVE_H = [38, 62, 46, 80, 58, 92, 70, 44, 66, 84, 52, 74, 40, 60, 88, 54, 72, 48, 82, 64, 42, 76, 56, 90, 50, 68]
 s5.update = t => {
-  const lt = t - 17.90
+  const lt = t - T.s5
   rise($('s5-l1'), lt, 0.0, 0.6, 70); rise($('s5-l2'), lt, 0.1, 0.6, 70); rise($('s5-l3'), lt, 0.2, 0.6, 70)
   // the writing card
   set($('s5-w'), { y: (1 - easeBack(seg(lt, 0.3, 0.6))) * 160, o: easeOut(seg(lt, 0.3, 0.25)) })
-  const n = Math.round(clamp((lt - 0.65) / 1.1) * SENTENCE.length), typed = SENTENCE.slice(0, n)
+  const n = Math.round(clamp((lt - TYPE_FROM) / TYPE_LEN) * SENTENCE.length), typed = SENTENCE.slice(0, n)
   const flag = easeOut(seg(lt, 1.95, 0.3))
   const part = (a, b) => typed.slice(a, b)
   const flagStyle = flag > 0 ? `background: rgba(255,75,75,${0.18 * flag}); box-shadow: 0 6px 0 rgba(255,75,75,${flag}); ` : ''
@@ -358,9 +379,9 @@ s5.update = t => {
   const fb = $('s5-fb'), fp = seg(lt, 2.2, 0.5)
   fb.style.opacity = easeOut(seg(lt, 2.2, 0.25)); fb.style.transform = `translateY(${(1 - easeBack(fp)) * 40}px)`
   // the speaking card
-  set($('s5-s'), { y: (1 - easeBack(seg(lt, 2.1, 0.6))) * 200, o: easeOut(seg(lt, 2.1, 0.25)) })
-  const words = $('s5-tr').children, talking = lt > 2.6 && lt < 3.95
-  for (let i = 0; i < words.length; i++) words[i].style.color = lt > 2.6 + i * 0.105 ? '#131F24' : '#B4BEC4'
+  set($('s5-s'), { y: (1 - easeBack(seg(lt, SPEAK_CARD, 0.6))) * 200, o: easeOut(seg(lt, SPEAK_CARD, 0.25)) })
+  const words = $('s5-tr').children, talking = lt > TALK_FROM && lt < TALK_TO
+  for (let i = 0; i < words.length; i++) words[i].style.color = lt > TALK_FROM + i * 0.105 ? '#131F24' : '#B4BEC4'
   const bars = $('s5-wave').children
   for (let i = 0; i < bars.length; i++) {
     const amp = talking ? 0.35 + 0.65 * Math.abs(Math.sin(lt * 7 + i * 0.9)) : 0.16
@@ -368,27 +389,35 @@ s5.update = t => {
   }
   const rings = document.querySelectorAll('.mic i')
   rings.forEach((r, i) => { const p = talking ? ((lt * 1.1 + i * 0.5) % 1) : 0; r.style.opacity = talking ? 0.7 * (1 - p) : 0; r.style.transform = `scale(${1 + p * 0.55})` })
-  for (let i = 0; i < 3; i++) set($('s5-c' + i), { y: (1 - easeBack(seg(lt, 3.9 + i * 0.13, 0.45))) * 30, o: easeOut(seg(lt, 3.9 + i * 0.13, 0.2)) })
+  for (let i = 0; i < 3; i++) set($('s5-c' + i), { y: (1 - easeBack(seg(lt, CHIPS_AT + i * 0.13, 0.45))) * 30, o: easeOut(seg(lt, CHIPS_AT + i * 0.13, 0.2)) })
   set($('s5-blob'), { x: -lt * 14, y: -lt * 10 })
 }
 
 // ── Scene 6: the way in ───────────────────────────────────────────────────────
 const s6 = { el: $('s6') }
+const S6_ECG = [0.9, 0.9]   // the small heartbeat line under the name draws between these moments (after arrival, and how long)
+const S6_FREE = 2.05, S6_URL = 3.05, S6_HINT = 3.55, S6_FINE = 4.2, S6_HOME = 3.9   // S6_HOME: when the voice says "home screen"
 {
   const y = 56, line = [[60, y], ...ecgAt(540, y, 0.3).slice(1, -1), [1020, y]]
   $('s6-ecg-line').setAttribute('points', pts(line))
+  // The line draws with an ease, so find the moment it reaches its tall spike (point 5): that is where the name's last word is spoken
+  const c = lineLengths(line), f = c[5] / c[c.length - 1]
+  let lo = 0, hi = 1
+  for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (easeInOut(mid) < f) lo = mid; else hi = mid }
+  s6.peak = T.s6 + S6_ECG[0] + S6_ECG[1] * lo
 }
 s6.update = t => {
-  const lt = t - 23.10
+  const lt = t - T.s6
   const mp = seg(lt, 0.05, 0.75)
   set($('s6-mascot'), { y: (1 - easeBack(mp, 2.1)) * 260 + (lt > 0.9 ? Math.sin((lt - 0.9) * 2.6) * 9 : 0), s: 0.55 + 0.45 * easeBack(mp, 2.1), o: easeOut(seg(lt, 0.05, 0.25)) })
   rise($('s6-word'), lt, 0.5, 0.6, 70)
-  const line = $('s6-ecg-line'), L = line.getTotalLength(), p = easeInOut(seg(lt, 1.0, 0.9))
+  const line = $('s6-ecg-line'), L = line.getTotalLength(), p = easeInOut(seg(lt, S6_ECG[0], S6_ECG[1]))
   line.style.strokeDasharray = L; line.style.strokeDashoffset = L * (1 - p)
-  rise($('s6-sub'), lt, 1.25, 0.5, 40)
-  set($('s6-url'), { y: (1 - easeBack(seg(lt, 1.55, 0.55))) * 70 + 0, s: 1 + 0.035 * Math.sin(seg(lt, 2.6, 0.7) * Math.PI), o: easeOut(seg(lt, 1.55, 0.2)) })
-  rise($('s6-hint'), lt, 2.1, 0.55, 50)
-  set($('s6-fine'), { o: easeOut(seg(lt, 2.7, 0.6)) })
+  rise($('s6-sub'), lt, S6_FREE, 0.5, 40)
+  set($('s6-free'), { s: 0.35 + 0.65 * easeBack(seg(lt, S6_FREE, 0.55), 2.6), o: easeOut(seg(lt, S6_FREE, 0.1)) })
+  set($('s6-url'), { y: (1 - easeBack(seg(lt, S6_URL, 0.55))) * 70 + 0, s: 1 + 0.035 * Math.sin(seg(lt, S6_URL + 1.05, 0.7) * Math.PI), o: easeOut(seg(lt, S6_URL, 0.2)) })
+  rise($('s6-hint'), lt, S6_HINT, 0.55, 50)
+  set($('s6-fine'), { o: easeOut(seg(lt, S6_FINE, 0.6)) })
   set($('s6-blob'), { s: 1 + 0.04 * Math.sin(lt * 1.3) })
 }
 
@@ -412,7 +441,44 @@ window.seek = t => {
 // Show every scene once so the page can measure the lines, then go to the start
 SCENES.forEach(sc => { sc.el.style.display = 'block' }); s1.update(0.2); s1.ecgLen = $('s1-ecg-line').getTotalLength(); SCENES.forEach(sc => { sc.on = undefined })
 window.seek(0)
-window.VIDEO = { duration: DURATION, fps: 30 }
+
+// ── Cues: when each sound happens ─────────────────────────────────────────────
+// Worked out from the same numbers as the pictures. `node render.cjs --cues` writes them to out/cues.json, and audio/build.py
+// turns them into sound, so a sound cannot drift away from the picture it belongs to.
+const CUES = []
+const cue = (t, kind, o) => CUES.push(Object.assign({ t: Math.round(t * 1000) / 1000, kind }, o || {}))
+cue(0, 'start')
+WIPE.forEach((w, i) => { cue(w, 'wipe', { n: i }); cue(w + 0.35, 'arrive', { scene: i + 2 }) })
+// 1  the three exam names, on the tall spikes of the heartbeat line
+s1.peaks.forEach((t, k) => cue(t, 'beat', { scene: 1, k }))
+// 2  four skills, then the FREE sticker
+for (let i = 0; i < 4; i++) cue(T.s2 + 0.45 + i * 0.17 + 0.1, 'row', { i })
+cue(T.s2 + FREE_T, 'stamp', { scene: 2 })
+// 3  a lesson
+cue(A3 + 1.55, 'swish'); cue(A3 + 2.48, 'tap'); cue(A3 + 2.62, 'correct'); cue(A3 + 2.75 + 0.26, 'pop')
+// 4  the Daily 5
+cue(A4 + 0.9, 'swish'); cue(A4 + 1.75, 'tap'); cue(A4 + 1.88, 'correct'); cue(A4 + 2.95, 'result'); cue(A4 + 3.0 + 0.26, 'pop')
+// 5  feedback on writing and speaking
+cue(T.s5 + 0.3, 'swish')
+for (let k = 1; k <= SENTENCE.length; k++) if (SENTENCE[k - 1] !== ' ') cue(T.s5 + TYPE_FROM + TYPE_LEN * (k - 0.5) / SENTENCE.length, 'key')
+cue(T.s5 + 1.95, 'flag'); cue(T.s5 + 2.2, 'feedback')
+cue(T.s5 + SPEAK_CARD, 'swish'); cue(T.s5 + TALK_FROM, 'mic')
+for (let i = 0; i < 3; i++) cue(T.s5 + CHIPS_AT + i * 0.13 + 0.08, 'chip', { i })
+// 6  the way in
+cue(T.s6 + 0.12, 'mascot'); cue(T.s6 + 0.5, 'logo'); cue(s6.peak, 'beat', { scene: 6, k: 3 })
+cue(T.s6 + S6_FREE, 'stamp', { scene: 6 }); cue(T.s6 + S6_URL + 0.1, 'pop'); cue(T.s6 + S6_HINT + 0.1, 'ding')
+cue(DURATION, 'end')
+// The voice-over. `sync` places a line so that one of its words starts exactly on the cue.
+cue(0.12, 'vo', { line: 'hook' })
+cue(T.s2 + 0.15, 'vo', { line: 'skills' })
+cue(T.s3 + 0.15, 'vo', { line: 'short' }); cue(A3 + 2.95, 'vo', { line: 'reason' })
+cue(T.s4 + 0.15, 'vo', { line: 'daily' }); cue(A4 + 3.2, 'vo', { line: 'share' })
+cue(T.s5 + 0.1, 'vo', { line: 'ai' })
+cue(s6.peak, 'vo', { line: 'brand', sync: 'pulse' })
+cue(T.s6 + S6_FREE, 'vo', { line: 'free' }); cue(T.s6 + S6_HOME, 'vo', { line: 'home' })
+CUES.sort((a, b) => a.t - b.t)
+
+window.VIDEO = { duration: DURATION, fps: 30, cues: CUES }
 </script>
 </body>
 </html>

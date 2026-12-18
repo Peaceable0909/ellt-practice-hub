@@ -1,0 +1,18 @@
+{
+  "note": "The words of the voice-over. 'text' is what the voice is given (letters are spaced out and IELTS is spelled the way it sounds so it is read right); 'say' is what it means to a reader. Change a line, run tts.py, and the video follows.",
+  "voice": "af_heart",
+  "lang": "en-us",
+  "speed": 0.97,
+  "lines": [
+    { "id": "hook",   "say": "Preparing for IELTS, ELLT or DET?",       "text": "Preparing for eye-elts, E L L T, or D E T?", "speed": 1.0 },
+    { "id": "skills", "say": "Practise all four skills, for free.",     "text": "Practise all four skills, for free." },
+    { "id": "short",  "say": "Short lessons.",                          "text": "Short lessons." },
+    { "id": "reason", "say": "A reason after every answer.",            "text": "A reason after every answer." },
+    { "id": "daily",  "say": "Try today's Daily 5.",                    "text": "Try today's Daily 5." },
+    { "id": "share",  "say": "Share your score on WhatsApp.",           "text": "Share your score on WhatsApp." },
+    { "id": "ai",     "say": "Get AI feedback on your writing and speaking.", "text": "Get AI feedback on your writing and speaking." },
+    { "id": "brand",  "say": "ELLTPulse.",                              "text": "E L L T Pulse." },
+    { "id": "free",   "say": "Free English exam practice.",             "text": "Free English exam practice." },
+    { "id": "home",   "say": "Add it to your home screen.",             "text": "Add it to your home screen." }
+  ]
+}

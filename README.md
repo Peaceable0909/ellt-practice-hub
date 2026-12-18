@@ -60,7 +60,7 @@ Each student builds a **buddy** at `/profile` (husky, cat, bear or bunny, with f
 
 ## Promo video (not part of the site)
 
-`marketing/video/` makes a 28-second vertical video about ELLTPulse for WhatsApp Status, TikTok, Reels and Shorts, from the app's real screens, colours, fonts and mascot. It renders to an MP4 in about a minute, so a new web address or new words take one command; it is not built or deployed with the site. How it works and how to change it: [marketing/video/README.md](marketing/video/README.md).
+`marketing/video/` makes a 29-second vertical video about ELLTPulse for WhatsApp Status, TikTok, Reels and Shorts, from the app's real screens, colours, fonts and mascot, with a voice-over, music and sound effects (all made on the computer, nothing to license), and a second copy without the voice for recording your own. It renders to an MP4 in about a minute, so a new web address or new words take one command; it is not built or deployed with the site. How it works and how to change it: [marketing/video/README.md](marketing/video/README.md).
 
 ## Mentor tools
 

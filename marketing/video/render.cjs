@@ -1,9 +1,14 @@
 // Renders the promo video: every frame of video.html is drawn by headless Chromium, then ffmpeg joins them into an MP4.
 //
 //   node marketing/video/render.cjs                      the whole video  ->  marketing/video/out/elltpulse-promo-9x16.mp4
+//   node marketing/video/render.cjs --cues               only work out when each sound happens  ->  out/cues.json  (instant)
 //   node marketing/video/render.cjs --stills=1.2,4.5     only these moments (seconds), as pictures in out/stills/
 //   node marketing/video/render.cjs --url=my.site.com    change the web address shown on the last screen
 //   node marketing/video/render.cjs --from=8 --to=14     only render this part (for checking; the MP4 then has just that part)
+//
+// Sound: run `--cues` and then `python3 audio/build.py` first. If out/audio/mix-voice.wav and out/audio/mix-no-voice.wav exist,
+// the video comes out twice, with the voice-over (elltpulse-promo-9x16.mp4) and without it (elltpulse-promo-9x16-no-voice.mp4,
+// for recording your own voice). With no sound files the video is silent.
 //
 // Needs Node, ffmpeg and Playwright with Chromium (all there in the cloud session). No account, no network.
 
@@ -15,6 +20,7 @@ const { execFileSync } = require('child_process')
 
 const root = __dirname
 const arg = name => { const a = process.argv.find(x => x.startsWith('--' + name + '=')); return a ? a.slice(name.length + 3) : null }
+const flag = name => process.argv.includes('--' + name)
 const FPS = 30
 const OUT = path.join(root, 'out')
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' }
@@ -46,10 +52,16 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applica
     await document.fonts.ready
     await Promise.all([...document.images].map(i => i.decode().catch(() => {})))
   })
-  const duration = await page.evaluate(() => window.VIDEO.duration)
+  const info = await page.evaluate(() => window.VIDEO)
+  const duration = info.duration
 
   const stills = arg('stills')
-  if (stills) {
+  if (flag('cues')) {
+    fs.mkdirSync(OUT, { recursive: true })
+    const file = path.join(OUT, 'cues.json')
+    fs.writeFileSync(file, JSON.stringify(info, null, 1))
+    console.log(`${info.cues.length} cues for a ${duration} s video written to ${file}`)
+  } else if (stills) {
     const dir = path.join(OUT, 'stills')
     fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true })
     for (const s of stills.split(',').map(Number)) {
@@ -68,19 +80,45 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applica
       await page.screenshot({ path: path.join(dir, String(f - first).padStart(5, '0') + '.png') })
       if ((f - first) % 60 === 0) console.log(`frame ${f - first} of ${last - first}  (${((Date.now() - started) / 1000).toFixed(0)} s)`)
     }
-    const file = path.join(OUT, arg('name') || 'elltpulse-promo-9x16.mp4')
+    // The pictures first, once (the slow part) ...
+    const picture = path.join(OUT, '.picture.mp4')
     execFileSync('ffmpeg', [
       '-y', '-loglevel', 'error',
       '-framerate', String(FPS), '-i', path.join(dir, '%05d.png'),
-      '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100',
-      '-shortest',
       '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
       '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-profile:v', 'high', '-level', '4.1',
       '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
-      '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart',
-      file,
+      '-an', picture,
     ])
-    console.log('video written to', file, `(${(fs.statSync(file).size / 1e6).toFixed(1)} MB)`)
+    // ... then each sound track on top, without touching the pictures again
+    const name = arg('name') || 'elltpulse-promo-9x16.mp4'
+    const versions = [
+      { file: name, audio: path.join(OUT, 'audio', 'mix-voice.wav') },
+      { file: name.replace(/\.mp4$/, '') + '-no-voice.mp4', audio: path.join(OUT, 'audio', 'mix-no-voice.wav') },
+    ]
+    let any = false
+    for (const v of versions) {
+      if (!fs.existsSync(v.audio)) continue
+      any = true
+      const file = path.join(OUT, v.file)
+      execFileSync('ffmpeg', [
+        '-y', '-loglevel', 'error', '-i', picture,
+        '-ss', String(from), '-t', String(to - from), '-i', v.audio,
+        '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
+        '-shortest', '-movflags', '+faststart', file,
+      ])
+      console.log('video written to', file, `(${(fs.statSync(file).size / 1e6).toFixed(1)} MB)`)
+    }
+    if (!any) {
+      const file = path.join(OUT, name)
+      execFileSync('ffmpeg', [
+        '-y', '-loglevel', 'error', '-i', picture,
+        '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000',
+        '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '96k', '-shortest', '-movflags', '+faststart', file,
+      ])
+      console.log('video written to', file, `(${(fs.statSync(file).size / 1e6).toFixed(1)} MB) with no sound (see audio/README in the folder README)`)
+    }
+    fs.rmSync(picture, { force: true })
   }
 
   if (problems.length) console.log('PROBLEMS:\n' + problems.join('\n'))
