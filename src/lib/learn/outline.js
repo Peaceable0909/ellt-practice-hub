@@ -22,6 +22,10 @@ export const CONCEPTS = Object.freeze({
   'prep-place':            { label: 'At, in and on for place',          lesson: 'f4-l2' },
   'prep-movement':         { label: 'Prepositions of movement',         lesson: 'f4-l3' },
   'verb-prep':             { label: 'Words that take a preposition',    lesson: 'f4-l4' },
+  'main-idea':             { label: 'The main idea of a text',          lesson: 'f5-l1' },
+  'detail':                { label: 'Finding the detail',               lesson: 'f5-l2' },
+  'inference':             { label: 'Reading between the lines',        lesson: 'f5-l3' },
+  'vocab-context':         { label: 'Word meaning from context',        lesson: 'f5-l4' },
 })
 
 const challenge = id => ({ id, minutes: 5 })
@@ -71,7 +75,16 @@ export const SECTIONS = Object.freeze([
         ],
         challenge: challenge('f4-c'),
       },
-      { id: 'f5', title: 'Reading for meaning',     blurb: 'Find the main idea, pick out details and work out what the writer means.', soon: true },
+      {
+        id: 'f5', title: 'Reading for meaning', blurb: 'Find the main idea, pick out details and work out what the writer means.',
+        lessons: [
+          { id: 'f5-l1', title: 'What is it about?',      minutes: 7, concept: 'main-idea' },
+          { id: 'f5-l2', title: 'Find the detail',        minutes: 7, concept: 'detail' },
+          { id: 'f5-l3', title: 'Read between the lines', minutes: 7, concept: 'inference' },
+          { id: 'f5-l4', title: 'A word you do not know', minutes: 6, concept: 'vocab-context' },
+        ],
+        challenge: challenge('f5-c'),
+      },
       { id: 'f6', title: 'Checkpoint',              blurb: 'A longer mixed test of the whole section.', soon: true },
     ],
   },
