@@ -1,2 +1,4 @@
 # rendered pictures and videos: make them again with render.cjs
 out/
+# Python leftovers
+__pycache__/
