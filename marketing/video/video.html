@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080">
+<title>ELLTPulse promo video (9:16)</title>
+<style>
+  @font-face { font-family: 'Fredoka'; font-weight: 700; src: url('node_modules/@fontsource/fredoka/files/fredoka-latin-700-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Nunito'; font-weight: 700; src: url('node_modules/@fontsource/nunito/files/nunito-latin-700-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Nunito'; font-weight: 800; src: url('node_modules/@fontsource/nunito/files/nunito-latin-800-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Nunito'; font-weight: 900; src: url('node_modules/@fontsource/nunito/files/nunito-latin-900-normal.woff2') format('woff2'); }
+
+  :root { --ink: #131F24; --green: #58CC02; --blue: #1CB0F6; --purple: #CE82FF; --amber: #FF9600; --coral: #FF4B4B; --paper: #F4F6F8; --muted: #6B7A83; }
+  * { box-sizing: border-box; margin: 0; padding: 0; animation: none !important; transition: none !important; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); font-family: 'Nunito', system-ui, sans-serif; color: var(--ink); }
+  .scene { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; overflow: hidden; display: none; }
+  .abs { position: absolute; white-space: nowrap; will-change: transform, opacity; }
+  .h { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; line-height: 1; letter-spacing: -0.01em; }
+  .eyebrow { font-weight: 900; font-size: 38px; letter-spacing: 0.16em; text-transform: uppercase; }
+  .blob { position: absolute; border-radius: 50%; will-change: transform; }
+  svg { display: block; }
+  .ico svg { width: 52px; height: 52px; fill: none; stroke: #fff; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Scene 1: the question */
+  .pill { height: 240px; line-height: 244px; padding: 0 66px; border-radius: 120px; font-size: 186px; color: var(--ink); }
+
+  /* Scene 2: four skills */
+  .row { position: absolute; left: 96px; width: 888px; height: 152px; border-radius: 76px; background: #fff; display: flex; align-items: center; gap: 34px; padding: 0 28px; will-change: transform, opacity; box-shadow: 0 8px 0 rgba(19, 31, 36, 0.16); }
+  .row .ico { width: 98px; height: 98px; border-radius: 50%; display: flex; align-items: center; justify-content: center; will-change: transform; }
+  .row .ico svg { width: 54px; height: 54px; }
+  .row span { font-weight: 900; font-size: 62px; letter-spacing: -0.01em; }
+
+  /* Scenes 3 and 4: a real phone, with a camera that pushes in */
+  .win { position: absolute; left: 0; top: 560px; width: 1080px; height: 1040px; overflow: hidden;
+         -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 56px, #000 calc(100% - 130px), transparent 100%);
+         mask-image: linear-gradient(180deg, transparent 0, #000 56px, #000 calc(100% - 130px), transparent 100%); }
+  .phone { position: absolute; left: 0; top: 0; width: 418px; height: 872px; padding: 14px; border-radius: 54px; background: #0B1114; transform-origin: 0 0;
+           box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.10) inset, 0 40px 80px rgba(0, 0, 0, 0.30); will-change: transform; }
+  .screen { position: relative; width: 390px; height: 844px; border-radius: 40px; overflow: hidden; background: var(--paper); }
+  .shot { position: absolute; left: 0; top: 0; width: 390px; height: 844px; }
+  .hole { position: absolute; left: 202px; top: 22px; width: 14px; height: 14px; border-radius: 50%; background: #0B1114; }
+  .finger { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(19, 31, 36, 0.20); border: 3px solid rgba(19, 31, 36, 0.40); opacity: 0; will-change: transform, opacity; }
+  .ring { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 5px solid rgba(88, 204, 2, 0.85); opacity: 0; will-change: transform, opacity; }
+
+  .cap { position: absolute; left: 80px; top: 222px; will-change: transform, opacity; }
+  .cap .h { color: var(--ink); font-size: 126px; }
+  .cap .sub { margin-top: 22px; font-weight: 800; font-size: 50px; line-height: 1.15; color: var(--ink); opacity: 0.82; }
+
+  /* Scene 5: feedback */
+  .card { position: absolute; left: 80px; width: 920px; background: #fff; border-radius: 56px; padding: 44px 48px; box-shadow: 0 10px 0 rgba(19, 31, 36, 0.16); will-change: transform, opacity; }
+  .label { font-weight: 900; font-size: 30px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  #s5-text { margin-top: 22px; font-weight: 800; font-size: 58px; line-height: 1.2; white-space: nowrap; min-height: 70px; }
+  #s5-text u { text-decoration: none; border-radius: 10px; padding: 0 4px; margin: 0 -4px; }
+  .caret { display: inline-block; width: 5px; height: 56px; margin-left: 4px; background: var(--ink); vertical-align: -8px; }
+  #s5-fb { margin-top: 28px; border-radius: 36px; padding: 28px 34px 30px; background: rgba(88, 204, 2, 0.15); border: 4px solid rgba(88, 204, 2, 0.55); }
+  .tag { display: inline-block; font-weight: 900; font-size: 28px; letter-spacing: 0.08em; text-transform: uppercase; background: var(--purple); color: var(--ink); border-radius: 99px; padding: 6px 20px 7px; }
+  #s5-fb p { margin-top: 16px; font-weight: 700; font-size: 44px; line-height: 1.25; white-space: normal; }
+  #s5-fb b { font-weight: 900; color: #2E7D00; }
+  .microw { display: flex; align-items: center; gap: 28px; height: 124px; }
+  .mic { position: relative; width: 112px; height: 112px; flex: none; }
+  .mic i { position: absolute; inset: 0; border-radius: 50%; border: 5px solid rgba(88, 204, 2, 0.6); will-change: transform, opacity; }
+  .mic b { position: absolute; inset: 0; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; }
+  .mic svg { width: 54px; height: 54px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .wave { display: flex; align-items: center; gap: 9px; height: 124px; }
+  .wave i { display: block; width: 14px; border-radius: 7px; background: var(--green); will-change: height, opacity; }
+  #s5-tr { margin-top: 18px; font-weight: 800; font-size: 46px; line-height: 1.25; white-space: normal; }
+  #s5-tr span { color: #B4BEC4; }
+  .chips { margin-top: 24px; display: flex; gap: 14px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; font-weight: 900; font-size: 32px; border-radius: 99px; padding: 9px 22px 10px; background: rgba(88, 204, 2, 0.16); color: #2E7D00; will-change: transform, opacity; }
+  .chip svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+  .chip.tip { background: rgba(255, 150, 0, 0.18); color: #A35A00; }
+
+  /* Scene 6: the way in */
+  .wordmark { font-size: 184px; color: #fff; text-align: center; left: 0; width: 1080px; }
+  .urlpill { left: 0; width: 1080px; display: flex; justify-content: center; }
+  .urlpill span { display: block; background: #fff; color: var(--ink); font-weight: 900; font-size: 50px; letter-spacing: -0.01em; border-radius: 99px; padding: 26px 56px 28px; }
+  .hint { left: 0; width: 1080px; display: flex; justify-content: center; align-items: center; gap: 28px; color: #fff; font-weight: 800; font-size: 46px; }
+  .hint img { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35); }
+  .fine { left: 120px; width: 840px; text-align: center; white-space: normal; font-weight: 700; font-size: 29px; line-height: 1.35; color: rgba(255, 255, 255, 0.58); }
+
+  #wipe { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; z-index: 50; pointer-events: none; display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 1. The question -->
+  <section class="scene" id="s1" style="background: var(--ink)">
+    <div class="blob" id="s1-blob" style="width: 980px; height: 980px; left: 420px; top: 1180px; background: var(--blue); opacity: 0.11"></div>
+    <div class="abs eyebrow" id="s1-eyebrow" style="left: 80px; top: 330px; color: var(--green)">Free English exam practice</div>
+    <div class="abs h" id="s1-l1" style="left: 80px; top: 410px; font-size: 198px; color: #fff">Preparing</div>
+    <div class="abs h" id="s1-l2" style="left: 80px; top: 606px; font-size: 198px; color: #fff">for your</div>
+    <div class="abs h pill" id="s1-p0" style="left: 80px; top: 850px; background: var(--blue)">IELTS</div>
+    <div class="abs h pill" id="s1-p1" style="left: 80px; top: 850px; background: var(--green)">ELLT</div>
+    <div class="abs h pill" id="s1-p2" style="left: 80px; top: 850px; background: var(--purple)">DET</div>
+    <svg class="abs" id="s1-ecg" width="1080" height="1920" viewBox="0 0 1080 1920" style="left: 0; top: 0; overflow: visible">
+      <polyline id="s1-ecg-glow" fill="none" stroke="#58CC02" stroke-opacity="0.22" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"></polyline>
+      <polyline id="s1-ecg-line" fill="none" stroke="#58CC02" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"></polyline>
+      <circle id="s1-ecg-dot" r="19" fill="#fff"></circle>
+    </svg>
+  </section>
+
+  <!-- 2. Four skills -->
+  <section class="scene" id="s2" style="background: var(--green)">
+    <div class="blob" id="s2-blob" style="width: 900px; height: 900px; left: -340px; top: 1250px; background: #fff; opacity: 0.12"></div>
+    <div class="abs h" id="s2-l1" style="left: 80px; top: 300px; font-size: 164px">Practise all</div>
+    <div class="abs h" id="s2-l2" style="left: 80px; top: 476px; font-size: 164px">four skills.</div>
+    <div class="row" id="s2-r0" style="top: 770px"><div class="ico" style="background: var(--blue)"><svg data-icon="headphones" viewBox="0 0 24 24"></svg></div><span>Listening</span></div>
+    <div class="row" id="s2-r1" style="top: 950px"><div class="ico" style="background: var(--purple)"><svg data-icon="book-open" viewBox="0 0 24 24"></svg></div><span>Reading</span></div>
+    <div class="row" id="s2-r2" style="top: 1130px"><div class="ico" style="background: var(--amber)"><svg data-icon="pen-line" viewBox="0 0 24 24"></svg></div><span>Writing</span></div>
+    <div class="row" id="s2-r3" style="top: 1310px"><div class="ico" style="background: var(--coral)"><svg data-icon="mic" viewBox="0 0 24 24"></svg></div><span>Speaking</span></div>
+  </section>
+
+  <!-- 3. A short lesson, in the real app -->
+  <section class="scene" id="s3" style="background: var(--blue)">
+    <div class="blob" id="s3-blob" style="width: 940px; height: 940px; left: 560px; top: -380px; background: #fff; opacity: 0.14"></div>
+    <div class="cap" id="s3-capA"><div class="h">Short<br>lessons.</div></div>
+    <div class="cap" id="s3-capB"><div class="h" style="font-size: 116px">A reason after<br>every answer.</div></div>
+    <div class="win" id="s3-win"><div class="phone" id="s3-phone"><div class="screen">
+      <img class="shot" id="s3-i0" src="screens/lesson-rule.jpg">
+      <img class="shot" id="s3-i1" src="screens/lesson-q.jpg">
+      <img class="shot" id="s3-i2" src="screens/lesson-right.jpg">
+      <div class="ring" id="s3-ring"></div><div class="finger" id="s3-finger"></div>
+      <div class="hole"></div>
+    </div></div></div>
+  </section>
+
+  <!-- 4. The Daily 5 -->
+  <section class="scene" id="s4" style="background: var(--purple)">
+    <div class="blob" id="s4-blob" style="width: 900px; height: 900px; left: -380px; top: -300px; background: #fff; opacity: 0.16"></div>
+    <div class="cap" id="s4-capA"><div class="h" style="font-size: 112px">Try today's<br>Daily 5.</div><div class="sub">Five quick questions. No account.</div></div>
+    <div class="cap" id="s4-capB"><div class="h" style="font-size: 112px">Share your<br>score.</div><div class="sub">Straight to WhatsApp.</div></div>
+    <div class="win" id="s4-win"><div class="phone" id="s4-phone"><div class="screen">
+      <img class="shot" id="s4-i0" src="screens/daily-intro.jpg">
+      <img class="shot" id="s4-i1" src="screens/daily-q.jpg">
+      <img class="shot" id="s4-i2" src="screens/daily-right.jpg">
+      <img class="shot" id="s4-i3" src="screens/daily-result.jpg">
+      <div class="ring" id="s4-ring"></div><div class="finger" id="s4-finger"></div>
+      <div class="hole"></div>
+    </div></div></div>
+  </section>
+
+  <!-- 5. Feedback on writing and speaking -->
+  <section class="scene" id="s5" style="background: var(--amber)">
+    <div class="blob" id="s5-blob" style="width: 960px; height: 960px; left: 600px; top: 1300px; background: #fff; opacity: 0.14"></div>
+    <div class="abs h" id="s5-l1" style="left: 80px; top: 222px; font-size: 110px">AI feedback</div>
+    <div class="abs h" id="s5-l2" style="left: 80px; top: 332px; font-size: 110px">on your writing</div>
+    <div class="abs h" id="s5-l3" style="left: 80px; top: 442px; font-size: 110px">and speaking.</div>
+    <div class="card" id="s5-w" style="top: 640px">
+      <div class="label">Your answer</div>
+      <div id="s5-text"></div>
+      <div id="s5-fb"><span class="tag">Grammar</span><p>Use the present perfect with &ldquo;since&rdquo;: <b>I have lived here since 2019.</b></p></div>
+    </div>
+    <div class="card" id="s5-s" style="top: 1160px; padding-bottom: 40px">
+      <div class="microw">
+        <div class="mic"><i></i><i></i><b><svg data-icon="mic" viewBox="0 0 24 24"></svg></b></div>
+        <div class="wave" id="s5-wave"></div>
+      </div>
+      <div id="s5-tr"></div>
+      <div class="chips">
+        <span class="chip" id="s5-c0"><svg data-icon="check" viewBox="0 0 24 24"></svg>Clear</span>
+        <span class="chip" id="s5-c1"><svg data-icon="check" viewBox="0 0 24 24"></svg>Good pace</span>
+        <span class="chip tip" id="s5-c2">Tip: add an example</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. The way in -->
+  <section class="scene" id="s6" style="background: var(--ink)">
+    <div class="blob" id="s6-blob" style="width: 1100px; height: 1100px; left: -10px; top: 80px; background: var(--green); opacity: 0.10"></div>
+    <img class="abs" id="s6-mascot" src="assets/mascot.webp" style="left: 240px; top: 200px; width: 600px; height: 480px">
+    <div class="abs h wordmark" id="s6-word" style="top: 700px"><span>ELLT</span><span style="color: var(--green)">Pulse</span></div>
+    <svg class="abs" id="s6-ecg" width="1080" height="120" viewBox="0 0 1080 120" style="left: 0; top: 896px; overflow: visible"><polyline id="s6-ecg-line" fill="none" stroke="#58CC02" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>
+    <div class="abs" id="s6-sub" style="left: 0; width: 1080px; text-align: center; top: 1020px; font-weight: 800; font-size: 54px; color: rgba(255,255,255,0.86)">Free English exam practice</div>
+    <div class="abs urlpill" id="s6-url" style="top: 1150px"><span id="s6-url-text">ellt-practice-hub.vercel.app</span></div>
+    <div class="abs hint" id="s6-hint" style="top: 1330px"><img src="assets/app-icon.png" alt=""><span>Add it to your home screen</span></div>
+    <div class="abs fine" id="s6-fine" style="top: 1500px">Independent study tool. Not affiliated with Oxford, Cambridge, IELTS, Duolingo or any exam board.</div>
+  </section>
+
+  <svg id="wipe" viewBox="0 0 1080 1920"><polyline id="wipe-line" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>
+</div>
+
+<script src="icons.js"></script>
+<script src="screens/meta.js"></script>
+<script>
+// Every frame of the video is a pure function of the time t (in seconds), so each render is identical.
+const W = 1080, H = 1920, DURATION = 28.2
+const $ = id => document.getElementById(id)
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+const lerp = (a, b, p) => a + (b - a) * p
+const seg = (t, t0, d) => clamp((t - t0) / d)
+const easeOut = p => 1 - Math.pow(1 - clamp(p), 3)
+const easeInOut = p => { p = clamp(p); return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2 }
+const easeBack = (p, s = 1.7) => { p = clamp(p); const c = s + 1; return 1 + c * Math.pow(p - 1, 3) + s * Math.pow(p - 1, 2) }
+const set = (el, o) => {
+  el.style.transform = `translate(${o.x || 0}px, ${o.y || 0}px) scale(${o.s == null ? 1 : o.s}) rotate(${o.r || 0}deg)`
+  if (o.o != null) el.style.opacity = o.o
+}
+const rise = (el, t, t0, d = 0.6, dy = 70) => set(el, { y: (1 - easeBack(seg(t, t0, d))) * dy, o: easeOut(seg(t, t0, d * 0.5)) })
+
+// Icons
+document.querySelectorAll('svg[data-icon]').forEach(s => { s.innerHTML = window.ICONS[s.dataset.icon] })
+
+// ── The heartbeat line: the brand's one signature, used for the wipes and the lines that draw themselves ──
+const ECG = [[-300, 0], [-260, -34], [-225, 0], [-150, 0], [-112, 26], [-70, -230], [-30, 110], [0, 0], [80, 0], [125, -56], [170, 0], [300, 0]]
+const ecgAt = (cx, y, sc) => ECG.map(([dx, dy]) => [cx + dx * sc, y + dy * sc])
+const pts = list => list.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')
+const poly = list => 'polygon(' + list.map(p => `${p[0].toFixed(1)}px ${p[1].toFixed(1)}px`).join(', ') + ')'
+
+// Wipes: the next scene arrives below a moving heartbeat line. Each scene's own clock starts just after its wipe.
+const WIPE = [3.05, 7.05, 12.70, 17.55, 22.75], WD = 0.6
+function wipeEdge(t) {
+  for (let i = 0; i < WIPE.length; i++) {
+    if (t >= WIPE[i] && t <= WIPE[i] + WD) {
+      const y = lerp(H + 330, -330, easeInOut(seg(t, WIPE[i], WD)))
+      return { i, edge: [[0, y], ...ecgAt(540, y, 1), [W, y]] }
+    }
+  }
+  return null
+}
+
+// ── Scene 1: the question ─────────────────────────────────────────────────────
+const s1 = { el: $('s1'), ecgLen: 0 }
+const PILL_T = [0.85, 1.6, 2.35]
+{
+  const y0 = 1290, line = [[-80, y0]]
+  ;[300, 646, 992].forEach(cx => line.push(...ecgAt(cx, y0, 0.5)))
+  line.push([W + 80, y0])
+  $('s1-ecg-line').setAttribute('points', pts(line)); $('s1-ecg-glow').setAttribute('points', pts(line))
+}
+s1.update = t => {
+  // The very first picture already shows the question: it is what a feed shows before the video plays
+  set($('s1-eyebrow'), { y: (1 - easeOut(seg(t, 0, 0.4))) * 24, o: 0.55 + 0.45 * easeOut(seg(t, 0, 0.4)) })
+  set($('s1-l1'), { y: (1 - easeBack(seg(t, 0, 0.55))) * 50, o: 1 })
+  set($('s1-l2'), { y: (1 - easeBack(seg(t, 0.12, 0.55))) * 50, o: 1 })
+  for (let i = 0; i < 3; i++) {
+    const ts = PILL_T[i], te = i < 2 ? PILL_T[i + 1] : 99
+    const pout = seg(t, te, 0.3)
+    set($('s1-p' + i), { y: (1 - easeBack(seg(t, ts, 0.5), 1.4)) * 120 - easeInOut(pout) * 100, o: easeOut(seg(t, ts, 0.18)) * (1 - easeOut(pout)) })
+  }
+  const line = $('s1-ecg-line'), glow = $('s1-ecg-glow'), dot = $('s1-ecg-dot')
+  if (!s1.ecgLen) s1.ecgLen = line.getTotalLength()
+  const p = seg(t, 0.3, 2.6), L = s1.ecgLen
+  for (const el of [line, glow]) { el.style.strokeDasharray = L; el.style.strokeDashoffset = L * (1 - p) }
+  const pt = line.getPointAtLength(L * p)
+  dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y); dot.style.opacity = p > 0 && p < 1 ? 1 : 0
+  set($('s1-blob'), { x: -t * 14, y: -t * 10 })
+}
+
+// ── Scene 2: four skills ──────────────────────────────────────────────────────
+const s2 = { el: $('s2') }
+s2.update = t => {
+  const lt = t - 3.40
+  rise($('s2-l1'), lt, 0.0, 0.6, 80)
+  rise($('s2-l2'), lt, 0.12, 0.6, 80)
+  for (let i = 0; i < 4; i++) {
+    const t0 = 0.45 + i * 0.17
+    set($('s2-r' + i), { x: (1 - easeBack(seg(lt, t0, 0.55))) * 460, o: easeOut(seg(lt, t0, 0.2)) })
+    set($('s2-r' + i).querySelector('.ico'), { s: 1 + 0.18 * Math.sin(seg(lt, 1.75 + i * 0.3, 0.5) * Math.PI) })
+  }
+  set($('s2-blob'), { x: lt * 18, y: -lt * 12 })
+}
+
+// ── Scenes 3 and 4: the real app, filmed with a camera that pushes in ─────────
+// Camera: k = zoom (screen pixels per CSS pixel), cx / cy = the point of the app screen (CSS pixels) at the left-centre / top of the window.
+const B = 14, WIN_W = 1080
+const cam = (kfs, t) => {
+  let a = kfs[0], b = kfs[0]
+  if (t >= kfs[kfs.length - 1].t) a = b = kfs[kfs.length - 1]
+  else if (t > kfs[0].t) for (let i = 0; i < kfs.length - 1; i++) if (t >= kfs[i].t && t <= kfs[i + 1].t) { a = kfs[i]; b = kfs[i + 1]; break }
+  const p = a === b ? 1 : easeInOut((t - a.t) / (b.t - a.t))
+  return { k: lerp(a.k, b.k, p), cx: lerp(a.cx, b.cx, p), cy: lerp(a.cy, b.cy, p) }
+}
+function phoneScene(id, cfg) {
+  const el = $(id), win = $(id + '-win'), phone = $(id + '-phone')
+  const imgs = cfg.states.map((s, i) => $(id + '-i' + i)), finger = $(id + '-finger'), ring = $(id + '-ring')
+  const capA = $(id + '-capA'), capB = $(id + '-capB'), blob = $(id + '-blob')
+  return {
+    el,
+    update(t) {
+      // captions: A, then B at the moment the answer shows
+      // The old words leave first, then the new ones arrive, so the two never overlap
+      set(capA, { y: -easeOut(seg(t, cfg.swap, 0.28)) * 110, o: easeOut(seg(t, cfg.anchor + 0.1, 0.35)) * (1 - easeOut(seg(t, cfg.swap, 0.2))) })
+      set(capB, { y: (1 - easeBack(seg(t, cfg.swap + 0.16, 0.5))) * 120, o: easeOut(seg(t, cfg.swap + 0.16, 0.2)) })
+      // the window and the phone
+      set(win, { y: (1 - easeOut(seg(t, cfg.anchor + 0.1, 0.8))) * 520, o: easeOut(seg(t, cfg.anchor + 0.1, 0.35)) })
+      const c = cam(cfg.cam, t)
+      phone.style.transform = `translate(${WIN_W / 2 - c.k * (B + c.cx)}px, ${-c.k * (B + c.cy)}px) scale(${c.k})`
+      // which picture of the app is showing
+      imgs.forEach((img, i) => { img.style.opacity = i === 0 ? 1 : easeOut(seg(t, cfg.states[i].from, cfg.states[i].fade || 0.12)) })
+      // the finger
+      let fo = 0, fx = 0, fy = 0, fs = 1, ro = 0, rs = 0.2
+      for (const tp of cfg.taps) {
+        if (t >= tp.t0 && t <= tp.t2 + 0.5) {
+          const mv = easeOut(seg(t, tp.t0, tp.t1 - tp.t0))
+          fx = lerp(tp.from.x, tp.to.x, mv); fy = lerp(tp.from.y, tp.to.y, mv)
+          fo = easeOut(seg(t, tp.t0, 0.15)) * (1 - easeOut(seg(t, tp.t2 + 0.15, 0.3)))
+          const press = seg(t, tp.t1, 0.12)
+          fs = 1 - 0.28 * Math.sin(Math.min(1, press) * Math.PI * 0.5) * (1 - seg(t, tp.t1 + 0.14, 0.14))
+          const rp = seg(t, tp.t1, 0.55)
+          ro = rp > 0 ? (1 - rp) * 0.9 : 0; rs = 0.25 + rp * 1.1
+          ring.style.left = tp.to.x + 'px'; ring.style.top = tp.to.y + 'px'
+        }
+      }
+      finger.style.left = fx + 'px'; finger.style.top = fy + 'px'; set(finger, { s: fs, o: fo })
+      set(ring, { s: rs, o: ro })
+      set(blob, { x: (t - cfg.anchor) * 16, y: (t - cfg.anchor) * 12 })
+    },
+  }
+}
+
+// Zoom 2.8 makes the app fill the width of the video, so its text is as big as it is on a real phone.
+// The second number of each camera point (cy) is the part of the app screen (CSS pixels from its top) at the top of the window.
+const s3 = phoneScene('s3', {
+  anchor: 7.40, swap: 10.35,
+  states: [{}, { from: 8.95, fade: 0.3 }, { from: 10.22, fade: 0.1 }],
+  cam: [
+    { t: 7.4, k: 1.5, cx: 195, cy: -61 }, { t: 8.7, k: 1.5, cx: 195, cy: -58 },
+    { t: 9.6, k: 2.8, cx: 195, cy: 125 }, { t: 10.25, k: 2.8, cx: 195, cy: 128 },
+    { t: 10.95, k: 2.8, cx: 195, cy: 305 }, { t: 13.4, k: 2.8, cx: 195, cy: 312 },
+  ],
+  taps: [{ t0: 9.55, t1: 10.08, t2: 10.2, from: { x: 340, y: 530 }, to: { x: SCREEN_META.taps.answer.x, y: SCREEN_META.taps.answer.y } }],
+})
+
+const s4 = phoneScene('s4', {
+  anchor: 13.05, swap: 16.05,
+  states: [{}, { from: 13.95, fade: 0.3 }, { from: 14.93, fade: 0.1 }, { from: 16.0, fade: 0.2 }],
+  cam: [
+    { t: 13.05, k: 1.5, cx: 195, cy: -61 }, { t: 13.7, k: 1.5, cx: 195, cy: -58 },
+    { t: 14.4, k: 2.8, cx: 195, cy: 162 }, { t: 14.95, k: 2.8, cx: 195, cy: 165 },
+    { t: 15.55, k: 2.8, cx: 195, cy: 300 }, { t: 15.98, k: 2.8, cx: 195, cy: 302 },
+    { t: 16.5, k: 2.8, cx: 195, cy: 84 }, { t: 18.2, k: 2.8, cx: 195, cy: 90 },
+  ],
+  taps: [{ t0: 14.3, t1: 14.8, t2: 14.92, from: { x: 340, y: 520 }, to: { x: SCREEN_META.taps.daily.x, y: SCREEN_META.taps.daily.y } }],
+})
+
+// ── Scene 5: feedback on writing and speaking ─────────────────────────────────
+const s5 = { el: $('s5') }
+{
+  const wave = $('s5-wave')
+  for (let i = 0; i < 26; i++) wave.appendChild(document.createElement('i'))
+  const tr = $('s5-tr'), words = 'I usually study in the evening because it is quiet.'.split(' ')
+  tr.innerHTML = words.map(w => `<span>${w}</span>`).join(' ')
+}
+const SENTENCE = 'I am living here since 2019.', FLAG_FROM = 2, FLAG_TO = 11
+const WAVE_H = [38, 62, 46, 80, 58, 92, 70, 44, 66, 84, 52, 74, 40, 60, 88, 54, 72, 48, 82, 64, 42, 76, 56, 90, 50, 68]
+s5.update = t => {
+  const lt = t - 17.90
+  rise($('s5-l1'), lt, 0.0, 0.6, 70); rise($('s5-l2'), lt, 0.1, 0.6, 70); rise($('s5-l3'), lt, 0.2, 0.6, 70)
+  // the writing card
+  set($('s5-w'), { y: (1 - easeBack(seg(lt, 0.3, 0.6))) * 160, o: easeOut(seg(lt, 0.3, 0.25)) })
+  const n = Math.round(clamp((lt - 0.65) / 1.1) * SENTENCE.length), typed = SENTENCE.slice(0, n)
+  const flag = easeOut(seg(lt, 1.95, 0.3))
+  const part = (a, b) => typed.slice(a, b)
+  const flagStyle = flag > 0 ? `background: rgba(255,75,75,${0.18 * flag}); box-shadow: 0 6px 0 rgba(255,75,75,${flag}); ` : ''
+  $('s5-text').innerHTML = `${part(0, FLAG_FROM)}<u style="${flagStyle}">${part(FLAG_FROM, FLAG_TO)}</u>${part(FLAG_TO)}` + (n < SENTENCE.length ? '<span class="caret"></span>' : '')
+  const fb = $('s5-fb'), fp = seg(lt, 2.2, 0.5)
+  fb.style.opacity = easeOut(seg(lt, 2.2, 0.25)); fb.style.transform = `translateY(${(1 - easeBack(fp)) * 40}px)`
+  // the speaking card
+  set($('s5-s'), { y: (1 - easeBack(seg(lt, 2.1, 0.6))) * 200, o: easeOut(seg(lt, 2.1, 0.25)) })
+  const words = $('s5-tr').children, talking = lt > 2.6 && lt < 3.95
+  for (let i = 0; i < words.length; i++) words[i].style.color = lt > 2.6 + i * 0.105 ? '#131F24' : '#B4BEC4'
+  const bars = $('s5-wave').children
+  for (let i = 0; i < bars.length; i++) {
+    const amp = talking ? 0.35 + 0.65 * Math.abs(Math.sin(lt * 7 + i * 0.9)) : 0.16
+    bars[i].style.height = Math.round(WAVE_H[i] * 1.2 * amp) + 'px'; bars[i].style.opacity = talking ? 1 : 0.35
+  }
+  const rings = document.querySelectorAll('.mic i')
+  rings.forEach((r, i) => { const p = talking ? ((lt * 1.1 + i * 0.5) % 1) : 0; r.style.opacity = talking ? 0.7 * (1 - p) : 0; r.style.transform = `scale(${1 + p * 0.55})` })
+  for (let i = 0; i < 3; i++) set($('s5-c' + i), { y: (1 - easeBack(seg(lt, 3.9 + i * 0.13, 0.45))) * 30, o: easeOut(seg(lt, 3.9 + i * 0.13, 0.2)) })
+  set($('s5-blob'), { x: -lt * 14, y: -lt * 10 })
+}
+
+// ── Scene 6: the way in ───────────────────────────────────────────────────────
+const s6 = { el: $('s6') }
+{
+  const y = 56, line = [[60, y], ...ecgAt(540, y, 0.3).slice(1, -1), [1020, y]]
+  $('s6-ecg-line').setAttribute('points', pts(line))
+}
+s6.update = t => {
+  const lt = t - 23.10
+  const mp = seg(lt, 0.05, 0.75)
+  set($('s6-mascot'), { y: (1 - easeBack(mp, 2.1)) * 260 + (lt > 0.9 ? Math.sin((lt - 0.9) * 2.6) * 9 : 0), s: 0.55 + 0.45 * easeBack(mp, 2.1), o: easeOut(seg(lt, 0.05, 0.25)) })
+  rise($('s6-word'), lt, 0.5, 0.6, 70)
+  const line = $('s6-ecg-line'), L = line.getTotalLength(), p = easeInOut(seg(lt, 1.0, 0.9))
+  line.style.strokeDasharray = L; line.style.strokeDashoffset = L * (1 - p)
+  rise($('s6-sub'), lt, 1.25, 0.5, 40)
+  set($('s6-url'), { y: (1 - easeBack(seg(lt, 1.55, 0.55))) * 70 + 0, s: 1 + 0.035 * Math.sin(seg(lt, 2.6, 0.7) * Math.PI), o: easeOut(seg(lt, 1.55, 0.2)) })
+  rise($('s6-hint'), lt, 2.1, 0.55, 50)
+  set($('s6-fine'), { o: easeOut(seg(lt, 2.7, 0.6)) })
+  set($('s6-blob'), { s: 1 + 0.04 * Math.sin(lt * 1.3) })
+}
+
+// ── Putting it together ───────────────────────────────────────────────────────
+const SCENES = [s1, s2, s3, s4, s5, s6]
+SCENES.forEach((sc, i) => { sc.show = i === 0 ? -1 : WIPE[i - 1]; sc.hide = i === SCENES.length - 1 ? 1e9 : WIPE[i] + WD + 0.03 })
+
+window.seek = t => {
+  const wp = wipeEdge(t)
+  SCENES.forEach((sc, i) => {
+    const on = t >= sc.show && t < sc.hide
+    if (on !== sc.on) { sc.el.style.display = on ? 'block' : 'none'; sc.on = on }
+    if (!on) return
+    sc.update(t)
+    sc.el.style.clipPath = wp && wp.i === i - 1 ? poly([...wp.edge, [W, H + 400], [0, H + 400]]) : 'none'
+  })
+  const wipe = $('wipe')
+  wipe.style.display = wp ? 'block' : 'none'
+  if (wp) $('wipe-line').setAttribute('points', pts(wp.edge))
+}
+// Show every scene once so the page can measure the lines, then go to the start
+SCENES.forEach(sc => { sc.el.style.display = 'block' }); s1.update(0.2); s1.ecgLen = $('s1-ecg-line').getTotalLength(); SCENES.forEach(sc => { sc.on = undefined })
+window.seek(0)
+window.VIDEO = { duration: DURATION, fps: 30 }
+</script>
+</body>
+</html>
