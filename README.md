@@ -58,6 +58,10 @@ Each student builds a **buddy** at `/profile` (husky, cat, bear or bunny, with f
 
 `content-sources/` holds material we are allowed to reuse, including commercially, for building new reading, listening and vocabulary practice: VOA Learning English articles and audio, the OneStopEnglish articles at three reading levels, the NGSL, NAWL and CEFR-J word lists, and Tatoeba sentences with recordings. Nothing in it is served by the site. Each file keeps its own licence; [content-sources/README.md](content-sources/README.md) lists the rules (credit lines, share-alike) and what was deliberately left out, and `npm test` checks that the licence records still match the files.
 
+## Promo video (not part of the site)
+
+`marketing/video/` makes a 28-second vertical video about ELLTPulse for WhatsApp Status, TikTok, Reels and Shorts, from the app's real screens, colours, fonts and mascot. It renders to an MP4 in about a minute, so a new web address or new words take one command; it is not built or deployed with the site. How it works and how to change it: [marketing/video/README.md](marketing/video/README.md).
+
 ## Mentor tools
 
 `/mentor` is for the people guiding students. It shows who needs a nudge, who deserves a shout-out and whose exam is close; gives each student a coach page (what to do next, skills over time, latest writing and speaking, a pinned note); emails groups; summarises the week; prints a one-page progress report; and includes a short mentoring guide. Students see a pinned "From your mentor" note and an exam-date card on their Today screen.
