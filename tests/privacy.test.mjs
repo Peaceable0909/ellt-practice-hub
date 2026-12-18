@@ -88,3 +88,20 @@ test('what we keep about a payment is what the privacy page lists (date, amount,
   assert.ok(!/card|pan|cvv|name|address/i.test(keeps.replace(/raw\.provider|provider/g, '')), 'a record of a payment must never hold card or personal details')
   assert.ok(privacy.includes('that you paid, the amount, the date and the payment provider'), 'the privacy page must list what is kept about a payment')
 })
+
+test('the ad before a new unit is disclosed: what it is, that no ad network is involved, and what is kept on the device', () => {
+  const adBreak = read('src/lib/learn/adBreak.js')
+  const page = read('src/components/learn/AdBreak.jsx')
+  assert.ok(adBreak.includes("'ellt-ads-seen:'"), 'the key that remembers watched ads moved: update this test and the privacy page together')
+  assert.ok(privacy.includes('which units you have already watched the ad for'), 'the privacy page must say a list of watched units is kept on the device')
+  assert.ok(privacy.includes('id="ads"') && page.includes('/privacy#ads'), 'the ad page links to the privacy page section about ads')
+  for (const phrase of ['Ads before a new unit', 'No advertising network is involved', 'do not load scripts from advertisers', 'we do not share your results with them', 'Mentors and anyone who has bought the full course do not see it']) {
+    assert.ok(privacy.includes(phrase), `the privacy page should say "${phrase}"`)
+  }
+  // the promises, tied to the code that could break them
+  assert.ok(!/<script|createElement\(\s*['"]script|<iframe|document\.write|\.src\s*=/i.test(page), 'the ad page must not load a script or a page from anyone else: update the privacy page before it does')
+  assert.ok(/<img[^>]*referrerPolicy="no-referrer"/.test(page), 'the picture is asked for without telling its host which page the student was on')
+  assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(page + adBreak), 'nothing about the ad is sent anywhere: it stays on the device')
+  const stored = adBreak.slice(adBreak.indexOf('export function writeSeen'), adBreak.indexOf('export const addSeen'))
+  assert.ok(/JSON\.stringify\(cleanUnits\(units\)\)/.test(stored), 'only unit names are written to the device')
+})

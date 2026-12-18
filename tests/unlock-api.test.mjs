@@ -14,7 +14,7 @@ const person = (name, extra = {}) => {
 
 let ADA, KOFI, COACH, backend, providers, realFetch, realError
 const saved = {}
-const ENV_KEYS = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'MENTOR_EMAILS', 'STRIPE_SECRET_KEY', 'PAYSTACK_SECRET_KEY', 'FLUTTERWAVE_SECRET_KEY', 'FLUTTERWAVE_SECRET_HASH', 'PAYMENT_PROVIDER', 'STRIPE_WEBHOOK_SECRET', 'UNLOCK_PRICE', 'UNLOCK_CURRENCY', 'UNLOCK_ENABLED', 'SITE_URL']
+const ENV_KEYS = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'MENTOR_EMAILS', 'STRIPE_SECRET_KEY', 'PAYSTACK_SECRET_KEY', 'FLUTTERWAVE_SECRET_KEY', 'FLUTTERWAVE_SECRET_HASH', 'PAYMENT_PROVIDER', 'STRIPE_WEBHOOK_SECRET', 'UNLOCK_PRICE', 'UNLOCK_CURRENCY', 'UNLOCK_ENABLED', 'SITE_URL', 'ADS_ENABLED', 'AD_IMAGE_URL', 'AD_VIDEO_URL', 'AD_TITLE', 'AD_TEXT', 'AD_LINK_URL', 'AD_SPONSOR', 'AD_ALT', 'AD_SECONDS']
 function setEnv(over = {}) {
   const base = { VITE_SUPABASE_URL: URL_BASE, VITE_SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, MENTOR_EMAILS: 'coach@example.com', STRIPE_SECRET_KEY: STRIPE_KEY, STRIPE_WEBHOOK_SECRET: STRIPE_HOOK_SECRET, UNLOCK_ENABLED: 'true', SITE_URL: 'https://learn.example.org' }
   for (const k of ENV_KEYS) { if (!(k in saved)) saved[k] = process.env[k] }
@@ -101,6 +101,45 @@ test('status tells the screens everything they need, and never a secret', async 
   assert.ok(!JSON.stringify(body).includes(STRIPE_KEY) && !JSON.stringify(body).includes(SERVICE))
   boot({ STRIPE_SECRET_KEY: 'sk_live_realkey1234567' })
   assert.equal((await read(await call('status'))).body.test, false, 'a live key is not marked as a test')
+})
+
+test('status carries the short ad only while the owner has ads on, and it is the same for payments on or off', async () => {
+  const statusOf = async (over, token) => (await read(await call('status', {}, token))).body
+  const IMAGE = 'https://cdn.example.org/unit-ad.jpg'
+
+  // nothing about ads while they are off, even with a whole message saved and waiting
+  boot()
+  assert.equal('ads' in await statusOf(), false)
+  boot({ AD_IMAGE_URL: IMAGE, AD_TITLE: 'Speak with confidence', AD_ALT: 'A student' })
+  assert.equal('ads' in await statusOf(), false, 'saving a message does not switch ads on')
+  boot({ ADS_ENABLED: 'false' })
+  assert.equal('ads' in await statusOf(), false)
+
+  // switched on with nothing else: the built-in message
+  boot({ ADS_ENABLED: 'true' })
+  const house = await statusOf()
+  assert.equal(house.enabled, true, 'payments are a separate switch')
+  assert.equal(house.ads.house, true)
+  assert.equal(house.ads.seconds, 8)
+
+  // ads without payments: the paywall stays off, the ad is on
+  boot({ UNLOCK_ENABLED: undefined, ADS_ENABLED: 'true', AD_TEXT: 'Free first class for readers of ELLTPulse.', AD_LINK_URL: 'https://example.org/join', AD_SPONSOR: 'Acme Prep', AD_SECONDS: '12' })
+  const alone = await statusOf()
+  assert.equal(alone.enabled, false)
+  assert.equal(alone.price, undefined)
+  assert.deepEqual(alone.ads, { seconds: 12, sponsor: 'Acme Prep', title: '', text: 'Free first class for readers of ELLTPulse.', alt: '', image: null, video: null, link: 'https://example.org/join', house: false })
+
+  // a mentor gets the ad too (so they can preview it) and is told they are exempt, which is why the screens never show it to them
+  const mentor = await statusOf({}, 'tok-coach')
+  assert.equal(mentor.exempt, true)
+  assert.ok(mentor.ads)
+
+  // an address that is not safe never reaches a student, and no key or secret is in the answer
+  boot({ ADS_ENABLED: 'true', AD_IMAGE_URL: 'javascript:alert(1)', AD_TITLE: 'Hello', AD_LINK_URL: 'http://insecure.example.org' })
+  const cleaned = (await statusOf()).ads
+  assert.equal(cleaned.image, null)
+  assert.equal(cleaned.link, null)
+  assert.ok(!JSON.stringify(await statusOf()).includes(SERVICE) && !JSON.stringify(await statusOf()).includes(STRIPE_KEY))
 })
 
 test('the price and currency come from the settings, and a bad setting falls back to the default', async () => {

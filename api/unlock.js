@@ -10,7 +10,8 @@
 // students who close the page before coming back; it checks with the provider in the same way.
 //
 // Actions (POST JSON { action, ... }):
-//   status    { ok, enabled, unlocked, exempt, price, provider, test }   everything the screens need (answers 200 for everyone)
+//   status    { ok, enabled, unlocked, exempt, price, provider, test, ads? }   everything the screens need (answers 200 for everyone).
+//             `ads` is the short ad shown before a new unit, present only while the owner has ads on (src/lib/learn/ads.js, docs/ADS.md)
 //   checkout  starts a payment: { ok, url, ref }   send the student to `url`
 //   confirm   { ref, transactionId? } after coming back: { ok, unlocked, pending? }   (transactionId: Flutterwave's number for the try)
 //
@@ -21,7 +22,8 @@
 // Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
 //      STRIPE_SECRET_KEY, PAYSTACK_SECRET_KEY or FLUTTERWAVE_SECRET_KEY (PAYMENT_PROVIDER picks one when more than one is set),
 //      UNLOCK_PRICE (default 1), UNLOCK_CURRENCY (default USD), UNLOCK_ENABLED (set to true to switch payments on),
-//      MENTOR_EMAILS, SITE_URL (where the student is sent back to).
+//      MENTOR_EMAILS, SITE_URL (where the student is sent back to),
+//      ADS_ENABLED and AD_IMAGE_URL, AD_VIDEO_URL, AD_TITLE, AD_TEXT, AD_LINK_URL, AD_SPONSOR, AD_ALT, AD_SECONDS (the ad before a new unit).
 
 import { paymentConfig } from '../src/lib/payments/config.js'
 import * as stripe from '../src/lib/payments/stripe.js'
@@ -29,6 +31,7 @@ import * as paystack from '../src/lib/payments/paystack.js'
 import * as flutterwave from '../src/lib/payments/flutterwave.js'
 import { grantUnlock } from '../src/lib/payments/grant.js'
 import { readUnlock, formatPrice } from '../src/lib/learn/access.js'
+import { adConfig } from '../src/lib/learn/ads.js'
 import { isMentorUser } from '../src/lib/mentorList.js'
 import { siteOrigin } from '../src/lib/email/brand.js'
 
@@ -89,6 +92,8 @@ function status(cfg, who) {
   const exempt = isMentorUser(who, process.env)
   const body = { ok: true, enabled: cfg.enabled, unlocked: !!who.unlock, exempt, gift: who.unlock?.provider === 'mentor' }
   if (cfg.enabled) Object.assign(body, { price: priceOf(cfg), provider: cfg.provider, test: cfg.test })
+  const ads = adConfig(process.env)
+  if (ads.enabled && ads.ad) body.ads = ads.ad            // everyone gets it, mentors included, so a mentor can preview it; the screens never show it to them
   return json(200, body)
 }
 

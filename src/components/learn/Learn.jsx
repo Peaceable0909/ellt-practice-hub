@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { GraduationCap, Play, Repeat, Target, ChevronRight, CloudOff, RefreshCw, Lock, LockKeyhole, Trophy, Sparkles } from 'lucide-react'
+import { GraduationCap, Play, Repeat, Target, ChevronRight, CloudOff, RefreshCw, Lock, LockKeyhole, Trophy, Sparkles, Megaphone } from 'lucide-react'
 import { INDEX, learnSummary } from '../../lib/learn/engine'
 import { unitAccess } from '../../lib/learn/access'
 import { SECTIONS, CONCEPTS } from '../../lib/learn/outline'
@@ -12,7 +12,7 @@ import UnitPath, { nodeCount } from './Path'
 
 const Page = ({ children }) => <div className="app-container fade-up" style={{ maxWidth: 640 }}>{children}</div>
 
-function UpNext({ sum, gated, label }) {
+function UpNext({ sum, gated, label, ad, seconds }) {
   const next = sum.next
   const unit = next ? INDEX.byUnit.get(next.unit) : null
   const started = sum.doneCount > 0
@@ -47,6 +47,24 @@ function UpNext({ sum, gated, label }) {
         </div>
         <Link to="/learn/unlock" className="duo-btn" data-start="unlock" style={whiteBtn}>
           <LockKeyhole size={17} aria-hidden="true" /> Unlock{label ? ` for ${label}` : ''}
+        </Link>
+      </section>
+    )
+  }
+
+  if (ad) {
+    return (
+      <section aria-label="Up next" data-offer="ad-next" style={hero}>
+        <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 11, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.8px', opacity: 0.95 }}>Up next · Unit {unit.n}</div>
+            <div style={{ fontSize: 24, fontWeight: 900, lineHeight: 1.2, margin: '4px 0' }}>{unit.title}</div>
+            <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.5, opacity: 0.95 }}>A short ad comes first, about {seconds} seconds. Then Unit {unit.n} opens.</div>
+          </div>
+          <img src="/brand/mascot.webp" alt="" width="64" height="52" style={{ display: 'block', width: 64, height: 52, flexShrink: 0 }} />
+        </div>
+        <Link to={`/learn/ad/${next.unit}`} className="duo-btn" data-start="ad" style={whiteBtn}>
+          <Megaphone size={17} aria-hidden="true" /> Watch the ad, then start
         </Link>
       </section>
     )
@@ -120,7 +138,7 @@ function Revision({ sum, todayKey }) {
   )
 }
 
-function UnitHeader({ unit, unitState, gated }) {
+function UnitHeader({ unit, unitState, gated, adFirst }) {
   const complete = unitState.state === 'complete'
   const locked = unitState.state === 'locked'
   const pct = Math.round((unitState.doneCount / unitState.total) * 100)
@@ -128,7 +146,7 @@ function UnitHeader({ unit, unitState, gated }) {
     <header style={{ ...quietCard, padding: '14px 16px', opacity: locked ? 0.8 : 1, borderColor: complete ? 'var(--green)' : 'var(--border)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div style={{ fontSize: 11, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.7px', color: complete ? 'var(--greenT)' : 'var(--textM)' }}>
-          Unit {unit.n}{complete ? ' · Complete' : gated ? ' · Full course' : locked ? ' · Locked' : ''}
+          Unit {unit.n}{complete ? ' · Complete' : gated ? ' · Full course' : adFirst ? ' · Short ad first' : locked ? ' · Locked' : ''}
         </div>
         <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--textM)' }}>{unitState.doneCount} of {unitState.total} lessons</div>
       </div>
@@ -181,7 +199,9 @@ export default function Learn({ rows, ready, learn, todayKey, unlock }) {
   const waiting = learn?.pending?.length || 0
   const stateOf = id => sum.path.units.find(u => u.id === id)
   const paid = id => unitAccess(gate, id) === 'locked'          // behind the one-time payment, and this student has not paid
+  const adFor = id => unitAccess(gate, id) === 'ad'              // starts with a short ad, and this student has not watched this unit's yet
   const nextPaid = !!sum.next && paid(sum.next.unit)
+  const nextAd = !!sum.next && adFor(sum.next.unit)
   const offerLine = `${label ? `One payment of ${label}` : 'One payment'} opens every unit after Unit 1, for good.`
   let offered = nextPaid                                         // the big card at the top already makes the offer
   let wave = 0
@@ -214,7 +234,7 @@ export default function Learn({ rows, ready, learn, todayKey, unlock }) {
         </div>
       )}
 
-      <UpNext sum={sum} gated={nextPaid} label={label} />
+      <UpNext sum={sum} gated={nextPaid} label={label} ad={nextAd} seconds={gate?.ads?.seconds} />
       <Revision sum={sum} todayKey={todayKey} />
 
       {SECTIONS.map((section, si) => {
@@ -233,6 +253,7 @@ export default function Learn({ rows, ready, learn, todayKey, unlock }) {
                 const unit = INDEX.byUnit.get(u.id)
                 const unitState = stateOf(u.id)
                 const gated = paid(u.id)
+                const adFirst = adFor(u.id) && unitState.state === 'current'      // only the unit the student is about to start: later ones are locked by order
                 const offer = gated && !offered
                 if (offer) offered = true
                 const wave0 = wave
@@ -246,8 +267,8 @@ export default function Learn({ rows, ready, learn, todayKey, unlock }) {
                       </div>
                     )}
                     <div data-unit={u.id} data-unit-state={unitState.state} data-unit-paid={gated ? 'true' : undefined}>
-                      <UnitHeader unit={unit} unitState={unitState} gated={gated} />
-                      <UnitPath unit={unit} unitState={unitState} progress={sum.progress} status={sum.path.status} wave0={wave0} blocker={sum.next?.title} onLocked={setToast} gated={gated} />
+                      <UnitHeader unit={unit} unitState={unitState} gated={gated} adFirst={adFirst} />
+                      <UnitPath unit={unit} unitState={unitState} progress={sum.progress} status={sum.path.status} wave0={wave0} blocker={sum.next?.title} onLocked={setToast} gated={gated} adFirst={adFirst} />
                     </div>
                   </Fragment>
                 )

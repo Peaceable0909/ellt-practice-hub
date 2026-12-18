@@ -24,6 +24,7 @@ This page is the design. The first slice of it is built; the later stages are li
 | **Content** | Section 1, units 1 to 3 (12 lessons and 3 unit challenges), all written for this app. | Built |
 | Content, rest | Section 1 units 4 to 6; sections 2 to 4. | Outline only, shown as "Coming soon" |
 | **Paying for the units after the first** | Unit 1 free, one payment of $1 (a setting) opens the rest. Off until the owner adds `UNLOCK_ENABLED=true` (a saved key alone does nothing). | Built, see [PAYMENTS.md](PAYMENTS.md) |
+| **An ad before each new unit** | One short ad, once per unit, after Unit 1. Off until the owner adds `ADS_ENABLED=true`. | Built, see [ADS.md](ADS.md) |
 | **Placement** | A short test that puts a new student at the right unit. | Not built. Meanwhile every unit has a *test-out* (below). |
 | **"Use your English"** | A short writing or speaking task at the end of a unit, marked by the existing AI feedback. | Not built |
 | **4. Exams hub** | One *Exams* tab for ELLT and DET, with structured preparation tracks. | Not built |
@@ -91,6 +92,8 @@ Exactly these rules, and nothing hidden.
 
 8. **Payments (only when switched on, [PAYMENTS.md](PAYMENTS.md)).** Unit 1 is free. A student who has not paid can open only what they have already finished in the other units; the lessons and unit challenges they have not finished lead to the unlock page, in the path and in the address bar. This sits **in front of** rules 1 to 7, so it never changes them: after paying, the path is exactly what it would have been. Reviews and weak-spot practice are built on lessons that are finished, so the payment never gets in their way. If the server cannot be asked, nobody is locked out.
 
+9. **Ads (only when switched on, [ADS.md](ADS.md)).** Unit 1 has none. Before a student starts any other unit they watch one short ad, once per unit; the lessons and challenge of that unit lead to the ad page, in the path and in the address bar, and after it the student goes on to what they were opening. Like rule 8 it sits **in front of** rules 1 to 7, so it never changes them. A unit the student has already begun (a lesson finished, or its challenge tried) never asks, nor does anything they finished, and reviews and weak-spot practice are never held back. Students who paid, and mentors, never see it. If the ad cannot be shown, or the server cannot be asked, nobody is held back. When payments are on as well, the ad is the way in without paying and paying is the way past the ads.
+
 ## Scoring and XP
 
 - **Score** of a lesson = exercises right on the **first try** out of the number of exercises. Asking again does not change it. It is what the concept scores are built from.
@@ -144,13 +147,14 @@ Learn does not need a new table. Every finished lesson, challenge and review is 
 | The outline: sections, units, lessons, concepts | `src/lib/learn/outline.js` |
 | Rules: progress, unlocking, scoring, concept scores, reviews, run state, marking | `src/lib/learn/engine.js` |
 | Small helpers used by the content files | `src/lib/learn/build.js` |
-| What an address may open (route guards, replay rule, the payment gate) | `src/lib/learn/plan.js`, `src/lib/learn/access.js` |
+| What an address may open (route guards, replay rule, the payment gate, the ad) | `src/lib/learn/plan.js`, `src/lib/learn/access.js` |
+| The ad before a new unit | `src/lib/learn/ads.js` (the owner's settings), `src/lib/learn/adBreak.js` (units passed, the countdown), `src/components/learn/AdBreak.jsx`, `api/unlock.js` (`status` carries it) |
 | Lessons that failed to save | `src/lib/learn/pending.js`, and `src/components/learn/useLearnSync.js` (uploads them again) |
 | Lesson text and exercises (one file per unit, loaded when needed) | `src/data/learn/f1.js`, `f2.js`, `f3.js`, `index.js` |
 | Screens: path page, path drawing, lesson player, exercises, result, routes | `src/components/learn/` (`Learn.jsx`, `Path.jsx`, `Runner.jsx`, `Player.jsx`, `Exercise.jsx`, `Teach.jsx`, `Result.jsx`, `index.jsx`) |
 | Today card | `src/components/learn/LearnCard.jsx` |
 | The unlock page (payment) | `src/components/learn/Unlock.jsx`, `src/lib/unlockApi.js`, `api/unlock.js` |
-| Tests | `tests/learn-engine.test.mjs`, `tests/learn-content.test.mjs`, `tests/learn-plan.test.mjs`, `tests/game.test.mjs`, `tests/privacy.test.mjs`, `tests/mentorApi.test.mjs` |
+| Tests | `tests/learn-engine.test.mjs`, `tests/learn-content.test.mjs`, `tests/learn-plan.test.mjs`, `tests/learn-ads.test.mjs`, `tests/game.test.mjs`, `tests/privacy.test.mjs`, `tests/mentorApi.test.mjs` |
 
 ### Adding a lesson or a unit
 

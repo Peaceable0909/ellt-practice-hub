@@ -25,7 +25,7 @@ function paidNode(node, unit) {
   return { cls: 'learn-node-locked', icon: <LockKeyhole size={28} aria-hidden="true" />, sub: 'Full course', to: '/learn/unlock', aria: `${name}. Part of the full course. Opens the page to unlock it.` }
 }
 
-function nodeFor(node, unit, blocker, gated) {
+function nodeFor(node, unit, blocker, gated, adFirst) {
   const finished = node.kind === 'challenge' ? node.state === 'passed' : node.state === 'done'
   if (gated && !finished) return paidNode(node, unit)
   if (node.kind === 'challenge') {
@@ -42,7 +42,7 @@ function nodeFor(node, unit, blocker, gated) {
       aria: `${name}. Finished${rec ? `, ${rec.score} of ${rec.total} right the first time` : ' by passing the unit challenge'}. Open it to practise again.` }
   }
   if (node.state === 'next') {
-    return { cls: 'learn-node-next', icon: <Play size={30} fill="currentColor" aria-hidden="true" />, sub: `${lesson.minutes} min`, to: `/learn/lesson/${lesson.id}`, start: true, aria: `${name}. Next lesson, about ${lesson.minutes} minutes.` }
+    return { cls: 'learn-node-next', icon: <Play size={30} fill="currentColor" aria-hidden="true" />, sub: adFirst ? 'Short ad first' : `${lesson.minutes} min`, to: `/learn/lesson/${lesson.id}`, start: true, aria: `${name}. Next lesson, about ${lesson.minutes} minutes.${adFirst ? ' A short ad comes first.' : ''}` }
   }
   const why = blocker ? `Finish "${blocker}" first.` : 'Finish the lessons before it first.'
   return { cls: 'learn-node-locked', icon: <Lock size={28} aria-hidden="true" />, sub: `${lesson.minutes} min`, aria: `${name}. Locked. ${why}`, notice: why }
@@ -52,8 +52,9 @@ function nodeFor(node, unit, blocker, gated) {
  * `unit` is an entry of the outline index, `unitState` the unit's line from pathState, `progress` and `status` come from the
  * student's rows. `blocker` is the title of the lesson that has to be finished before the locked ones open.
  * `gated`: the unit is behind the one-time payment and this student has not paid, so what they have not finished leads to the unlock page.
+ * `adFirst`: the unit starts with a short ad (it is the one the student is about to start): the next lesson says so, and opening it leads to the ad.
  */
-export default function UnitPath({ unit, unitState, progress, status, wave0 = 0, blocker, onLocked, gated = false }) {
+export default function UnitPath({ unit, unitState, progress, status, wave0 = 0, blocker, onLocked, gated = false, adFirst = false }) {
   const nodes = [
     ...unit.lessons.map(l => ({ kind: 'lesson', lesson: l, state: status[l.id], rec: progress.lessons[l.id] })),
     { kind: 'challenge', state: unitState.challenge, last: unitState.lastChallenge },
@@ -81,7 +82,7 @@ export default function UnitPath({ unit, unitState, progress, status, wave0 = 0,
 
         {nodes.map((node, i) => {
           const { x, y, size } = pts[i]
-          const v = nodeFor(node, unit, blocker, gated)
+          const v = nodeFor(node, unit, blocker, gated, adFirst)
           const side = x > STAGE_W / 2 + 1 ? 'left' : 'right'       // the label goes to the side the trail is not heading to
           const edge = side === 'right' ? x + size / 2 + 10 : x - size / 2 - 10
           const width = Math.min(LABEL_W, side === 'right' ? STAGE_W - edge : edge)

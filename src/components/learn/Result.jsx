@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Zap, AlertTriangle, CloudOff, Trophy, ArrowRight, RotateCcw, Repeat, LockKeyhole } from 'lucide-react'
+import { Zap, AlertTriangle, CloudOff, Trophy, ArrowRight, RotateCcw, Repeat, LockKeyhole, Megaphone } from 'lucide-react'
 import Confetti from '../Confetti'
 import { Squares, prefersReducedMotion } from '../game/parts'
 import { quietCard } from '../PlanBits'
-import { verdict } from '../../lib/learn/engine'
+import { INDEX, verdict } from '../../lib/learn/engine'
 import { CONCEPTS } from '../../lib/learn/outline'
 
 const chip = { display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 99, fontSize: 13, fontWeight: 900 }
@@ -16,9 +16,10 @@ const KIND = { lesson: 'Lesson complete', challenge: 'Unit challenge', review: '
  *              or 'practice' (the student had finished this one before, so nothing was saved)
  *   next       the lesson to offer next (after a lesson or a passed challenge), or null
  *   nextPaid   that lesson is behind the one-time payment and this student has not paid: offer the unlock instead of "Next"
+ *   nextAd     that lesson is in a unit that starts with a short ad (src/lib/learn/ads.js): say so, and "Next" leads to the ad
  *   watch      ideas that had a miss: each links back to its lesson
  */
-export default function Result({ mode, title, ok, score, total, xp = 0, saveState, onRetry, passed = false, testedOut = 0, watch = [], next = null, nextPaid = false, priceLabel = '', firstLesson = false, onAgain }) {
+export default function Result({ mode, title, ok, score, total, xp = 0, saveState, onRetry, passed = false, testedOut = 0, watch = [], next = null, nextPaid = false, nextAd = false, priceLabel = '', firstLesson = false, onAgain }) {
   const [confetti, setConfetti] = useState(() => !prefersReducedMotion() && saveState !== 'practice' && (mode === 'challenge' ? passed : total > 0 && score === total))
   const head = useRef(null)
   useEffect(() => { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }) }, [])
@@ -26,6 +27,8 @@ export default function Result({ mode, title, ok, score, total, xp = 0, saveStat
   const headline = mode === 'challenge' ? (passed ? 'Unit challenge passed!' : 'Not this time, and that is fine') : verdict(score, total)
   const goesOn = next && (mode === 'lesson' || (mode === 'challenge' && passed))
   const offer = !!goesOn && nextPaid                  // the way on is the unlock page, not the next lesson
+  const ad = !!goesOn && nextAd && !offer             // the way on is a short ad, then the next lesson
+  const nextUnit = next ? INDEX.byUnit.get(next.unit) : null
   const needed = Math.ceil(total * 0.8)
 
   return (
@@ -79,6 +82,15 @@ export default function Result({ mode, title, ok, score, total, xp = 0, saveStat
         </div>
       )}
 
+      {ad && (
+        <div data-offer="ad" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 14, padding: '12px 14px', borderRadius: 14, border: '2px solid var(--border)', background: 'var(--bg3)' }}>
+          <Megaphone size={20} color="var(--textM)" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
+          <div style={{ fontSize: 13, fontWeight: 800, lineHeight: 1.5, color: 'var(--text)' }}>
+            Unit {nextUnit?.n} is next. A short ad comes first, then it opens.
+          </div>
+        </div>
+      )}
+
       {saveState === 'queued' && (
         <div role="status" style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 14, padding: '10px 12px', borderRadius: 12, border: '2px solid var(--amber)', background: 'var(--amberBg)' }}>
           <CloudOff size={18} color="var(--amber)" style={{ flexShrink: 0 }} aria-hidden="true" />
@@ -115,8 +127,8 @@ export default function Result({ mode, title, ok, score, total, xp = 0, saveStat
           </button>
         )}
         {goesOn && !offer && (
-          <Link className="duo-btn duo-btn-green" to={`/learn/lesson/${next.id}`} style={{ flex: '1 1 180px', minHeight: 52, textDecoration: 'none' }}>
-            Next: {next.title} <ArrowRight size={17} aria-hidden="true" />
+          <Link className="duo-btn duo-btn-green" to={ad ? `/learn/ad/${next.unit}` : `/learn/lesson/${next.id}`} data-ad={ad ? 'next' : undefined} style={{ flex: '1 1 180px', minHeight: 52, textDecoration: 'none' }}>
+            {ad ? <>Watch a short ad, then Unit {nextUnit?.n}</> : <>Next: {next.title}</>} <ArrowRight size={17} aria-hidden="true" />
           </Link>
         )}
         {offer && (

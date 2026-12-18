@@ -31,6 +31,7 @@ import { mentorEmails as listedMentors, isMentorUser } from '../src/lib/mentorLi
 import { paymentConfig } from '../src/lib/payments/config.js'
 import { giftUnlock, revokeGift } from '../src/lib/payments/grant.js'
 import { formatPrice } from '../src/lib/learn/access.js'
+import { adConfig } from '../src/lib/learn/ads.js'
 
 export const config = { runtime: 'edge' }
 
@@ -176,6 +177,20 @@ function paymentSummary() {
   }
 }
 
+// What the setup screen shows about the ad before a new unit. Nothing secret in it: this is what students are shown anyway.
+function adsSummary() {
+  const c = adConfig(process.env)
+  return {
+    enabled: c.enabled,
+    custom: c.custom,
+    seconds: c.seconds,
+    sponsor: c.ad?.sponsor || '',
+    media: c.ad?.video ? 'video' : c.ad?.image ? 'picture' : 'words',
+    link: !!c.ad?.link,
+    problems: c.problems,
+  }
+}
+
 async function whoami(e, who) {
   return json(200, {
     ok: true,
@@ -190,6 +205,7 @@ async function whoami(e, who) {
     siteSet: siteIsSet(),
     mentors: mentorEmails().length,
     payments: paymentSummary(),
+    ads: adsSummary(),
   })
 }
 
@@ -264,6 +280,7 @@ async function roster(e, who, body) {
       canBroadcast: !!(e.gas && e.gasSecret),
       siteSet: siteIsSet(),
       payments: paymentSummary(),
+      ads: adsSummary(),
     },
   })
 }
