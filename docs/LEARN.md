@@ -21,8 +21,8 @@ This page is the design. The first slice of it is built; the later stages are li
 | **1. The path** | A winding path of lessons with done, next and locked states, unit challenges, the Today card. | Built |
 | **2. The lesson engine** | Teach card, four kinds of exercise, instant explanations, mistakes asked again, result screen, XP. | Built |
 | **3. Adaptive layer** | Concept scores from recent answers, weak-spot practice, spaced reviews 1, 3 and 7 days after a lesson. | Built |
-| **Content** | Section 1, units 1 to 4 (16 lessons and 4 unit challenges), all written for this app. | Built |
-| Content, rest | Section 1 units 5 and 6; sections 2 to 4. | Outline only, shown as "Coming soon" |
+| **Content** | Section 1, units 1 to 5 (20 lessons and 5 unit challenges), all written for this app. | Built |
+| Content, rest | Section 1 unit 6; sections 2 to 4. | Outline only, shown as "Coming soon" |
 | **Paying for the units after the first** | Unit 1 free, one payment of $1 (a setting) opens the rest. Off until the owner adds `UNLOCK_ENABLED=true` (a saved key alone does nothing). | Built, see [PAYMENTS.md](PAYMENTS.md) |
 | **An ad before each new unit** | One short ad, once per unit, after Unit 1. Off until the owner adds `ADS_ENABLED=true`. | Built, see [ADS.md](ADS.md) |
 | **Placement** | A short test that puts a new student at the right unit. | Not built. Meanwhile every unit has a *test-out* (below). |
@@ -54,7 +54,7 @@ The first section is pitched at what exam candidates still get wrong, so it is n
 | **2. Present, past and future** | 2.1 He works, they work · 2.2 Every day or right now? · 2.3 Yesterday · 2.4 Plans and predictions | `sv-agreement`, `tense-present`, `past-simple`, `future-forms` |
 | **3. Nouns, articles and quantities** | 3.1 One or many? · 3.2 A, an or the? · 3.3 Countable or not? · 3.4 Whose is it? | `plurals`, `articles`, `countable-uncountable`, `possessives` |
 | **4. Small words that matter** | 4.1 When does it happen? · 4.2 Where is it? · 4.3 Which way? · 4.4 Words that go together | `prep-time`, `prep-place`, `prep-movement`, `verb-prep` |
-| 5. Reading for meaning | Main idea, detail, what the writer means | Outline only |
+| **5. Reading for meaning** | 5.1 What is it about? · 5.2 Find the detail · 5.3 Read between the lines · 5.4 A word you do not know | `main-idea`, `detail`, `inference`, `vocab-context` |
 | 6. Checkpoint | A longer mixed test of the whole section | Outline only |
 
 Later sections, outline only: **2. Confident English (B1)**: opinions, experiences, plans, linking ideas. **3. Academic English (B2)**: formal writing, argument, summarising. **4. Advanced English (C1 and above)**: precision, nuance, exam-level tasks.
@@ -69,6 +69,7 @@ All lesson text is original. Nothing is copied or adapted from any course, textb
 - The correct answer is written first in the content files and the options are **shuffled at run time**, so nobody learns "the answer is always A".
 - The last core exercise is a production exercise (arrange or type).
 - **One defensible answer.** The tests cannot judge this, so the writer must. A question is only used when standard British English has a single answer and the sentence gives enough context for it to be the only sensible one. That rules out pairs that both sound fine (*in the street* / *on the street*, *at the weekend* / *on the weekend*, *at school* / *in school*, *got out of the bus* / *got off the bus*). For a typed answer, the stem lists the choices, for example "(at / on / in)", so a correct word that is not in the list is never marked wrong. For a built sentence, every natural order of the same words is accepted ("The bus leaves at six." and "At six the bus leaves."), and the extra words are ones that make the sentence plainly wrong.
+- **Reading questions (unit 5).** The passage is shown above the question, so the answer has to be in the passage and nowhere else. A title or main-idea question has one option that covers every sentence; the wrong options are one detail, an idea that is too narrow or too wide, or something the text never says. A *true, false or not stated* statement is the text's own words, the opposite of them, or something the text never says, and "not stated" is never used for something the text could be read as saying. An inference question has clues in the passage that point to one answer and other options with no support. A word-in-context question gives the meaning in the next words, in a contrast or in an example. A typed answer is a word taken from the passage, and the stem says so ("Use one word from the text"). The passages are original, short (about 25 to 70 words), in British English at roughly A2 to B1, and the same passage may carry two or three questions.
 
 ### Exercise types
 
@@ -151,7 +152,7 @@ Learn does not need a new table. Every finished lesson, challenge and review is 
 | What an address may open (route guards, replay rule, the payment gate, the ad) | `src/lib/learn/plan.js`, `src/lib/learn/access.js` |
 | The ad before a new unit | `src/lib/learn/ads.js` (the owner's settings), `src/lib/learn/adBreak.js` (units passed, the countdown), `src/components/learn/AdBreak.jsx`, `api/unlock.js` (`status` carries it) |
 | Lessons that failed to save | `src/lib/learn/pending.js`, and `src/components/learn/useLearnSync.js` (uploads them again) |
-| Lesson text and exercises (one file per unit, loaded when needed) | `src/data/learn/f1.js`, `f2.js`, `f3.js`, `f4.js`, `index.js` |
+| Lesson text and exercises (one file per unit, loaded when needed) | `src/data/learn/f1.js`, `f2.js`, `f3.js`, `f4.js`, `f5.js`, `index.js` |
 | Screens: path page, path drawing, lesson player, exercises, result, routes | `src/components/learn/` (`Learn.jsx`, `Path.jsx`, `Runner.jsx`, `Player.jsx`, `Exercise.jsx`, `Teach.jsx`, `Result.jsx`, `index.jsx`) |
 | Today card | `src/components/learn/LearnCard.jsx` |
 | The unlock page (payment) | `src/components/learn/Unlock.jsx`, `src/lib/unlockApi.js`, `api/unlock.js` |
