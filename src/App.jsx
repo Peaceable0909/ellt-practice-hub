@@ -18,6 +18,7 @@ import { avatarOrDefault } from './lib/avatar'
 import { pendingRows } from './lib/learn/pending'
 import { todayOnDevice } from './lib/daily5Days'
 import { showsLanding } from './lib/landing'
+import { TRUST_PATHS } from './lib/trust'
 import useLearnSync from './components/learn/useLearnSync'
 
 // The DET practice area and the mentor tools load on first visit, so they add nothing to the first page load
@@ -30,9 +31,11 @@ const Profile = lazy(() => import('./components/Profile'))
 // Pages anyone can open without signing in. They load on their own, so they add nothing to the app itself.
 const Play = lazy(() => import('./components/game/Play'))
 const Privacy = lazy(() => import('./components/game/Privacy'))
+// About, Help, Contact, Terms, Cookies, AI use, the exam disclaimer, Accessibility and What's new (one piece; src/lib/trust.js lists them)
+const TrustPage = lazy(() => import('./components/trust'))
 // The home page for visitors who are not signed in. Signed-in students never download it.
 const Landing = lazy(() => import('./components/Landing'))
-const PUBLIC_PAGES = ['/play', '/privacy']
+const PUBLIC_PAGES = ['/play', '/privacy', ...TRUST_PATHS]
 
 // Redirect that keeps ?query and #hash so Supabase auth callbacks
 // (#access_token=..., ?code=...) survive the hop to the landing route.
@@ -160,11 +163,13 @@ export default function App() {
 
   if (isPasswordRecovery) return <Auth isPasswordRecovery={true} />
 
-  // The public Daily 5 and the privacy page need no account. Someone who is already signed in has the Daily 5 on Today instead.
+  // The public Daily 5, the privacy page and the information pages need no account. Someone who is already signed in has the Daily 5 on Today instead.
   if (isPublicPage) {
     const page = publicPath === '/privacy'
       ? <Privacy loggedIn={!!session} dark={dark} setDark={setDark} />
-      : session ? <RedirectTo to="/today" /> : <Play loggedIn={false} dark={dark} setDark={setDark} />
+      : TRUST_PATHS.includes(publicPath)
+        ? <TrustPage path={publicPath} loggedIn={!!session} dark={dark} setDark={setDark} />
+        : session ? <RedirectTo to="/today" /> : <Play loggedIn={false} dark={dark} setDark={setDark} />
     return <Suspense fallback={<div style={{ minHeight:'100vh', background:'var(--bg)' }} />}>{page}</Suspense>
   }
 

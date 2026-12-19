@@ -1,0 +1,45 @@
+import { Page, H2, P, UL, A, Short, WriteToUs } from './Doc'
+
+// The exam disclaimer and where the material comes from. It matches the credit in the DET area (DETHome.jsx) and
+// the notes in README.md and docs/LEARN.md. If the site starts to use anything from content-sources/ (the openly licensed
+// material), add its credit lines from content-sources/CREDITS.md here first: the licences ask for it.
+
+const UPDATED = '19 December 2026'
+
+export default function Disclaimer(props) {
+  return (
+    <Page {...props} title="Exam disclaimer" updated={UPDATED}
+      meta="ELLTPulse is an independent study tool, not an exam board. What your practice scores mean, where the questions come from, and who owns what.">
+
+      <Short items={[
+        'ELLTPulse is independent. It is not part of, or approved by, any exam board.',
+        'Scores and bands here are practice estimates, not official results.',
+        'The real exam can be different from the practice here.',
+      ]} />
+
+      <H2>Who we are not</H2>
+      <P>ELLTPulse is not affiliated with, endorsed by or sponsored by Oxford, Cambridge, IELTS, Duolingo, or any exam board or test provider. The names ELLT, IELTS and Duolingo English Test belong to their owners. We use them only to say what kind of practice you can do here.</P>
+
+      <H2>What your scores mean</H2>
+      <UL>
+        <li>Band scores, levels, XP and AI feedback are estimates that ELLTPulse makes to help you study.</li>
+        <li>They are not official results, and they cannot be used as proof of your English level.</li>
+        <li>Your result in the real exam can be higher or lower. Test providers can change a test's format, timing, scoring and rules at any time, so check with the test provider before you sit it.</li>
+        <li>Only the test provider can give you an official score.</li>
+      </UL>
+
+      <H2>Where the questions come from</H2>
+      <UL>
+        <li><b>Learn lessons and the Daily 5.</b> Written for this site. They are not copied from any course, textbook or exam paper.</li>
+        <li><b>Practice and mock tests for the ELLT and IELTS.</b> Practice material in the style of those exams. They are not official papers.</li>
+        <li><b>Duolingo English Test practice.</b> The questions, audio and photos come from Duolingo's official sample questions booklet (March 2025), which Duolingo publishes for test preparation. That material is &copy; Duolingo, Inc.</li>
+      </UL>
+
+      <H2>Other people's work</H2>
+      <P>Material from other people keeps its owner's name and licence. If you own something shown here and want it credited or taken down, <WriteToUs />. Tell us what it is and where you saw it.</P>
+
+      <H2>More</H2>
+      <P last>The <A to="/terms">terms of use</A> say what you can expect from the site. <A to="/ai">How we use AI</A> says how the AI feedback works.</P>
+    </Page>
+  )
+}

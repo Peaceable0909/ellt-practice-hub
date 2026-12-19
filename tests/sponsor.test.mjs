@@ -97,7 +97,10 @@ test('the sitemap lists the public pages with full addresses, and does not exist
   assert.equal(buildSitemap(), '')
   const xml = buildSitemap('https://practice.example.org')
   assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'))
-  assert.deepEqual([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]), ['https://practice.example.org/', 'https://practice.example.org/play', 'https://practice.example.org/privacy'])
+  const listed = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1])
+  // the home page, the Daily 5 and the privacy page come first; the information pages (src/lib/trust.js) follow
+  assert.deepEqual(listed.slice(0, 3), ['https://practice.example.org/', 'https://practice.example.org/play', 'https://practice.example.org/privacy'])
+  assert.deepEqual(listed, PUBLIC_PATHS.map(p => `https://practice.example.org${p}`))
   assert.ok(xml.trimEnd().endsWith('</urlset>'))
   assert.ok(buildSitemap('https://a.example.org', ['/x?a=1&b=2']).includes('<loc>https://a.example.org/x?a=1&amp;b=2</loc>'), 'special characters are escaped')
 })

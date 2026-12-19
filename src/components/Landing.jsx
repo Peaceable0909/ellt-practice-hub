@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowDown, ArrowRight, BookOpen, CalendarCheck, Check, ChevronDown, Flame, Headphones, Lightbulb, ListChecks, Mic, Moon, PenLine, RotateCcw, Sun, Trophy, UserCheck } from 'lucide-react'
 import Avatar from './Avatar'
 import Confetti from './Confetti'
+import SiteFooter from './SiteFooter'
 import ScrollStack, { ScrollStackItem } from './landing/ScrollStack'
 import ProfileCard from './landing/ProfileCard'
 import { ListeningDemo, ReadingDemo, SpeakingDemo, WritingDemo } from './landing/demos'
@@ -436,12 +437,7 @@ export default function Landing({ dark, setDark }) {
 
       <footer className="lp-footer">
         <div className="lp-wrap">
-          <nav aria-label="Footer">
-            <Link to="/play">Daily 5</Link>
-            <Link to="/privacy">Privacy</Link>
-            <Link to="/today">Log in</Link>
-          </nav>
-          Independent study tool. Not affiliated with Oxford, Cambridge, IELTS, Duolingo or any exam board.
+          <SiteFooter />
         </div>
       </footer>
 
