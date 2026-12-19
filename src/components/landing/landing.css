@@ -105,7 +105,7 @@ body[data-lp] { padding-bottom: 0 !important; }
 .lp-progress { position: absolute; inset: auto 0 0; height: 3px; overflow: hidden; }
 .lp-progress i { display: block; width: 100%; height: 100%; background: linear-gradient(90deg, var(--lp-lime), var(--lp-lime-hi)); transform-origin: 0 50%; transform: scaleX(0); will-change: transform; }
 
-/* ── hero: a cobalt poster ─────────────────────────────────────────────────────────────────────────────────────────── */
+/* ── hero: a cobalt poster (in the light theme it becomes paper: see "the first screen in the light theme" below) ─────── */
 .lp-hero {
   position: relative; isolation: isolate; overflow: hidden; color: #fff;
   min-height: min(100svh, 920px); display: flex; align-items: center; padding: 112px 0 132px;
@@ -200,6 +200,48 @@ body[data-lp] { padding-bottom: 0 !important; }
   .lp-marquee-list { flex-wrap: wrap; justify-content: center; row-gap: 10px; padding: 0 16px; }
   .lp-marquee-list + .lp-marquee-list { display: none; }
 }
+
+/* ── the first screen in the light theme ───────────────────────────────────────────────────────────────────────────────
+   The header and the hero follow the theme (Landing.jsx gives them lp-light or lp-dark). Dark is the cobalt poster above, untouched.
+   Light is paper with cobalt ink and the same lime, so the toggle changes what is on the screen the moment it is tapped.
+   Everything else that is cobalt or lime (the "try one" card, the tape, the panels further down) is the same in both themes. */
+.lp-header.lp-light { color: var(--lp-ink); }
+.lp-header.lp-light .lp-brand { color: var(--lp-ink); }
+.lp-header.lp-light .lp-brand b { color: var(--lp-lime-d); }
+.lp-header.lp-light .lp-nav a { color: rgba(11, 27, 58, .82); }
+.lp-header.lp-light .lp-nav a:hover { background: rgba(11, 27, 58, .08); color: var(--lp-ink); }
+.lp-header.lp-light .lp-pill { color: var(--lp-ink); background: rgba(11, 27, 58, .05); border-color: rgba(11, 27, 58, .28); }
+.lp-header.lp-light .lp-pill:hover { background: rgba(11, 27, 58, .1); border-color: rgba(11, 27, 58, .5); }
+.lp[data-scrolled="true"] .lp-header.lp-light {
+  background: rgba(244, 246, 248, .94); box-shadow: 0 1px 0 rgba(11, 27, 58, .1), 0 12px 30px -16px rgba(11, 27, 58, .32);
+}
+
+.lp-hero.lp-light {
+  color: var(--lp-ink);
+  background:
+    radial-gradient(880px 540px at 80% 14%, rgba(30, 75, 192, .2), transparent 70%),
+    radial-gradient(640px 460px at 4% 96%, rgba(88, 204, 2, .2), transparent 70%),
+    linear-gradient(168deg, #e6eeff 0%, var(--bg) 100%);
+}
+.lp-hero.lp-light .lp-eyebrow { background: rgba(30, 75, 192, .08); border-color: rgba(30, 75, 192, .24); }
+.lp-hero.lp-light .lp-eyebrow i { background: var(--lp-lime); }
+@media (prefers-reduced-motion: no-preference) { .lp-hero.lp-light .lp-eyebrow i { animation-name: lp-beat-light; } }
+@keyframes lp-beat-light { 0% { box-shadow: 0 0 0 0 rgba(88, 204, 2, .6); } 70%, 100% { box-shadow: 0 0 0 12px rgba(88, 204, 2, 0); } }
+.lp-hero.lp-light .lp-slot {
+  color: var(--lp-c3);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 10'%3E%3Cpath d='M0 5 Q5 0 10 5 T20 5' fill='none' stroke='%2358CC02' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.lp-hero.lp-light .lp-sub { color: rgba(11, 27, 58, .84); }
+.lp-hero.lp-light .lp-btn--ghost { background: rgba(11, 27, 58, .05); color: var(--lp-ink); box-shadow: inset 0 0 0 2px rgba(11, 27, 58, .3), 0 5px 0 rgba(11, 27, 58, .14); }
+.lp-hero.lp-light .lp-btn--ghost:hover { background: rgba(11, 27, 58, .1); }
+.lp-hero.lp-light .lp-btn--ghost:active { box-shadow: inset 0 0 0 2px rgba(11, 27, 58, .3), 0 2px 0 rgba(11, 27, 58, .14); }
+.lp-hero.lp-light .lp-note { color: rgba(11, 27, 58, .8); }
+.lp-hero.lp-light .lp-note svg { color: var(--lp-lime-d); }
+.lp-hero.lp-light .lp-orb i { border-color: rgba(88, 204, 2, .65); }
+.lp-hero.lp-light .lp-cue { color: rgba(11, 27, 58, .7); }
+.lp-hero.lp-light .lp-try { box-shadow: 0 0 0 2px rgba(11, 27, 58, .08), 0 6px 0 rgba(11, 27, 58, .1), 0 30px 50px -26px rgba(11, 27, 58, .4); }
+/* the tape under the hero: a softer shadow on a pale page */
+.lp-hero.lp-light + .lp-marquee .lp-marquee-band { box-shadow: 0 7px 0 var(--lp-lime-d), 0 22px 34px -14px rgba(11, 27, 58, .3); }
 
 /* ── section headings ──────────────────────────────────────────────────────────────────────────────────────────────── */
 .lp-section { margin-top: clamp(64px, 10vw, 124px); }

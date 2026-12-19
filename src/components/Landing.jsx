@@ -159,6 +159,9 @@ export default function Landing({ dark, setDark }) {
   const { hash } = useLocation()
   const navigate = useNavigate()
   const compact = useMedia('(max-width: 719px)')
+  // The header and the first screen follow the theme: the cobalt poster in dark, paper with cobalt ink in light. Without the prop (it is
+  // always passed by App) the page keeps the poster. The panels further down are the same in both themes on purpose.
+  const light = dark === false
   const lenis = useSmoothScroll()
   const heroSeen = useInView(heroRef, '0px')
   const [cubes, setCubes] = useState(false)
@@ -215,7 +218,7 @@ export default function Landing({ dark, setDark }) {
     <div className="lp" ref={rootRef}>
       <a className="lp-skip" href="#skills" onClick={goTo('skills')}>Skip to the content</a>
 
-      <header className="lp-header lp-dark">
+      <header className={`lp-header ${light ? 'lp-light' : 'lp-dark'}`}>
         <div className="lp-header-in">
           <Link to="/" className="lp-brand" aria-label="ELLTPulse home">
             <img src="/brand/mascot.webp" alt="" width="45" height="36" />
@@ -238,14 +241,17 @@ export default function Landing({ dark, setDark }) {
       </header>
 
       <main>
-        <section ref={heroRef} className="lp-hero lp-dark" aria-labelledby="lp-h1">
+        <section ref={heroRef} className={`lp-hero ${light ? 'lp-light' : 'lp-dark'}`} aria-labelledby="lp-h1">
           <div className="lp-hero-bg" aria-hidden="true" data-drift="0.16">
             <div className="lp-cubes-wrap" data-on={cubes && heroSeen}>
               {cubes && (
                 <Suspense fallback={null}>
+                  {/* keyed by theme: a tile that has rippled keeps its colour as an inline style, so a new theme needs fresh tiles */}
                   <Cubes
+                    key={light ? 'light' : 'dark'}
                     gridSize={compact ? 6 : 9} maxAngle={compact ? 36 : 46} radius={compact ? 2.4 : 3.3} cellGap={compact ? 6 : 10}
-                    borderStyle="1px solid rgba(143, 176, 255, .24)" faceColor="#0a2b80" rippleColor="#2a5bd7" rippleSpeed={1.6}
+                    borderStyle={light ? '1px solid rgba(30, 75, 192, .2)' : '1px solid rgba(143, 176, 255, .24)'}
+                    faceColor={light ? '#dde7ff' : '#0a2b80'} rippleColor={light ? '#9db9ff' : '#2a5bd7'} rippleSpeed={1.6}
                     autoAnimate rippleOnClick paused={!heroSeen}
                   />
                 </Suspense>
