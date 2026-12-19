@@ -11,7 +11,11 @@ const indexHtml = read('index.html')
 const indexCss = read('src/index.css')
 
 test('no external script is loaded by the page shell (the privacy page says there are no analytics scripts)', () => {
-  const external = [...indexHtml.matchAll(/<script\b[^>]*\bsrc\s*=\s*["'](https?:)?\/\/[^"']+["']/gi)].map(m => m[0])
+  // The one tag that names another site is Google's AdSense tag, kept switched off with type="text/plain": the browser neither
+  // downloads nor runs it. src/lib/adsense.js turns it on only when the owner has switched ads on and the visitor allowed them,
+  // the privacy page says so ("Ads from Google"), and tests/adsense.test.mjs holds all of that to the code.
+  const external = [...indexHtml.matchAll(/<script\b[^>]*\bsrc\s*=\s*["'](https?:)?\/\/[^"']+["'][^>]*>/gi)].map(m => m[0])
+    .filter(tag => !/\btype\s*=\s*["']text\/plain["']/i.test(tag))
   assert.deepEqual(external, [], 'an external <script> in index.html needs a privacy page update first')
 })
 
@@ -23,7 +27,7 @@ test('every outside host the page shell loads from is named on the privacy page'
   // Hosts that are only used as identifiers or documentation, not requested by visitors' browsers.
   const ignored = new Set(['www.w3.org', 'schema.org'])
   const loaded = [...hosts].filter(h => !ignored.has(h))
-  const known = { 'fonts.googleapis.com': 'Google Fonts', 'fonts.gstatic.com': 'Google Fonts' }
+  const known = { 'fonts.googleapis.com': 'Google Fonts', 'fonts.gstatic.com': 'Google Fonts', 'pagead2.googlesyndication.com': 'Google AdSense' }
   for (const h of loaded) {
     assert.ok(known[h], `index.html or index.css loads from ${h}; add it to this list and to the privacy page`)
     assert.ok(privacy.includes(known[h]), `the privacy page must mention ${known[h]} because the site loads from ${h}`)

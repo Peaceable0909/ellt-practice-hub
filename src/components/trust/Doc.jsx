@@ -31,9 +31,11 @@ export const H2 = ({ id, children }) => <h2 id={id} style={h2}>{children}</h2>
 export const P = ({ children, last = false }) => <p style={last ? { ...p, marginBottom: 0 } : p}>{children}</p>
 export const UL = ({ children, last = false }) => <ul style={last ? { ...ul, marginBottom: 0 } : ul}>{children}</ul>
 
-/** A link inside the text: `to` for a page of this site, `href` for anything else. */
+/** A link inside the text: `to` for a page of this site, `href` for anything else (another website opens in a new tab, without telling it which page you came from). */
 export function A({ to, href, children }) {
-  return to ? <Link to={to} style={linkStyle}>{children}</Link> : <a href={href} style={linkStyle}>{children}</a>
+  if (to) return <Link to={to} style={linkStyle}>{children}</Link>
+  const outside = /^https?:\/\//i.test(href || '')
+  return <a href={href} style={linkStyle} {...(outside ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{children}</a>
 }
 
 /** "The short version": the few things most people need, in a quiet card at the top. */

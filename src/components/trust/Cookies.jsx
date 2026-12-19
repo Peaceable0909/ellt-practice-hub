@@ -1,9 +1,12 @@
 import { Page, H2, P, UL, A, Short, WriteToUs } from './Doc'
 import { STORAGE_ITEMS } from '../../lib/trustData'
+import { ADS_LIVE } from '../../lib/adsense'
 import { quietCard } from '../PlanBits'
 
 // What the site keeps on a person's device. The list comes from STORAGE_ITEMS in src/lib/trustData.js, and
 // tests/trust.test.mjs fails if the code starts using a storage key that is not in it. The site sets no cookies of its own.
+// Google's ad code is the one thing that could add cookies, and only if the owner switches ads on (ADS_LIVE, src/lib/adsense.js)
+// and the visitor allows them: the wording below follows ADS_LIVE, and tests/adsense.test.mjs holds it to the code.
 
 const UPDATED = '19 December 2026'
 
@@ -17,12 +20,15 @@ export default function Cookies(props) {
       <Short items={[
         'ELLTPulse does not set cookies of its own.',
         'It keeps a few small items in your browser\'s storage so the site can remember you and your choices. They are all listed below.',
-        'There are no advertising or tracking cookies and no analytics scripts, so there is no cookie banner to click away.',
+        'There are no analytics scripts and no tracking cookies.',
+        ADS_LIVE
+          ? 'Pages with something to read can show ads from Google, but Google\'s ad code loads only if you tap "Allow ads". If you do, Google may set advertising cookies. "Cookie settings" at the bottom of any page changes your choice.'
+          : 'Ads from Google are connected but switched off, so no advertising cookies are set. If they are switched on, you will be asked first.',
         'You can clear all of it at any time.',
       ]} />
 
       <H2>Cookies and storage, in plain words</H2>
-      <P>A cookie is a small file that a website asks your browser to keep. Browsers also have "local storage" and "session storage". They work in a similar way: the site's own pages keep small notes on your device. This page covers all three. None of it is used for advertising or tracking.</P>
+      <P>A cookie is a small file that a website asks your browser to keep. Browsers also have "local storage" and "session storage". They work in a similar way: the site's own pages keep small notes on your device. This page covers all three. None of what ELLTPulse keeps follows you from one website to another, and none of it is used to target ads.</P>
 
       <H2>Everything ELLTPulse keeps on your device</H2>
       <P>These items stay on your device. Your account, your results and your study plan are saved on our server instead, as the <A to="/privacy">privacy page</A> explains.</P>
@@ -43,8 +49,18 @@ export default function Cookies(props) {
       <H2>On other websites</H2>
       <P>When you use a service run by someone else, that service can set its own cookies on its own page, under its own rules. That is the case when you sign in with Google, and when you pay for something with Stripe, Paystack or Flutterwave. The site also asks Google's servers for its typefaces, which shows Google your IP address. The <A to="/privacy">privacy page</A> says who receives what.</P>
 
-      <H2>Why there is no cookie banner</H2>
-      <P>Many countries require a website to ask first before it uses cookies for things like advertising or tracking. ELLTPulse uses none. It keeps only what the site needs to work, or to remember something you chose, so there is nothing to ask about. If we ever add anything else, such as analytics or ads from an advertising network, we will ask you first and list it here before it goes live.</P>
+      {ADS_LIVE ? (<>
+        <H2>Cookies from Google, if you allow ads</H2>
+        <P>Pages with something to read, such as the Learning Library, can show ads from Google AdSense. When you tap "Allow ads", the page loads Google's ad code, and Google and the companies that work with it can set cookies and similar identifiers in your browser to show ads and to measure them. They can use them to show ads based on your earlier visits to this site and to other websites. These are Google's cookies, set under Google's rules, and we do not control them or see them. If you tap "No thanks", or have not chosen, none of Google's ad code is loaded and none of these cookies is set by this site.</P>
+        <P>To opt out of personalised ads, use <A href="https://adssettings.google.com">Google's Ads Settings</A> or <A href="https://www.aboutads.info">aboutads.info</A>. The <A to="/privacy#google-ads">privacy page</A> says what Google receives.</P>
+
+        <H2>Your choice about ads</H2>
+        <P>The first time you open a page that can show ads, a small box asks whether you allow them, with two equal buttons: "Allow ads" and "No thanks". Nothing from Google loads until you tap "Allow ads". Your answer is kept on your device (the item called <span style={code}>ellt-consent</span> above), and the box does not ask again. You can change your mind at any time: "Cookie settings" at the bottom of every page opens it again. If you change from yes to no, the page reloads so that Google's code is gone, and you can clear the cookies Google already set in your browser's settings.</P>
+        <P>Ads are never shown on practice, lessons, exams, the Daily 5, the sign-in screen, or the pages about privacy, cookies and the terms, so the box only appears on pages that can show them.</P>
+      </>) : (<>
+        <H2>Why there is no cookie banner</H2>
+        <P>Many countries require a website to ask first before it uses cookies for things like advertising or tracking. ELLTPulse sets none: it keeps only what the site needs to work, or to remember something you chose, so there is nothing to ask about. The site is connected to Google AdSense, Google's advertising service, but that is switched off: no Google ad code is loaded or run, and no Google cookie is set. If ads are switched on, a box will ask you first, before anything from Google loads, and this page will be updated before then.</P>
+      </>)}
 
       <H2>Clear it or block it</H2>
       <UL>

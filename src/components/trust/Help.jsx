@@ -1,6 +1,7 @@
 import { Page, H2, P, A, WriteToUs, h2, p } from './Doc'
 import { REVIEW_DAYS_SHOWN, CHALLENGE_QUESTIONS, DAILY5_KINDS } from '../../lib/landing'
 import { quietCard } from '../PlanBits'
+import { ADS_LIVE } from '../../lib/adsense'
 
 // Answers to the questions people ask most. Every answer describes what the app really does (the numbers come from the
 // same constants the home page uses, and a test holds those to the app). Add a question when people keep asking it.
@@ -10,6 +11,9 @@ const days = REVIEW_DAYS_SHOWN.join(', ').replace(/, (\d+)$/, ' and $1')
 const GROUPS = [
   { title: 'Getting started', items: [
     { q: 'Is ELLTPulse free?', a: <>It is free to start: you can make an account and begin practising without paying, and the Daily 5 needs no account at all. If any part of the site ever costs money, the price and what you get are shown before you pay, and you pay on the payment provider's own page. See the <A to="/about">about page</A> for more.</> },
+    { q: 'Does ELLTPulse show ads?', a: ADS_LIVE
+      ? <>Sometimes. The site can show a short ad before you start a new unit, and pages with something to read can show ads from Google. They are always marked as ads and never appear on practice, lessons, exams or the sign-in screen. Google's ads load only if you tap "Allow ads", and "Cookie settings" at the bottom of any page lets you change your mind. The <A to="/privacy#google-ads">privacy page</A> has the details.</>
+      : <>The site can show a short ad before you start a new unit, always marked as an ad and never during practice, lessons or exams. Ads from Google are connected but switched off: no code from Google loads on any page. If they are switched on, the site will ask you first. The <A to="/privacy#google-ads">privacy page</A> has the details.</> },
     { q: 'Do I need an account?', a: <>Not for the Daily 5. For lessons, practice tests, your study plan and your progress you do. You can sign up with your email address or with Google.</> },
     { q: 'What do I need to use it?', a: <>A phone, tablet or computer with an up-to-date browser, and headphones for the listening tests. For speaking practice, Chrome, Edge and Safari can turn your speech into text. In other browsers you can type your answer instead.</> },
     { q: 'Can I put it on my phone like an app?', a: <>Yes. ELLTPulse is a web app. In your browser's menu look for "Install app" or "Add to Home screen". On an iPhone, open the page in Safari, tap the Share button and choose "Add to Home Screen".</> },

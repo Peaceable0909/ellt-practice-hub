@@ -45,6 +45,10 @@ Unit 1 is free. When you switch payments on, one payment of **$1** (a setting) o
 
 A student who is about to start a new unit can be shown **one short ad first** (about 8 seconds), once per unit; Unit 1 has none. Switch it on by adding `ADS_ENABLED` with the value `true` in your hosting settings and redeploying. Until you add your own picture, video or words (`AD_IMAGE_URL`, `AD_VIDEO_URL`, `AD_TITLE`, `AD_TEXT`, `AD_LINK_URL`, `AD_SPONSOR`, `AD_ALT`, `AD_SECONDS`) students see a built-in ELLTPulse message. The ad is always marked "Advertisement", only counts while it is on screen, lets a student through if it cannot load, and is never shown to mentors or to anyone who paid. There is **no ad network yet**: an ad from a sponsor you deal with directly fits as it is. **Google ads are planned, and they need a different page:** Google does not allow its ads on a page that is only an ad and a timer, so the allowed way is Google's opt-in *rewarded ads* (the student taps "Watch a short ad to open Unit 2"), which also needs an approved AdSense account on a domain of your own, a consent message, and a privacy-page change. Details, sizes, Google's rules with links, and what is not built are in [docs/ADS.md](docs/ADS.md).
 
+### Google AdSense (connected, switched off)
+
+The site is connected to AdSense: `public/ads.txt`, the account meta tag and Google's script tag (kept inactive with `type="text/plain"`) are in place. Google's ad code loads only when the build variable `VITE_ADSENSE_LIVE` is `true` **and** the visitor taps "Allow ads", and only on pages that can carry ads (`AD_PAGE_PREFIXES` in `src/lib/adsense.js`). The steps, and why it is built this way, are in `docs/ADSENSE.md`.
+
 ## Profile pictures
 
 Each student builds a **buddy** at `/profile` (husky, cat, bear or bunny, with fur, face, extras and a background; a few parts unlock at higher levels). It shows in the top bar, on the level card and to mentors. There are no uploads, so nothing needs moderating, and the choice is saved in the student's own account with no new table. See [docs/PROFILE.md](docs/PROFILE.md).

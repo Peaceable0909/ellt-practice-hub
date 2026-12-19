@@ -142,9 +142,13 @@ test('no analytics, advertising or tracking service is wired in (adding one need
   const FORBIDDEN = ['googletagmanager', 'google-analytics', 'gtag(', 'adsbygoogle', 'googlesyndication', 'doubleclick', 'connect.facebook.net', 'fbq(',
     'hotjar', 'clarity.ms', 'plausible.io', 'posthog', 'mixpanel', 'amplitude.com', 'fullstory', 'segment.com', 'sentry.io', 'tiktok.com/i18n', 'static.ads-twitter']
   const files = [...SRC, ...SERVER, 'index.html', 'vite.config.js']
+  // Google AdSense is the one ad network that is wired in, and only through these two files: the inert tag in index.html and the code that
+  // turns it on after the visitor says yes (src/lib/adsense.js). Everything else stays forbidden. tests/adsense.test.mjs holds the rest.
+  const ALLOWED = { 'index.html': ['adsbygoogle', 'googlesyndication'], 'src/lib/adsense.js': ['googlesyndication'] }
   for (const file of files) {
     const text = code(read(file)).toLowerCase()
     for (const word of FORBIDDEN) {
+      if ((ALLOWED[file] || []).includes(word)) continue
       assert.ok(!text.includes(word), `${file} mentions ${word}. Before adding analytics or ads from a network: add a consent choice, list it on the Cookies page and the privacy page, and update this test (docs/TRUST.md)`)
     }
   }

@@ -1,5 +1,7 @@
 # Ads: one short ad before each new unit
 
+> This page is about **your own** short ad before each new unit. Ads from Google (AdSense) are a different thing, with their own switch and a consent choice: see `docs/ADSENSE.md`.
+
 When you switch it on, a student who is about to start a **new unit** sees **one short ad first** (about 8 seconds), then the unit opens. Unit 1 has none. The ad for a unit is shown once: after a student has watched it, it never comes back for that unit. Mentors never see it, and neither does anyone who has paid for the full course (if you charge for it).
 
 **It is off.** Nothing changes for students until you add `ADS_ENABLED` with the value `true` in your hosting settings and redeploy. You can save your own ad first and switch it on later.
