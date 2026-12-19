@@ -23,7 +23,7 @@ All of them share one frame (`PublicShell`) and one footer (`SiteFooter`, three 
 | --- | --- | --- |
 | Anything kept on a device (`localStorage`, `sessionStorage`) | `STORAGE_ITEMS` in `src/lib/trustData.js`, and the privacy page if it is about the person | Yes: any new storage key, or any file that starts using storage |
 | A cookie (browser or server) | Do not, unless you also add a consent choice. Then the Cookies page, the privacy page and `tests/trust.test.mjs` | Yes: `document.cookie` and `Set-Cookie` |
-| Analytics, an ad network, a pixel or an error tracker | A consent choice shown before the script loads, the Cookies page, the privacy page, then the list in `tests/trust.test.mjs` | Yes: a list of well-known tracker names |
+| Analytics, an ad network, a pixel or an error tracker | A consent choice shown before the script loads, the Cookies page, the privacy page, then the list in `tests/trust.test.mjs`. (Google AdSense is the one ad network already wired in, and only through `src/lib/adsense.js`: `docs/ADSENSE.md`) | Yes: a list of well-known tracker names |
 | Another AI service, or more data sent to the current one | The AI page and the privacy page | Yes: any other AI host, and a name or email in the prompts |
 | A new payment provider | The privacy page (`tests/privacy.test.mjs` already checks) | Yes |
 | Content from `content-sources/` (VOA, OneStopEnglish, NGSL, NAWL, CEFR-J, Tatoeba) | The credit lines from `content-sources/CREDITS.md` on the exam disclaimer | Yes |
@@ -32,9 +32,11 @@ All of them share one frame (`PublicShell`) and one footer (`SiteFooter`, three 
 
 ## What there is no banner for, and when that changes
 
-There is no cookie banner or consent manager, on purpose. The site sets no cookies and loads no analytics or advertising scripts, so there is nothing to ask a person about, and a banner with switches for things that do not exist would be misleading. The Cookies page says so and promises to ask first if that changes.
+There is no cookie banner today, on purpose. The site sets no cookies and loads no analytics or advertising scripts, so there is nothing to ask a person about, and a banner with switches for things that do not exist would be misleading. The Cookies page says so and promises to ask first if that changes.
 
-It changes when **ads from an advertising network** (Google AdSense, rewarded ads) or **analytics** arrive. Then build, in the same pull request: a consent choice that appears before anything loads (Accept all, Reject optional, Customise), a remembered choice, a "Cookie settings" link in the footer, and the updated Cookies and privacy pages. Google also requires a certified consent tool for visitors in the EEA, the UK and Switzerland. `docs/ADS.md` has the rest.
+**Google AdSense is connected but switched off** (`docs/ADSENSE.md`). Its tag is in the page head as an inert `type="text/plain"` tag, so nothing loads. The consent choice for it is built: `src/components/AdChoice.jsx` (a box with two equal buttons, "Allow ads" and "No thanks"), a remembered choice (`ellt-consent`, listed on the Cookies page), a "Cookie settings" button in the footer, and Privacy and Cookies pages that describe both states. All of it appears only when the owner sets the build variable `VITE_ADSENSE_LIVE` to `true`, and Google's code loads only after a visitor says yes, on pages that can carry ads (`AD_PAGE_PREFIXES`). Google also requires its own certified consent tool for visitors in the EEA, the UK and Switzerland, which ELLTPulse's box is not.
+
+It still changes again when **analytics**, **rewarded ads** or another advertising network arrive. Then build, in the same pull request: a consent choice that appears before anything loads, a remembered choice, the updated Cookies and privacy pages, and an entry in the lists in `tests/trust.test.mjs` and `tests/adsense.test.mjs`. `docs/ADS.md` has the rest.
 
 ## What a person has to decide (the code cannot)
 

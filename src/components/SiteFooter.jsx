@@ -1,10 +1,16 @@
+import { lazy, Suspense } from 'react'
 import { Link } from 'react-router-dom'
 import { footerColumns } from '../lib/trustData'
+import { ADS_LIVE, CONSENT_EVENT } from '../lib/adsense'
 import './site-footer.css'
 
 // The footer of every public page (the home page, the Daily 5, the privacy page and the information pages): three columns
 // of links, then the line that says the site is independent. The links come from src/lib/trustData.js, so they cannot differ
 // from page to page.
+//
+// When the owner has switched ads on (src/lib/adsense.js), the footer also holds the "Cookie settings" button and the place where the
+// choice about ads lives. Until then neither exists, and nothing about ads is downloaded.
+const AdChoice = lazy(() => import('./AdChoice'))
 
 export default function SiteFooter({ loggedIn = false }) {
   return (
@@ -15,11 +21,15 @@ export default function SiteFooter({ loggedIn = false }) {
             <h2 className="sf-h">{col.heading}</h2>
             <ul className="sf-list">
               {col.links.map(l => <li key={l.label}><Link to={l.to}>{l.label}</Link></li>)}
+              {ADS_LIVE && col.heading === 'Legal' && (
+                <li><button type="button" className="sf-btn" onClick={() => window.dispatchEvent(new Event(CONSENT_EVENT))}>Cookie settings</button></li>
+              )}
             </ul>
           </div>
         ))}
       </nav>
       <p className="sf-note">Independent study tool. Not affiliated with Oxford, Cambridge, IELTS, Duolingo or any exam board.</p>
+      {ADS_LIVE && <Suspense fallback={null}><AdChoice /></Suspense>}
     </div>
   )
 }
