@@ -1,9 +1,12 @@
 // robots.txt and sitemap.xml, written at build time (see vite.config.js). Pure code so it can be tested.
 //
 // Search engines and link previews should find the public pages only: the home page (the landing page, for visitors
-// who are not signed in), the Daily 5 and the privacy page. The signed-in app and the API are kept out of the way.
+// who are not signed in), the Daily 5, the privacy page and the information pages (src/lib/trust.js). The signed-in app
+// and the API are kept out of the way.
 
-export const PUBLIC_PATHS = ['/', '/play', '/privacy']
+import { TRUST_PATHS } from './trust.js'
+
+export const PUBLIC_PATHS = ['/', '/play', '/privacy', ...TRUST_PATHS]
 
 // Prefix matches, so '/det' also covers '/det/speaking'. Keep these in step with the routes in src/App.jsx.
 export const PRIVATE_PATHS = ['/today', '/learn', '/profile', '/practice', '/mock', '/det', '/progress', '/plan', '/mentor', '/admin', '/api/']

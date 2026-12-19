@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import PublicShell, { usePageMeta } from './PublicShell'
 import { sponsorIsOn } from './AdSlot'
 import { contactAddress } from '../../lib/contact'
@@ -6,7 +7,7 @@ import { quietCard } from '../PlanBits'
 // The privacy page, in plain language. It describes what the app really does (see the notes in docs/GAME.md);
 // if the app changes what it collects or who it sends data to, change this page in the same pull request.
 
-const UPDATED = '18 December 2026'
+const UPDATED = '19 December 2026'
 const CONTACT = contactAddress(import.meta.env.VITE_CONTACT_EMAIL)
 
 const h2 = { fontSize: 19, fontWeight: 900, color: 'var(--text)', margin: '28px 0 8px', scrollMarginTop: 16 }
@@ -45,13 +46,13 @@ export default function Privacy({ loggedIn, dark, setDark }) {
       <ul style={ul}>
         <li><b>You,</b> always, on your Progress page.</li>
         <li><b>Mentors.</b> A mentor can see your name, email address, buddy, study plan, results (including written answers and feedback), how often you practise, and whether you have the full course (if you paid, how much and when). They can write you notes, send you emails, and open the full course for you as a gift. When you sign up the sign-up page tells you this.</li>
-        <li><b>The companies that run the site for us.</b> Supabase stores the database and handles sign-in. Vercel and Cloudflare serve the website and keep ordinary server logs (such as your IP address and the pages you open) to keep the site secure and running. Google Fonts supplies the site's typefaces, so your browser also asks Google's servers for them whenever a page opens, which shows Google your IP address. Google provides the AI that gives feedback on writing and speaking (it receives the question and your answer, not your name or email address), sends our emails, and signs you in if you choose Google.</li>
+        <li><b>The companies that run the site for us.</b> Supabase stores the database and handles sign-in. Vercel and Cloudflare serve the website and keep ordinary server logs (such as your IP address and the pages you open) to keep the site secure and running. Google Fonts supplies the site's typefaces, so your browser also asks Google's servers for them whenever a page opens, which shows Google your IP address. Google provides the AI that gives feedback on writing and speaking (it receives the question and your answer, not your name or email address; <Link to="/ai" style={{ color: 'var(--blueT)', fontWeight: 800 }}>how we use AI</Link> has the details), sends our emails, and signs you in if you choose Google.</li>
         <li><b>The payment provider, if you buy the full course.</b> The one-time payment is handled by Stripe, Paystack or Flutterwave. You type your card details on their page, not ours. They also receive a private account number for you, so we can match the payment to your account, and Paystack and Flutterwave receive your email address because they need one. They keep the payment records their own rules require, and they have their own privacy policies.</li>
         <li><b>Nobody else.</b> We do not sell or rent your information and we do not share it with advertisers.</li>
       </ul>
 
       <h2 style={h2}>Cookies and storage on your device</h2>
-      <p style={p}>We use your browser's storage only for things you would expect: keeping you signed in, remembering light or dark theme, your daily goal, a DET timer, lessons that could not be sent yet (for example because you had no connection), which wait on your device until they can be, a note of the payment you started (if you buy the full course), kept for up to a day so we can check on it if you close the page before coming back, which units you have already watched the ad for (if the site shows a short ad before new units), and (if you play the Daily 5 without an account) which days you played, so the page can show your result and streak. We do not use advertising or tracking cookies and we do not run analytics scripts. Clearing your browser data removes all of this from your device.</p>
+      <p style={p}>We use your browser's storage only for things you would expect: keeping you signed in, remembering light or dark theme, your daily goal, a DET timer, lessons that could not be sent yet (for example because you had no connection), which wait on your device until they can be, a note of the payment you started (if you buy the full course), kept for up to a day so we can check on it if you close the page before coming back, which units you have already watched the ad for (if the site shows a short ad before new units), and (if you play the Daily 5 without an account) which days you played, so the page can show your result and streak. A few other small things are kept too, such as your unfinished answers in a practice test. We set no cookies of our own, we do not use advertising or tracking cookies, and we do not run analytics scripts. Every item is listed, with how long it is kept, on the <Link to="/cookies" style={{ color: 'var(--blueT)', fontWeight: 800 }}>cookies and storage</Link> page. Clearing your browser data removes all of this from your device.</p>
 
       <h2 id="sponsors" style={h2}>Sponsored links</h2>
       <p style={p}>{sponsorIsOn
@@ -78,7 +79,7 @@ export default function Privacy({ loggedIn, dark, setDark }) {
       <p style={p}>ELLTPulse is for people aged 13 and over. If you are younger, please do not create an account.</p>
 
       <h2 style={h2}>Who we are</h2>
-      <p style={p}>ELLTPulse is an independent study tool. It is not affiliated with, or endorsed by, Oxford, Cambridge, IELTS, Duolingo or any exam board. Those names are used only to describe the kind of practice you can do here. The Daily 5 questions are our own.</p>
+      <p style={p}>ELLTPulse is an independent study tool. It is not affiliated with, or endorsed by, Oxford, Cambridge, IELTS, Duolingo or any exam board. Those names are used only to describe the kind of practice you can do here. The Daily 5 questions are our own. The <Link to="/disclaimer" style={{ color: 'var(--blueT)', fontWeight: 800 }}>exam disclaimer</Link> says where our material comes from, and the <Link to="/terms" style={{ color: 'var(--blueT)', fontWeight: 800 }}>terms of use</Link> say how to use the site.</p>
 
       <h2 id="contact" style={h2}>Contact</h2>
       <p style={p}>{CONTACT

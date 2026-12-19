@@ -1,0 +1,55 @@
+# The information pages: privacy, terms, cookies, AI, accessibility and the rest
+
+Visitors and students can read what ELLTPulse is, what it keeps, who sees it and how to reach us, without signing in. Every page says only what the code does, and tests fail when the two drift apart.
+
+| Page | Address | Where its facts come from |
+| --- | --- | --- |
+| Privacy | `/privacy` | `src/components/game/Privacy.jsx` (older than the rest; `tests/privacy.test.mjs` holds it to the code) |
+| About | `/about` | The features in the README |
+| Help centre | `/help` | The app itself. The numbers (review days, challenge size, the five Daily 5 kinds) are the constants the home page uses |
+| Contact and "Report a problem" | `/contact`, `/contact#report` | The build variable `VITE_CONTACT_EMAIL` |
+| Terms of use | `/terms` | How the app works (see "What a person has to decide" below) |
+| Cookies and storage | `/cookies` | `STORAGE_ITEMS` in `src/lib/trustData.js`, checked against the code |
+| How we use AI | `/ai` | `api/feedback.js` (the one place that talks to an AI service) |
+| Exam disclaimer | `/disclaimer` | The credit in the DET area, `docs/LEARN.md`, `content-sources/CREDITS.md` |
+| Accessibility | `/accessibility` | What the code really does, plus what has not been checked |
+| What's new | `/whats-new` | `WHATS_NEW` in `src/lib/trustData.js` |
+
+All of them share one frame (`PublicShell`) and one footer (`SiteFooter`, three columns: Explore, Support, Legal), so the links are the same on the home page, the Daily 5, the privacy page and these pages. The list of pages is `TRUST_PAGES` in `src/lib/trust.js`. It drives the footer, the routes in `src/App.jsx` and `sitemap.xml`. The pages load as one piece on first visit, so students never download them with the app.
+
+## When you change the app, change the page in the same pull request
+
+| You are adding… | Change this first | A test fails if you forget |
+| --- | --- | --- |
+| Anything kept on a device (`localStorage`, `sessionStorage`) | `STORAGE_ITEMS` in `src/lib/trustData.js`, and the privacy page if it is about the person | Yes: any new storage key, or any file that starts using storage |
+| A cookie (browser or server) | Do not, unless you also add a consent choice. Then the Cookies page, the privacy page and `tests/trust.test.mjs` | Yes: `document.cookie` and `Set-Cookie` |
+| Analytics, an ad network, a pixel or an error tracker | A consent choice shown before the script loads, the Cookies page, the privacy page, then the list in `tests/trust.test.mjs` | Yes: a list of well-known tracker names |
+| Another AI service, or more data sent to the current one | The AI page and the privacy page | Yes: any other AI host, and a name or email in the prompts |
+| A new payment provider | The privacy page (`tests/privacy.test.mjs` already checks) | Yes |
+| Content from `content-sources/` (VOA, OneStopEnglish, NGSL, NAWL, CEFR-J, Tatoeba) | The credit lines from `content-sources/CREDITS.md` on the exam disclaimer | Yes |
+| Something a student would notice | A line at the top of `WHATS_NEW` | Order and dates are checked |
+| A new information page | `TRUST_PAGES`, the page file, `src/components/trust/index.jsx` | Yes |
+
+## What there is no banner for, and when that changes
+
+There is no cookie banner or consent manager, on purpose. The site sets no cookies and loads no analytics or advertising scripts, so there is nothing to ask a person about, and a banner with switches for things that do not exist would be misleading. The Cookies page says so and promises to ask first if that changes.
+
+It changes when **ads from an advertising network** (Google AdSense, rewarded ads) or **analytics** arrive. Then build, in the same pull request: a consent choice that appears before anything loads (Accept all, Reject optional, Customise), a remembered choice, a "Cookie settings" link in the footer, and the updated Cookies and privacy pages. Google also requires a certified consent tool for visitors in the EEA, the UK and Switzerland. `docs/ADS.md` has the rest.
+
+## What a person has to decide (the code cannot)
+
+These were left out on purpose. Do not let anyone, a tool included, invent them.
+
+1. **A public contact address.** Make a forward in Namecheap (for example `support@elltpulse.com` to your own inbox), then add the build variable `VITE_CONTACT_EMAIL` with that address in Cloudflare (Worker → Settings → Build → Variables and secrets) and retry the build. Until then the Contact and Privacy pages say "Our contact address is being set up". A test fails if an address is ever written into the pages themselves.
+2. **Who runs the site.** The pages say "ELLTPulse" and "an independent study tool". If you want a legal name, a company or a country shown, decide it and add it to the privacy page, the terms and the About page.
+3. **Which country's law applies**, and anything else a lawyer would add to the terms (limits of liability, how disputes are settled). The terms are written in plain language to match the app, and have **not** been reviewed by a lawyer. Have them looked at for your country before ads or payments carry real money.
+4. **A refund policy**, once payments are switched on (`docs/PAYMENTS.md` says the same). The terms promise only that the price and what you get are shown before paying.
+5. **How long information is kept** after an account is deleted, if you want to say more than the privacy page does.
+6. **The Duolingo sample questions in the DET area.** They are credited as "© Duolingo, Inc.", and Duolingo publishes the booklet for people to prepare with. That may not extend to another site carrying the questions, so read Duolingo's terms (or ask them) before you run ads or take payments.
+
+## Not built yet
+
+- Download my data, and delete my account from inside the app (today a person asks by email and the owner removes the account in Supabase).
+- Recording which version of the terms a student accepted, consent records and privacy-request tracking.
+- A teacher's review of the lessons (the pages say they have not been checked).
+- An accessibility audit (the page says so).

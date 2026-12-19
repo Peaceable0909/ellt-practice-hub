@@ -189,6 +189,7 @@ export default function Auth({ isPasswordRecovery }) {
                   {loading ? 'Please wait...' : mode==='login' ? 'Log In' : 'Create Account'}
                 </button>
                 {mode === 'signup' && <div style={{ marginTop:10, fontSize:12, color:'var(--textD)', fontWeight:600, lineHeight:1.5, textAlign:'center' }}>Your mentor can see your practice progress so they can help you improve.</div>}
+                {mode === 'signup' && <div style={{ marginTop:6, fontSize:12, color:'var(--textD)', fontWeight:600, lineHeight:1.5, textAlign:'center' }}>By creating an account you agree to the <Link to="/terms" style={{ color:'var(--textM)', fontWeight:800, textDecoration:'underline' }}>Terms of use</Link> and the <Link to="/privacy" style={{ color:'var(--textM)', fontWeight:800, textDecoration:'underline' }}>Privacy page</Link>.</div>}
               </form>}
             </>
           )}
@@ -198,6 +199,8 @@ export default function Auth({ isPasswordRecovery }) {
           <div style={{ display: 'flex', gap: 18, justifyContent: 'center', flexWrap: 'wrap', marginTop: 14 }}>
             <Link to="/play" style={{ color: 'var(--greenT)', fontSize: 13, fontWeight: 800, minHeight: 32, display: 'inline-flex', alignItems: 'center' }}>Try today's Daily 5, no account needed</Link>
             <Link to="/privacy" style={{ color: 'var(--textM)', fontSize: 13, fontWeight: 800, minHeight: 32, display: 'inline-flex', alignItems: 'center' }}>Privacy</Link>
+            <Link to="/terms" style={{ color: 'var(--textM)', fontSize: 13, fontWeight: 800, minHeight: 32, display: 'inline-flex', alignItems: 'center' }}>Terms</Link>
+            <Link to="/help" style={{ color: 'var(--textM)', fontSize: 13, fontWeight: 800, minHeight: 32, display: 'inline-flex', alignItems: 'center' }}>Help</Link>
           </div>
         )}
 

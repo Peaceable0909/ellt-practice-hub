@@ -1,0 +1,70 @@
+import { Page, H2, P, A, WriteToUs, h2, p } from './Doc'
+import { REVIEW_DAYS_SHOWN, CHALLENGE_QUESTIONS, DAILY5_KINDS } from '../../lib/landing'
+import { quietCard } from '../PlanBits'
+
+// Answers to the questions people ask most. Every answer describes what the app really does (the numbers come from the
+// same constants the home page uses, and a test holds those to the app). Add a question when people keep asking it.
+
+const days = REVIEW_DAYS_SHOWN.join(', ').replace(/, (\d+)$/, ' and $1')
+
+const GROUPS = [
+  { title: 'Getting started', items: [
+    { q: 'Is ELLTPulse free?', a: <>It is free to start: you can make an account and begin practising without paying, and the Daily 5 needs no account at all. If any part of the site ever costs money, the price and what you get are shown before you pay, and you pay on the payment provider's own page. See the <A to="/about">about page</A> for more.</> },
+    { q: 'Do I need an account?', a: <>Not for the Daily 5. For lessons, practice tests, your study plan and your progress you do. You can sign up with your email address or with Google.</> },
+    { q: 'What do I need to use it?', a: <>A phone, tablet or computer with an up-to-date browser, and headphones for the listening tests. For speaking practice, Chrome, Edge and Safari can turn your speech into text. In other browsers you can type your answer instead.</> },
+    { q: 'Can I put it on my phone like an app?', a: <>Yes. ELLTPulse is a web app. In your browser's menu look for "Install app" or "Add to Home screen". On an iPhone, open the page in Safari, tap the Share button and choose "Add to Home Screen".</> },
+  ] },
+  { title: 'Your account', items: [
+    { q: 'I did not get the confirmation email.', a: <>Look in your spam or junk folder and wait a few minutes. Check that you typed your address correctly. If it still does not arrive, <WriteToUs /> and tell us the address you used.</> },
+    { q: 'I forgot my password.', a: <>On the Log In screen choose "Forgot password?" and enter your email address. We send you a link to set a new one. If you signed up with Google, choose "Continue with Google" instead.</> },
+    { q: 'How do I stop the reminder emails or change my plan?', a: <>Open the account menu (your picture, top right) and choose "Edit My Plan". You can change your plan and switch the reminder emails off there.</> },
+    { q: 'How do I delete my account or my information?', a: <>Ask us, and we will delete it. <WriteToUs /> from the email address on your account, so that we know it is you. The <A to="/privacy">privacy page</A> says what is removed.</> },
+    { q: 'Who can see my progress?', a: <>You can. If you have a mentor, they can also see your practice progress, written answers and feedback, so that they can help you. The <A to="/privacy">privacy page</A> has the full list.</> },
+  ] },
+  { title: 'Practising', items: [
+    { q: 'How do the lessons work?', a: <>Every lesson on the Learn path opens with one short rule and some examples. Then you answer questions on that idea and see the reason after every answer. A question you miss is asked again before the lesson ends. A finished lesson comes back for a short review {days} days later, and each unit ends with a {CHALLENGE_QUESTIONS}-question challenge.</> },
+    { q: 'What is the Daily 5?', a: <>Five questions a day, the same for everyone, one from each of five kinds: {DAILY5_KINDS.join(', ')}. You can play without an account. If you do, your days and streak are kept on your device. With an account, the Daily 5 earns XP.</> },
+    { q: 'How do XP, levels and streaks work?', a: <>Finishing a practice earns XP, and every right answer earns more. Writing and speaking earn a bonus. XP builds levels. Your streak is the number of days in a row on which you practised, and a day that has not finished yet does not break it. A retake replaces your earlier attempt of the same test, so XP counts the latest attempt, not both.</> },
+    { q: 'Can I trust the band scores and the AI feedback?', a: <>Treat them as estimates and a second opinion. They are not official results. Read the <A to="/disclaimer">exam disclaimer</A> and <A to="/ai">how we use AI</A>.</> },
+    { q: 'Speaking practice does not work.', a: <>Allow microphone access when your browser asks. If you blocked it by mistake, tap the lock icon next to the address, allow the microphone, and reload. Chrome, Edge and Safari can turn speech into text. If yours cannot, the page shows a box where you can type your answer.</> },
+    { q: 'I finished a lesson with no connection. Is it lost?', a: <>No. A finished lesson waits on your device and is sent when it can be. Keep using the same account on the same device, and do not clear your browser data before it has been sent.</> },
+  ] },
+]
+
+const summary = { cursor: 'pointer', padding: '13px 14px', fontSize: 15, fontWeight: 800, color: 'var(--text)', lineHeight: 1.4 }
+
+// The arrow that shows a question opens, and turns when it does. The browser's own marker is hidden so it looks the same everywhere.
+const FAQ_CSS = `
+.faq-item > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.faq-item > summary::-webkit-details-marker { display: none; }
+.faq-item > summary::after { content: ''; flex: none; width: 9px; height: 9px; border-right: 2.5px solid var(--textM); border-bottom: 2.5px solid var(--textM); transform: rotate(45deg) translateY(-2px); transition: transform .15s; }
+.faq-item[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
+.faq-item > summary:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px; border-radius: 16px; }
+@media (prefers-reduced-motion: reduce) { .faq-item > summary::after { transition: none; } }`
+
+export default function Help(props) {
+  return (
+    <Page {...props} title="Help centre"
+      meta="Answers to common questions about ELLTPulse: accounts, passwords, lessons, the Daily 5, XP, speaking practice and your information."
+      lead="Quick answers to the questions people ask most.">
+
+      <style>{FAQ_CSS}</style>
+      {GROUPS.map(g => (
+        <section key={g.title} aria-label={g.title}>
+          <H2>{g.title}</H2>
+          <div style={{ display: 'grid', gap: 8 }}>
+            {g.items.map(item => (
+              <details key={item.q} className="faq-item" style={{ ...quietCard, overflow: 'hidden' }}>
+                <summary style={summary}>{item.q}</summary>
+                <div style={{ ...p, padding: '0 14px 12px', margin: 0, color: 'var(--textM)', fontWeight: 600 }}>{item.a}</div>
+              </details>
+            ))}
+          </div>
+        </section>
+      ))}
+
+      <h2 style={h2}>Still stuck?</h2>
+      <P last>If your question is not here, <WriteToUs />. If something is broken, use <A to="/contact#report">report a problem</A>.</P>
+    </Page>
+  )
+}

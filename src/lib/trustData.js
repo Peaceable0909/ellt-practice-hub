@@ -1,0 +1,131 @@
+// The text behind the information pages: the footer links, what is kept on a device, and what is new. Pure code, so
+// tests/trust.test.mjs can hold it to the real app. Only the information pages and the footer load this file
+// (the list of page paths they all share is in trust.js).
+
+import { TRUST_PAGES } from './trust.js'
+
+const link = path => {
+  const page = TRUST_PAGES.find(p => p.path === path)
+  return { to: page.path, label: page.title }
+}
+
+/**
+ * The three columns of the footer, the same on every public page. The privacy page is older than the others and
+ * lives in game/, so it is listed here by hand. Someone who is signed in is offered the app instead of the log in page.
+ */
+export function footerColumns(loggedIn = false) {
+  return [
+    { heading: 'Explore', links: [
+      { to: '/', label: 'Home' },
+      { to: '/play', label: 'Daily 5' },
+      link('/about'),
+      link('/whats-new'),
+      { to: '/today', label: loggedIn ? 'Open the app' : 'Log in' },
+    ] },
+    { heading: 'Support', links: [
+      link('/help'),
+      link('/contact'),
+      { to: '/contact#report', label: 'Report a problem' },
+    ] },
+    { heading: 'Legal', links: [
+      { to: '/privacy', label: 'Privacy' },
+      link('/terms'),
+      link('/cookies'),
+      link('/ai'),
+      link('/disclaimer'),
+      link('/accessibility'),
+    ] },
+  ]
+}
+
+// ── what the site keeps on a person's own device ────────────────────────────────────────────────────────────────
+
+/**
+ * Every item the site keeps in the browser's own storage, in plain words, for the "Cookies and storage" page.
+ * The site sets no cookies of its own (a test fails if the code ever touches document.cookie).
+ *
+ * `file` and `proof` say where the key lives in the code: tests/trust.test.mjs checks that each is still there, and fails
+ * when the code starts using a storage key (or a file that touches storage) that is not listed here. So when you add
+ * something to a device, add it here and the page tells people.
+ *   kind: 'local' stays until it is cleared; 'session' goes when the tab is closed.
+ */
+export const STORAGE_ITEMS = [
+  { title: 'Your sign-in', key: 'sb-…-auth-token', kind: 'local',
+    what: 'Keeps you signed in on this device. It holds the sign-in tokens that our sign-in service (Supabase) gives your browser.',
+    kept: 'Until you log out.',
+    file: 'src/lib/supabase.js', proof: 'persistSession' },
+  { title: 'Light or dark theme', key: 'ellt-theme', kind: 'local',
+    what: 'Whether you chose the light or the dark theme.',
+    kept: 'Until you clear your browser data.',
+    file: 'src/App.jsx', proof: "'ellt-theme'" },
+  { title: 'Your daily goal', key: 'ellt-goal', kind: 'local',
+    what: 'The daily XP goal you chose.',
+    kept: 'Until you clear your browser data.',
+    file: 'src/components/game/LevelCard.jsx', proof: "'ellt-goal'" },
+  { title: 'Daily 5 without an account', key: 'ellt-daily5:<date>', kind: 'local',
+    what: 'Which days you played the Daily 5 and how you did, so the page can show your result and your streak. Only used if you play without an account.',
+    kept: 'Until you clear your browser data.',
+    file: 'src/lib/daily5Days.js', proof: "'ellt-daily5:'" },
+  { title: 'Lessons waiting to be sent', key: 'ellt-learn-pending:<account>', kind: 'local',
+    what: 'Finished lessons that could not be sent yet, for example because you had no connection. They wait on your device and are sent when they can be.',
+    kept: 'Until they have been sent.',
+    file: 'src/lib/learn/pending.js', proof: "'ellt-learn-pending:'" },
+  { title: 'Your unfinished test answers', key: 'ellt-draft-<test>', kind: 'local',
+    what: 'The answers you have typed or chosen so far in a practice test, so a refresh or a lost connection does not lose them.',
+    kept: 'Until you submit the test or start it over.',
+    file: 'src/components/Practice/TestTaker.jsx', proof: 'ellt-draft-' },
+  { title: 'Mock tests finished', key: 'ellt-mock-count', kind: 'local',
+    what: 'How many full mock tests you have finished on this device, so the next one uses a different set of questions.',
+    kept: 'Until you clear your browser data.',
+    file: 'src/components/FullMockTest.jsx', proof: "'ellt-mock-count'" },
+  { title: 'The exam date question', key: 'ellt_exam_prompt_snoozed', kind: 'local',
+    what: 'When you chose "Not now" on the question about your exam date, so it does not ask again for two weeks.',
+    kept: 'Until you clear your browser data.',
+    file: 'src/components/ExamCard.jsx', proof: "'ellt_exam_prompt_snoozed'" },
+  { title: 'DET Read and Select timer', key: 'det-rs-timer', kind: 'local',
+    what: 'Whether the timer is switched on in the DET Read and Select practice.',
+    kept: 'Until you clear your browser data.',
+    file: 'src/components/DET/items/ReadSelect.jsx', proof: "'det-rs-timer'" },
+  { title: 'DET questions you have done', key: 'det-seen-v1', kind: 'local',
+    what: 'Which DET practice questions you have already done, so a new session picks ones you have not seen.',
+    kept: 'Until you clear your browser data.',
+    file: 'src/lib/det/types.js', proof: "'det-seen-v1'" },
+  { title: 'A reminder you closed', key: 'reminder-<date>-<session>', kind: 'session',
+    what: 'That you closed a study-session reminder, so it stays closed while the tab is open.',
+    kept: 'Until you close the tab.',
+    file: 'src/components/SessionReminder.jsx', proof: 'reminder-' },
+  { title: 'A watched ad (only if ads are switched on)', key: 'ellt-ads-seen:<account>', kind: 'local',
+    what: 'Which units you have already seen the short ad for, so it is not shown twice. Nothing about it is sent to us.',
+    kept: 'Until you clear your browser data.',
+    file: 'src/lib/learn/adBreak.js', proof: "'ellt-ads-seen:'" },
+  { title: 'A payment you started (only if payments are switched on)', key: 'ellt-unlock-pending', kind: 'local',
+    what: 'A note of a payment you started: the payment provider, its reference and the time. It lets the site check on the payment if you close the page before coming back.',
+    kept: 'Up to a day.',
+    file: 'src/lib/unlockApi.js', proof: "'ellt-unlock-pending'" },
+  { title: 'Mentors only: the name on messages', key: 'ellt_mentor_display_name', kind: 'local',
+    what: 'The name a mentor chose to sign their messages with.',
+    kept: 'Until you clear your browser data.',
+    file: 'src/components/Mentor/index.jsx', proof: "'ellt_mentor_display_name'" },
+  { title: 'Mentors only: the weekly checklist', key: 'ellt_mentor_week_<week>', kind: 'local',
+    what: "Which items a mentor has ticked in this week's checklist.",
+    kept: 'Replaced each week.',
+    file: 'src/components/Mentor/Playbook.jsx', proof: "'ellt_mentor_week_'" },
+]
+
+// ── what is new ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Changes people can see, newest first, for the "What's new" page. Dates are the days the change went live.
+ * When you ship something a student would notice, add a line at the top. Leave out work behind the scenes.
+ */
+export const WHATS_NEW = [
+  { date: '2026-12-19', title: 'The light and dark switch now changes the first screen of the home page too.' },
+  { date: '2026-12-19', title: 'ELLTPulse has its own address: elltpulse.com.' },
+  { date: '2026-12-18', title: 'Three new units on the Learn path: Small words that matter (prepositions), Reading for meaning, and Can, must and should. There are now six units.' },
+  { date: '2026-12-16', title: 'A new home page for visitors, with a short tour of the app and a question you can try without signing up.' },
+  { date: '2026-12-16', title: 'The Learn path: short guided lessons, a challenge at the end of each unit, reviews that bring lessons back a few days later, and extra practice for the ideas you keep missing.' },
+  { date: '2026-12-16', title: 'Buddies: build your own picture for your profile, with extras that unlock as you level up.' },
+  { date: '2026-12-15', title: 'XP, levels and a daily goal, and the Daily 5: five questions a day, the same for everyone, that you can play without an account.' },
+  { date: '2026-12-15', title: 'Mentor tools, so a teacher can follow progress and send notes and emails.' },
+  { date: '2026-12-15', title: 'Practice for the Duolingo English Test: every question type, from the sample questions Duolingo publishes.' },
+]

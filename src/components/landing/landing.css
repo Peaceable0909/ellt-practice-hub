@@ -466,7 +466,5 @@ body[data-lp] { padding-bottom: 0 !important; }
 .lp-end-art .lp-orb { top: 18px; width: 150px; height: 150px; margin-left: -75px; }
 .lp-end-art .lp-mascot { width: 168px; margin-bottom: 0; }
 
-.lp-footer { padding: 40px 0 48px; text-align: center; font-size: 13px; font-weight: 700; line-height: 1.7; color: var(--lp-soft); }
-.lp-footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin-bottom: 10px; }
-.lp-footer a { padding: 6px 2px; color: var(--text); font-weight: 900; text-decoration: none; }
-.lp-footer a:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* The columns of links and the line under them come from SiteFooter (shared with every public page) */
+.lp-footer { padding: 40px 0 48px; }
