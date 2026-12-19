@@ -2,34 +2,40 @@ import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Moon, Sun } from 'lucide-react'
 import SiteFooter from '../SiteFooter'
+import { pageFor } from '../../lib/seo'
+import { consumeTakeOver } from '../../lib/boot'
 
 // The frame around the pages anyone can open without signing in (the public Daily 5, the privacy page and the information
 // pages in components/trust): the logo, a theme switch, a way into the app, and the footer with the links people look for.
 
-/** Sets the browser tab title (and the page description) while a public page is open, then puts the old ones back. */
-export function usePageMeta(title, description) {
-  useEffect(() => {
-    const before = document.title
-    const meta = document.querySelector('meta[name="description"]')
-    const beforeDescription = meta?.getAttribute('content')
-    document.title = title
-    if (meta && description) meta.setAttribute('content', description)
-    return () => {
-      document.title = before
-      if (meta && beforeDescription != null) meta.setAttribute('content', beforeDescription)
-    }
-  }, [title, description])
+/**
+ * "Home / About": where this page sits, for people and for search engines (the structured data in src/lib/seo.js says the same).
+ * The home page and addresses that are not public pages have none.
+ */
+function Breadcrumb({ pathname }) {
+  const page = pageFor(pathname)
+  if (!page || page.path === '/') return null
+  return (
+    <nav aria-label="Breadcrumb" style={{ marginBottom: 12 }}>
+      <ol style={{ listStyle: 'none', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, margin: 0, padding: 0, fontSize: 13, fontWeight: 700, color: 'var(--textM)' }}>
+        <li><Link to="/" style={{ color: 'var(--blueT)', fontWeight: 800 }}>Home</Link></li>
+        <li aria-hidden="true">/</li>
+        <li aria-current="page">{page.label}</li>
+      </ol>
+    </nav>
+  )
 }
 
 export default function PublicShell({ children, loggedIn = false, dark, setDark, width = 560 }) {
   const { hash, pathname } = useLocation()
 
   // A link such as /privacy#sponsors scrolls to its heading; any other visit starts at the top. The page counts too:
-  // the information pages share this frame, so moving from one to the next has to start at the top again.
+  // the information pages share this frame, so moving from one to the next has to start at the top again. The exception is the app
+  // taking over from the ready-made copy of this page, which the reader may already be part-way down.
   useEffect(() => {
     const id = hash ? decodeURIComponent(hash.slice(1)) : ''
     const target = id ? document.getElementById(id) : null
-    if (target) target.scrollIntoView(); else window.scrollTo(0, 0)
+    if (target) target.scrollIntoView(); else if (!consumeTakeOver()) window.scrollTo(0, 0)
   }, [hash, pathname])
 
   const pill = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 40, padding: '0 14px', borderRadius: 12, fontFamily: 'Nunito, sans-serif', fontWeight: 800, fontSize: 13, textDecoration: 'none', cursor: 'pointer',
@@ -54,7 +60,7 @@ export default function PublicShell({ children, loggedIn = false, dark, setDark,
         </div>
       </header>
 
-      <main style={{ maxWidth: width, margin: '0 auto', padding: '22px 16px 28px' }}>{children}</main>
+      <main style={{ maxWidth: width, margin: '0 auto', padding: '22px 16px 28px' }}><Breadcrumb pathname={pathname} />{children}</main>
 
       <footer style={{ maxWidth: width, margin: '0 auto', padding: '8px 16px 40px' }}>
         <SiteFooter loggedIn={loggedIn} />

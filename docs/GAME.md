@@ -90,8 +90,9 @@ Keep the slot off pages that are built from other people's exam material. The Da
 
 ## Search engines and link previews
 
-- `robots.txt` is written at build time from `PRIVATE_PATHS` in `src/lib/seo.js`. It keeps crawlers out of the signed-in app (`/today`, `/learn`, `/practice`, `/mock`, `/det`, `/progress`, `/plan`, `/mentor`, `/admin`) and `/api/`, and leaves `/`, `/play` and `/privacy` open. A test reads the routes in `src/App.jsx` and fails if a signed-in page is missing from that list.
-- `sitemap.xml` lists those three pages. It needs full addresses, so it is only written when `SITE_URL` is set as a build variable (see `.env.example`).
+- Every public page (`/`, `/play`, `/privacy` and the information pages) is written into the build as ready-made HTML with its own title, description, canonical link and share card, so search engines and link previews read it without running any script. The list of those pages and their wording is `PAGES` in `src/lib/seo.js`; the whole mechanism, the Google Search Console steps and the checklist for adding a page are in [SEO.md](SEO.md).
+- The signed-in app (`/today`, `/learn`, `/practice`, `/mock`, `/det`, `/progress`, `/plan`, `/mentor`, `/admin`) is answered with an empty page that carries `noindex`, whatever the address under it. `robots.txt` only keeps crawlers away from `/api/`, because a crawler that is not allowed to open a page can never read its `noindex`. A test reads the routes in `src/App.jsx` and fails if a signed-in page is missing from `PRIVATE_PATHS`.
+- `sitemap.xml` lists the public pages with the real address (`https://elltpulse.com` unless the `SITE_URL` build variable says otherwise) and the date each page last changed.
 - Shared links get the same preview card as the home page (`og-image.jpg`).
 
 ## Where things are

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import PublicShell, { usePageMeta } from './PublicShell'
+import PublicShell from './PublicShell'
 import { sponsorIsOn } from './AdSlot'
 import { ADS_LIVE } from '../../lib/adsense'
 import { contactAddress } from '../../lib/contact'
@@ -16,7 +16,6 @@ const p = { fontSize: 15, fontWeight: 500, lineHeight: 1.7, color: 'var(--text)'
 const ul = { margin: '0 0 10px', paddingLeft: 22, fontSize: 15, fontWeight: 500, lineHeight: 1.7, color: 'var(--text)' }
 
 export default function Privacy({ loggedIn, dark, setDark }) {
-  usePageMeta('Privacy | ELLTPulse', 'What ELLTPulse stores about you, who can see it, and how to ask for it to be changed or deleted.')
   return (
     <PublicShell loggedIn={loggedIn} dark={dark} setDark={setDark} width={680}>
       <h1 style={{ fontSize: 28, fontWeight: 900, color: 'var(--text)', lineHeight: 1.2, marginBottom: 6 }}>Privacy</h1>

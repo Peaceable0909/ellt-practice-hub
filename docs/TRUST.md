@@ -15,7 +15,7 @@ Visitors and students can read what ELLTPulse is, what it keeps, who sees it and
 | Accessibility | `/accessibility` | What the code really does, plus what has not been checked |
 | What's new | `/whats-new` | `WHATS_NEW` in `src/lib/trustData.js` |
 
-All of them share one frame (`PublicShell`) and one footer (`SiteFooter`, three columns: Explore, Support, Legal), so the links are the same on the home page, the Daily 5, the privacy page and these pages. The list of pages is `TRUST_PAGES` in `src/lib/trust.js`. It drives the footer, the routes in `src/App.jsx` and `sitemap.xml`. The pages load as one piece on first visit, so students never download them with the app.
+All of them share one frame (`PublicShell`) and one footer (`SiteFooter`, three columns: Explore, Support, Legal), so the links are the same on the home page, the Daily 5, the privacy page and these pages. The list of pages is `TRUST_PAGES` in `src/lib/trust.js`. It drives the footer, the routes in `src/App.jsx` and `sitemap.xml`. Each page is also written into the build as ready-made HTML (its title and description come from `TRUST_SEO` in `src/lib/seo.js`, see [SEO.md](SEO.md)), so a search engine or a slow phone sees the text at once. The pages load as one piece on first visit, so students never download them with the app.
 
 ## When you change the app, change the page in the same pull request
 

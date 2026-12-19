@@ -23,7 +23,8 @@ Button names in the Cloudflare dashboard change now and then. If a label below i
 6. Under **Build variables and secrets** add the values the website is built with. They apply to the build only:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
-   - `SITE_URL` (optional until your domain opens the site; your final address such as `https://practice.yourdomain.com`, with no slash at the end). It sets the canonical link, writes `sitemap.xml`, and makes shared-link previews load the picture from your own address. Until it is set, previews fetch the picture from the old Vercel address, so **set it before you retire Vercel**.
+   - `SITE_URL` (optional: the build already assumes `https://elltpulse.com`; set it only to build for a different address, such as `https://practice.yourdomain.com`, with no slash and no path at the end). It sets the canonical links, `sitemap.xml`, `robots.txt` and the share-card addresses for every public page.
+   - `GOOGLE_SITE_VERIFICATION` (optional): the token for verifying the site in Google Search Console with the HTML tag method. See [SEO.md](SEO.md).
    - `VITE_CONTACT_EMAIL` (optional): the address the Privacy page shows. Until it is set the page says the address is being set up.
    - `VITE_SPONSOR_URL` and `VITE_SPONSOR_TITLE` (optional, both needed): switch on the sponsored link. See [GAME.md](GAME.md).
 
@@ -46,7 +47,7 @@ The website only needs the two values above. The server code (the `/api/*` route
 | `GEMINI_API_KEY` | Secret | AI feedback on writing and speaking |
 | `APPS_SCRIPT_URL` | Text | Your email script's web-app address (see [EMAIL.md](EMAIL.md)) |
 | `APPS_SCRIPT_SECRET` | Secret | Your email script's shared secret |
-| `SITE_URL` | Text | Your site's address. Emails link to it and load the logo from it. Set it before you switch the daily reminders on |
+| `SITE_URL` | Text | Your site's address (this one is a runtime variable; the build one above is separate). Emails link to it and load the logo from it. Set it before you switch the daily reminders on |
 | `EMAIL_REPLY_TO` | Text | Optional: one address for all replies |
 | `CRON_SECRET` | Secret | Any long random string |
 | `MENTOR_EMAILS` | Text | Optional, comma separated |
@@ -70,7 +71,7 @@ Open the `workers.dev` address and check:
 - Writing feedback works (this uses `GEMINI_API_KEY`).
 - The mentor area opens and shows your students.
 - `/play` opens without logging in and you can finish a Daily 5. `/privacy` opens.
-- Paste your `/play` link into a WhatsApp chat with yourself. A card with the picture should appear. (Previews need the `SITE_URL` build variable from step 1, and a link from your real domain rather than `workers.dev` is the true test, so repeat this in step 5.)
+- Paste your `/play` link into a WhatsApp chat with yourself. A card with the picture should appear. (A link from your real domain rather than `workers.dev` is the true test, so repeat this in step 5.)
 
 ## 4. Connect your domain
 
@@ -102,7 +103,7 @@ Check the Worker logs the next morning for a line starting `Daily reminders: 200
 
 ## 7. Retire Vercel (when you are happy)
 
-Keep it for a week as a safety net, with its cron off. Then remove the domain from Vercel and pause or delete the project. Before you do, check that the `SITE_URL` build variable is set in Cloudflare (step 1), so link previews stop fetching their picture from Vercel. If you decided to keep Vercel for the morning emails (see the free plan notes below), leave the project and its cron on and only remove the domain.
+Keep it for a week as a safety net, with its cron off. Then remove the domain from Vercel and pause or delete the project. Before you do, open a page on your own domain and check that its share card address and canonical link start with your own domain (they do unless a `SITE_URL` build variable says otherwise), so link previews stop fetching their picture from Vercel. If you decided to keep Vercel for the morning emails (see the free plan notes below), leave the project and its cron on and only remove the domain.
 
 ## Switching back
 

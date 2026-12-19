@@ -18,7 +18,10 @@ import { avatarOrDefault } from './lib/avatar'
 import { pendingRows } from './lib/learn/pending'
 import { todayOnDevice } from './lib/daily5Days'
 import { showsLanding } from './lib/landing'
+import { canShowAtOnce } from './lib/boot'
+import { Landing, NotFound, Play, Privacy, TrustPage } from './lib/pages'
 import { TRUST_PATHS } from './lib/trust'
+import { applyHead, buildHead, cleanPath, isAppPath, siteOrigin } from './lib/seo'
 import useLearnSync from './components/learn/useLearnSync'
 
 // The DET practice area and the mentor tools load on first visit, so they add nothing to the first page load
@@ -28,14 +31,11 @@ const Mentor = lazy(() => import('./components/Mentor'))
 const LearnArea = lazy(() => import('./components/learn'))
 // The buddy editor loads when someone opens it; the picture itself is part of the app (the header shows it)
 const Profile = lazy(() => import('./components/Profile'))
-// Pages anyone can open without signing in. They load on their own, so they add nothing to the app itself.
-const Play = lazy(() => import('./components/game/Play'))
-const Privacy = lazy(() => import('./components/game/Privacy'))
-// About, Help, Contact, Terms, Cookies, AI use, the exam disclaimer, Accessibility and What's new (one piece; src/lib/trust.js lists them)
-const TrustPage = lazy(() => import('./components/trust'))
-// The home page for visitors who are not signed in. Signed-in students never download it.
-const Landing = lazy(() => import('./components/Landing'))
+// The pages anyone can open without signing in (Landing, Play, Privacy, TrustPage, NotFound) are in src/lib/pages.js: they load on
+// their own, so they add nothing to the app itself, and signed-in students never download the home page.
 const PUBLIC_PAGES = ['/play', '/privacy', ...TRUST_PATHS]
+// The address the site is really at, for the canonical link (vite.config.js)
+const ORIGIN = siteOrigin(typeof __SITE_ORIGIN__ === 'string' ? __SITE_ORIGIN__ : '')
 
 // Redirect that keeps ?query and #hash so Supabase auth callbacks
 // (#access_token=..., ?code=...) survive the hop to the landing route.
@@ -82,6 +82,9 @@ export default function App() {
   const [resultsReady, setResultsReady] = useState(false)      // the first load for this sign-in has finished (Learn must not draw an empty path before it)
   const [authReady, setAuthReady] = useState(false)
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false)
+  // A public page that came ready-made in the HTML must not be covered by a loading screen while we find out whether someone is
+  // signed in, so a visitor with no stored sign-in sees it at once. Decided once, when the app starts (src/lib/boot.js).
+  const [atOnce] = useState(() => { try { return canShowAtOnce(location, window.localStorage) } catch { return canShowAtOnce(location, null) } })
   const publicPath = location.pathname.replace(/\/+$/, '')
   const isPublicPage = PUBLIC_PAGES.includes(publicPath)
   const isHome = publicPath === ''
@@ -90,6 +93,13 @@ export default function App() {
   const scheduleStore = useScheduleStore(session?.user?.id, session?.user?.email, !isPasswordRecovery)
   // Asked once per sign-in. Everyone gets a quiet answer; only mentors see the tools.
   const mentorAccess = useMentorAccess(isPasswordRecovery ? null : session?.user?.id)
+
+  // The title, description, canonical link, share tags and "noindex" follow the address (the pages came with theirs; this keeps
+  // them right when the app moves from one page to another without loading a new document)
+  useEffect(() => {
+    const path = cleanPath(location.pathname)
+    applyHead(document, buildHead(path, ORIGIN, { notFound: path !== '/' && !PUBLIC_PAGES.includes(path) && !isAppPath(path) }))
+  }, [location.pathname])
 
   useEffect(() => {
     document.body.className = dark ? 'dark' : ''
@@ -149,8 +159,8 @@ export default function App() {
   // Both are off unless the server says they are on. It takes the Learn rows so that a unit the student has already begun never asks for the ad.
   const unlock = useUnlock(isPasswordRecovery ? null : session?.user, learnRows)
 
-  // Loading screen
-  if (!authReady) return (
+  // Loading screen (not over a public page that is already there: see atOnce)
+  if (!authReady && !atOnce) return (
     <div style={{ minHeight:'100vh', background:'var(--bg)', display:'flex', alignItems:'center', justifyContent:'center', flexDirection:'column', gap:14 }}>
       <div style={{ width:48, height:48, borderRadius:14, background:'var(--green)', border:'4px solid var(--greenD)', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:900, fontSize:22, color:'#fff' }}>E</div>
       <div style={{ color:'var(--textM)', fontSize:14, fontWeight:700 }}>{isPublicPage || isHome ? 'Loading...' : 'Loading your plan...'}</div>
@@ -178,6 +188,10 @@ export default function App() {
   if (!session) {
     if (showsLanding(location)) {
       return <Suspense fallback={<div style={{ minHeight:'100vh', background:'var(--bg)' }} />}><Landing dark={dark} setDark={setDark} /></Suspense>
+    }
+    // An address that is neither the app's nor a public page: say so (the server answers it with a 404 too), instead of the sign-in screen
+    if (!isHome && !isAppPath(publicPath)) {
+      return <Suspense fallback={<div style={{ minHeight:'100vh', background:'var(--bg)' }} />}><NotFound loggedIn={false} dark={dark} setDark={setDark} /></Suspense>
     }
     return <Auth />
   }

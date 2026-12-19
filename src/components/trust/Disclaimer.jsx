@@ -8,8 +8,7 @@ const UPDATED = '19 December 2026'
 
 export default function Disclaimer(props) {
   return (
-    <Page {...props} title="Exam disclaimer" updated={UPDATED}
-      meta="ELLTPulse is an independent study tool, not an exam board. What your practice scores mean, where the questions come from, and who owns what.">
+    <Page {...props} title="Exam disclaimer" updated={UPDATED}>
 
       <Short items={[
         'ELLTPulse is independent. It is not part of, or approved by, any exam board.',

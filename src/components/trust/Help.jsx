@@ -49,7 +49,6 @@ const FAQ_CSS = `
 export default function Help(props) {
   return (
     <Page {...props} title="Help centre"
-      meta="Answers to common questions about ELLTPulse: accounts, passwords, lessons, the Daily 5, XP, speaking practice and your information."
       lead="Quick answers to the questions people ask most.">
 
       <style>{FAQ_CSS}</style>

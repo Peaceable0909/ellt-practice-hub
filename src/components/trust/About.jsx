@@ -5,7 +5,6 @@ import { Page, H2, P, UL, A, WriteToUs } from './Doc'
 export default function About(props) {
   return (
     <Page {...props} title="About ELLTPulse"
-      meta="ELLTPulse is a study site for English exams: guided lessons, practice tests, mock tests, Duolingo English Test practice and a daily five-question game. Free to start."
       lead="ELLTPulse helps you practise English for exams like the ELLT, IELTS and the Duolingo English Test, and build the English underneath them.">
 
       <H2>What you can do here</H2>

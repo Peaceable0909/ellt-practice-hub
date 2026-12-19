@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import PublicShell, { usePageMeta } from '../game/PublicShell'
+import PublicShell from '../game/PublicShell'
 import { contactAddress } from '../../lib/contact'
 import { quietCard } from '../PlanBits'
 
@@ -14,9 +14,11 @@ export const p = { fontSize: 15, fontWeight: 500, lineHeight: 1.7, color: 'var(-
 export const ul = { margin: '0 0 10px', paddingLeft: 22, fontSize: 15, fontWeight: 500, lineHeight: 1.7, color: 'var(--text)' }
 export const linkStyle = { color: 'var(--blueT)', fontWeight: 800 }
 
-/** The frame of an information page: title, an optional "last updated" line and the shared header and footer. */
-export function Page({ title, meta, updated, lead, children, loggedIn, dark, setDark, width = 680 }) {
-  usePageMeta(`${title} | ELLTPulse`, meta)
+/**
+ * The frame of an information page: title, an optional "last updated" line and the shared header and footer.
+ * The title and description search engines show are in src/lib/seo.js, not here.
+ */
+export function Page({ title, updated, lead, children, loggedIn, dark, setDark, width = 680 }) {
   return (
     <PublicShell loggedIn={loggedIn} dark={dark} setDark={setDark} width={width}>
       <h1 style={{ fontSize: 28, fontWeight: 900, color: 'var(--text)', lineHeight: 1.2, marginBottom: 6 }}>{title}</h1>

@@ -7,6 +7,7 @@ import mentor from '../api/mentor.js'
 import sendReminder from '../api/send-reminder.js'
 import unlock from '../api/unlock.js'
 import unlockWebhook from '../api/unlock-webhook.js'
+import { cleanPath, isAppPath, pageFor } from '../src/lib/seo.js'
 
 const ROUTES = {
   '/api/feedback': feedback,
@@ -21,7 +22,52 @@ const json = (status, body) => new Response(JSON.stringify(body), {
   headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
 })
 
-/** Answers one request. Anything that is not an API route falls through to the static files. */
+const NOINDEX = 'noindex, nofollow'
+
+/** The same address on the static files, without anything that could make the answer "not modified" or partial (we change the status ourselves). */
+function innerRequest(request, pathname) {
+  const headers = new Headers(request.headers)
+  for (const h of ['if-none-match', 'if-modified-since', 'if-match', 'if-unmodified-since', 'if-range', 'range']) headers.delete(h)
+  return new Request(new URL(pathname, request.url), { method: request.method, headers })
+}
+
+function answer(page, status) {
+  const headers = new Headers(page.headers)
+  headers.delete('etag')
+  headers.delete('last-modified')
+  headers.set('X-Robots-Tag', NOINDEX)
+  if (status === 404) headers.set('Cache-Control', 'no-cache')
+  return new Response(page.body, { status, headers })
+}
+
+/**
+ * Everything that is not an API address. The built site (see scripts/prerender.mjs) has a file for each public page, so a real
+ * file is served as it is. Anything else reaches this code, and is one of three things:
+ *   - the signed-in app (/today, /learn/..., /det/..., see APP_PATHS in src/lib/seo.js): the empty app shell, with "noindex",
+ *     because the app draws the page itself once it has started;
+ *   - a public address typed in capitals (/Privacy): sent to the right one;
+ *   - anything else: a real 404 with a page that helps, and "noindex". Search engines drop such addresses, and a broken link
+ *     is no longer taken for a working page (the old setup answered every address with the app and the status 200).
+ */
+async function fromStaticFiles(request, env) {
+  const first = await env.ASSETS.fetch(request)
+  if (first.status !== 404) return first
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } })
+
+  const url = new URL(request.url)
+  const lower = url.pathname.toLowerCase()
+  if (lower !== url.pathname && (pageFor(lower) || isAppPath(lower))) {
+    return new Response(null, { status: 301, headers: { Location: `${lower}${url.search}`, 'Cache-Control': 'public, max-age=3600' } })
+  }
+  if (isAppPath(cleanPath(url.pathname))) {
+    const shell = await env.ASSETS.fetch(innerRequest(request, '/app'))
+    if (shell.ok) return answer(shell, 200)
+  }
+  const missing = await env.ASSETS.fetch(innerRequest(request, '/404'))
+  return answer(missing.ok ? missing : new Response('Not found', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }), 404)
+}
+
+/** Answers one request. */
 export async function handle(request, env) {
   const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/'
   const route = Object.hasOwn(ROUTES, path) ? ROUTES[path] : null
@@ -30,7 +76,7 @@ export async function handle(request, env) {
     catch { return json(500, { ok: false, error: 'server_error', message: 'Something went wrong on the server.' }) }
   }
   if (path === '/api' || path.startsWith('/api/')) return json(404, { ok: false, error: 'not_found', message: 'Not found.' })
-  return env.ASSETS.fetch(request)
+  return fromStaticFiles(request, env)
 }
 
 /**
