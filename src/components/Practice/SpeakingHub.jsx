@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { SPEAKING, SPEAKING_IELTS } from '../../data/speaking'
 import { saveResult } from '../../lib/supabase'
-import { postFeedback } from '../../lib/ai'
+import { askForFeedback } from '../../lib/ai'
 import { Card, Chip, FeedbackBlock } from '../ui'
 import useTestSelection, { activateProps } from './useTestSelection'
 import { Mic, MicOff, ChevronLeft, Square, Clock, CheckCircle, BookOpen } from 'lucide-react'
@@ -248,9 +248,8 @@ IMPROVE:
 SAMPLE PHRASE: "[Give one example sentence they could have used to sound more natural/academic]"
 EXAMINER TIP: [One actionable tip for ELLT Stage 2 — 2 sentences max]`
 
-  const res = await postFeedback({ messages: [{ role: 'user', content: prompt }] })
-  const data = await res.json()
-  return data.content?.[0]?.text || 'Could not generate feedback.'
+  // { ok, text }: ok is true only for a real grade (see lib/feedbackReply.js)
+  return askForFeedback({ messages: [{ role: 'user', content: prompt }] })
 }
 
 // ─── SPEAKING HUB ─────────────────────────────────────────────
@@ -280,15 +279,19 @@ export default function SpeakingHub({ results, addResult, userId, selectedId, on
     setLoading(true)
 
     try {
-      const fb = await gradeSpeaking({ transcript: text, topic: selected, structure: selected.structure, duration: secs })
-      setFeedback(fb)
+      const reply = await gradeSpeaking({ transcript: text, topic: selected, structure: selected.structure, duration: secs })
+      setFeedback(reply.text)
 
-      const bandMatch = fb.match(/BAND:\s*([A-Z0-9+]+)/)
-      const band = bandMatch?.[1] || 'B2'
-      const bandScore = band==='C2'?9:band==='C1'?7.5:band==='B2'?6:5
-      const row = { skill:'speaking', test_id:selected.id, test_title:selected.title, band_score:bandScore, feedback:fb }
-      await saveResult(row)
-      addResult(row)
+      // Only a real grade is kept. A refusal (daily limit, signed out...) is shown but never saved as a result.
+      if (reply.ok) {
+        const fb = reply.text
+        const bandMatch = fb.match(/BAND:\s*([A-Z0-9+]+)/)
+        const band = bandMatch?.[1] || 'B2'
+        const bandScore = band==='C2'?9:band==='C1'?7.5:band==='B2'?6:5
+        const row = { skill:'speaking', test_id:selected.id, test_title:selected.title, band_score:bandScore, feedback:fb }
+        await saveResult(row)
+        addResult(row)
+      }
     } catch (e) {
       setFeedback('Error connecting to AI. Please try again.')
     }
