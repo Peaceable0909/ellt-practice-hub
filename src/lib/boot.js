@@ -1,0 +1,48 @@
+// How the app starts on a page that already came with its content (see scripts/prerender.mjs and src/main.jsx).
+//
+// The public pages (home, Daily 5, privacy, the information pages and "not found") are written into the page at build time,
+// so a search engine, a link preview and a slow phone can read them before any script runs. When the script arrives, the
+// app draws the same page again and takes over. Pure code, so a test can hold it to the real rules.
+
+import { cleanPath, isAppPath, pageFor } from './seo.js'
+import { showsLanding, isAuthCallback } from './landing.js'
+
+/** The key Supabase keeps a signed-in session under (sb-<project>-auth-token), and the temporary one while Google sign-in is under way. */
+const SESSION_KEY = /^sb-.+-auth-token/
+
+/** True when this browser holds a sign-in (or the start of one). Storage that cannot be read counts as "no". */
+export function hasStoredSession(storage) {
+  try {
+    if (!storage) return false
+    for (let i = 0; i < storage.length; i += 1) if (SESSION_KEY.test(String(storage.key(i)))) return true
+  } catch { /* a browser that blocks storage: nobody is signed in on it */ }
+  return false
+}
+
+/**
+ * Whether the page can be drawn at once, without waiting to learn if someone is signed in. That is only so for a
+ * visitor with no stored sign-in, on a page everyone sees: the home page, the Daily 5, privacy, the information pages,
+ * or an address that does not exist. Sign-in links, the app's own addresses and anyone who is signed in wait as before.
+ */
+export function canShowAtOnce({ pathname = '/', search = '', hash = '' } = {}, storage) {
+  if (hasStoredSession(storage) || isAuthCallback(search, hash)) return false
+  const path = cleanPath(pathname)
+  if (path === '/') return showsLanding({ pathname, search, hash })
+  return !isAppPath(path)
+}
+
+/** Which ready-made page an address needs when it opens: 'home', 'play', 'privacy', 'info' (an information page) or 'missing'; null for the app. */
+export function pageKind(pathname) {
+  const path = cleanPath(pathname)
+  if (path === '/') return 'home'
+  if (isAppPath(path)) return null
+  const page = pageFor(path)
+  if (!page) return 'missing'
+  return path === '/play' ? 'play' : path === '/privacy' ? 'privacy' : 'info'
+}
+
+// Whether the page now opening replaced a ready-made copy. A reader who had already scrolled that copy keeps their place instead of
+// being sent back to the top by the page's own "start at the top" step. Asked once: later page changes start at the top as usual.
+let tookOver = false
+export const markTakeOver = () => { tookOver = true }
+export function consumeTakeOver() { const was = tookOver; tookOver = false; return was }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Flame, Play as PlayIcon, UserPlus } from 'lucide-react'
-import PublicShell, { usePageMeta } from './PublicShell'
+import PublicShell from './PublicShell'
 import Daily5Quiz from './Daily5Quiz'
 import Daily5Result from './Daily5Result'
 import AdSlot from './AdSlot'
@@ -29,7 +29,6 @@ export default function Play(props) {
 }
 
 function PlayDay({ today, loggedIn, dark, setDark }) {
-  usePageMeta('Daily 5: five quick English questions | ELLTPulse', 'Five quick English questions, the same for everyone each day. Free, no sign-up needed. Share your result with friends.')
   const store = deviceStorage()
   const [done, setDone] = useState(() => loadPlay(store, today))     // { ids, ok } once played today
   const [phase, setPhase] = useState(done ? 'done' : 'intro')        // intro, playing or done
@@ -47,7 +46,7 @@ function PlayDay({ today, loggedIn, dark, setDark }) {
   const intro = (
     <div style={{ textAlign: 'center' }}>
       <img src="/brand/mascot.webp" alt="" width="96" height="77" style={{ display: 'block', margin: '0 auto 8px', width: 96, height: 77 }} />
-      <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--textM)', textTransform: 'uppercase', letterSpacing: '0.8px' }}>{prettyDate(today)}</div>
+      <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--textM)', textTransform: 'uppercase', letterSpacing: '0.8px' }}>{/* the copy written at build time has no day to show: the visitor's own day appears once the app takes over */ typeof window === 'undefined' ? '\u00a0' : prettyDate(today)}</div>
       <h1 style={{ fontSize: 28, fontWeight: 900, lineHeight: 1.2, margin: '6px 0 8px', color: 'var(--text)' }}>Today's Daily 5</h1>
       <p style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.6, color: 'var(--textM)', maxWidth: 420, margin: '0 auto 16px' }}>
         Five quick English questions, the same for everyone today. It takes about two minutes and you do not need an account.

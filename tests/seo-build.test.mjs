@@ -1,0 +1,275 @@
+// Builds the real site (the same `vite build` the host runs) and checks what search engines, link previews and visitors get:
+// one title, description and canonical address per page, no accidental noindex, no private page listed, working internal links,
+// alt text, one h1, valid structured data, a correct sitemap.xml and robots.txt, and the Worker's answers for every kind of address.
+// It takes about half a minute because it really builds, twice (the second time with SITE_URL and the Search Console token set).
+import test, { after, before } from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
+import { handle } from '../worker/router.js'
+import { APP_PATHS, DEFAULT_ORIGIN, PAGES, PUBLIC_PATHS, buildHead, headHtml, isAppPath, pageFor } from '../src/lib/seo.js'
+import { fileOf } from '../scripts/prerender.mjs'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+const OUT = join(root, 'node_modules/.cache', `ellt-test-site-${process.pid}`)
+const OUT2 = join(root, 'node_modules/.cache', `ellt-test-site2-${process.pid}`)
+const ENV_KEYS = ['SITE_URL', 'GOOGLE_SITE_VERIFICATION', 'VITE_ADSENSE_LIVE', 'VITE_CONTACT_EMAIL']
+
+async function buildInto(outDir, env) {
+  const saved = Object.fromEntries(ENV_KEYS.map(k => [k, process.env[k]]))
+  for (const k of ENV_KEYS) delete process.env[k]
+  Object.assign(process.env, env)
+  try { await build({ root, logLevel: 'silent', build: { outDir, emptyOutDir: true } }) }
+  finally { for (const k of ENV_KEYS) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k] } }
+}
+
+before(async () => { await buildInto(OUT, {}) }, { timeout: 240000 })
+after(() => { rmSync(OUT, { recursive: true, force: true }); rmSync(OUT2, { recursive: true, force: true }) })
+
+// ── reading HTML (no browser, so a few plain helpers) ─────────────────────────────────────────────
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'" }
+const decode = s => String(s).replace(/&(amp|lt|gt|quot|apos|#39);/g, (_, e) => ENT[e])
+const file = (dir, name) => readFileSync(join(dir, name), 'utf8')
+const page = (path, dir = OUT) => file(dir, fileOf(path))
+function attrsOf(tag) {
+  const out = {}
+  for (const m of tag.matchAll(/([^\s"'<>/=]+)(?:="([^"]*)")?/g)) out[m[1].toLowerCase()] = m[2] === undefined ? '' : decode(m[2])
+  return out
+}
+const tagsOf = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b([^>]*?)/?>`, 'gi'))].map(m => attrsOf(m[1]))
+const head = html => html.slice(html.indexOf('<head'), html.indexOf('</head>'))
+const body = html => html.slice(html.indexOf('<body'))
+const metaContent = (html, key) => tagsOf(head(html), 'meta').filter(m => m.name === key || m.property === key).map(m => m.content)
+const title = html => [...head(html).matchAll(/<title>([\s\S]*?)<\/title>/g)].map(m => decode(m[1]))
+const visibleText = html => decode(body(html).replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
+const headings = html => [...body(html).matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/g)].map(m => ({ level: Number(m[1]), text: decode(m[2].replace(/<[^>]+>/g, '')).trim() }))
+const ids = html => new Set([...body(html).matchAll(/\sid="([^"]+)"/g)].map(m => m[1]))
+const ldBlocks = html => [...head(html).matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]))
+
+// ── every public page ─────────────────────────────────────────────────────────────────────────────
+
+test('every public page is a file of its own, with the content already in it', () => {
+  for (const p of PAGES) {
+    const html = page(p.path)
+    assert.ok(html.includes(`<div id="root" data-prerendered="${p.path}">`), `${p.path}: the page is not written into the HTML`)
+    const words = visibleText(html).split(' ').length
+    assert.ok(words >= 80, `${p.path}: only ${words} words of text without scripts`)
+    assert.ok(headings(html).some(h => h.level === 1 && h.text.length > 3), `${p.path}: no heading`)
+  }
+  assert.ok(visibleText(page('/')).includes('Practise English'), 'the home page text is in the HTML')
+  assert.ok(visibleText(page('/privacy')).includes('What we keep'))
+})
+
+test('each page has one title, one description, one canonical address, and says it may be indexed', () => {
+  const titles = new Set(), descriptions = new Set()
+  for (const p of PAGES) {
+    const html = page(p.path)
+    const url = p.path === '/' ? `${DEFAULT_ORIGIN}/` : `${DEFAULT_ORIGIN}${p.path}`
+    assert.deepEqual(title(html), [p.title], `${p.path}: title`)
+    assert.deepEqual(metaContent(html, 'description'), [p.description], `${p.path}: description`)
+    assert.deepEqual(tagsOf(head(html), 'link').filter(l => l.rel === 'canonical').map(l => l.href), [url], `${p.path}: canonical`)
+    const robots = metaContent(html, 'robots')
+    assert.equal(robots.length, 1, `${p.path}: one robots tag`)
+    assert.ok(!/noindex|nofollow|none/i.test(robots[0]), `${p.path}: robots says "${robots[0]}"`)
+    assert.ok(!titles.has(p.title) && !descriptions.has(p.description), `${p.path}: duplicate`)
+    titles.add(p.title); descriptions.add(p.description)
+    // the head is exactly what the list in src/lib/seo.js says (the build did not change or skip anything)
+    assert.ok(head(html).includes(headHtml(buildHead(p.path, DEFAULT_ORIGIN))), `${p.path}: the head differs from buildHead()`)
+    assert.match(html, /^<!DOCTYPE html>\s*<html lang="en">/)
+    assert.ok(metaContent(html, 'viewport').length === 1)
+    assert.ok(!/<meta name="google-site-verification"/.test(html), 'no verification tag unless a token is set')
+    assert.deepEqual(metaContent(html, 'google-adsense-account'), ['ca-pub-9621185672226779'], `${p.path}: the AdSense account tag`)
+  }
+})
+
+test('every page has complete link-preview tags, and the share picture exists', () => {
+  for (const p of PAGES) {
+    const html = page(p.path)
+    const url = p.path === '/' ? `${DEFAULT_ORIGIN}/` : `${DEFAULT_ORIGIN}${p.path}`
+    for (const key of ['og:type', 'og:site_name', 'og:title', 'og:description', 'og:url', 'og:image', 'og:image:width', 'og:image:height', 'og:image:alt', 'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image', 'twitter:image:alt']) {
+      assert.equal(metaContent(html, key).length, 1, `${p.path}: ${key} should appear once`)
+      assert.ok(metaContent(html, key)[0].trim(), `${p.path}: ${key} is empty`)
+    }
+    assert.equal(metaContent(html, 'og:url')[0], url)
+    assert.equal(metaContent(html, 'og:description')[0], p.description)
+    const image = metaContent(html, 'og:image')[0]
+    assert.ok(image.startsWith(`${DEFAULT_ORIGIN}/`), `${p.path}: the share picture is on this site`)
+    assert.ok(existsSync(join(OUT, new URL(image).pathname)), `${p.path}: ${image} is missing from the build`)
+    assert.equal(metaContent(html, 'twitter:image')[0], image)
+    assert.equal(metaContent(html, 'twitter:card')[0], 'summary_large_image')
+  }
+})
+
+test('each page has one h1, headings that do not skip a level, alt text on every image and safe outside links', () => {
+  for (const p of [...PAGES, { path: '/404' }]) {
+    const html = p.path === '/404' ? file(OUT, '404.html') : page(p.path)
+    const hs = headings(html)
+    assert.equal(hs.filter(h => h.level === 1).length, 1, `${p.path}: needs exactly one h1 (has ${hs.filter(h => h.level === 1).length})`)
+    assert.ok(hs.every(h => h.text.length > 0), `${p.path}: an empty heading`)
+    assert.equal(hs[0].level, 1, `${p.path}: the first heading is not the h1`)
+    for (let i = 1; i < hs.length; i += 1) assert.ok(hs[i].level <= hs[i - 1].level + 1, `${p.path}: "${hs[i - 1].text}" (h${hs[i - 1].level}) is followed by "${hs[i].text}" (h${hs[i].level})`)
+    for (const img of tagsOf(body(html), 'img')) {
+      assert.ok('alt' in img, `${p.path}: an image without alt text: ${img.src}`)
+      if (img.alt) assert.ok(img.alt.length >= 3 && !/\.(png|jpe?g|webp|svg|gif)$/i.test(img.alt), `${p.path}: alt text "${img.alt}" is not a description`)
+      if (img.src?.startsWith('/')) assert.ok(existsSync(join(OUT, img.src)), `${p.path}: ${img.src} is missing`)
+    }
+    for (const a of tagsOf(body(html), 'a')) {
+      if (a.target === '_blank') assert.match(a.rel || '', /noopener/, `${p.path}: ${a.href} opens a new tab without noopener`)
+    }
+  }
+})
+
+test('every internal link and in-page anchor goes somewhere that exists', () => {
+  const pages = new Map(PAGES.map(p => [p.path, page(p.path)]))
+  pages.set('/404', file(OUT, '404.html'))
+  for (const [path, html] of pages) {
+    const own = ids(html)
+    for (const a of tagsOf(body(html), 'a')) {
+      const href = a.href
+      assert.ok(href !== undefined && href !== '' && href !== '#' && !/^javascript:/i.test(href), `${path}: a link with no real address (${JSON.stringify(href)})`)
+      if (/^(mailto:|tel:)/.test(href)) continue
+      if (/^https?:\/\//.test(href)) { assert.ok(!href.startsWith('http://'), `${path}: ${href} is not https`); continue }
+      if (href.startsWith('#')) { assert.ok(own.has(decodeURIComponent(href.slice(1))), `${path}: ${href} points at nothing on the page`); continue }
+      assert.ok(href.startsWith('/') && !href.startsWith('//'), `${path}: odd link ${href}`)
+      const url = new URL(href, DEFAULT_ORIGIN)
+      const target = url.pathname.replace(/\/+$/, '') || '/'
+      assert.ok(pages.has(target) || isAppPath(target) || (existsSync(join(OUT, url.pathname)) && statSync(join(OUT, url.pathname)).isFile()), `${path}: ${href} goes nowhere (it would be a 404)`)
+      if (url.hash && pages.has(target)) assert.ok(ids(pages.get(target)).has(decodeURIComponent(url.hash.slice(1))), `${path}: ${href} points at a heading that no longer exists`)
+    }
+  }
+})
+
+test('the scripts, stylesheets and preloads each page names are in the build', () => {
+  for (const p of [...PAGES, { path: '/404' }]) {
+    const html = p.path === '/404' ? file(OUT, '404.html') : page(p.path)
+    const refs = [...tagsOf(head(html), 'script').filter(s => s.src?.startsWith('/')), ...tagsOf(head(html), 'link').filter(l => /^\/assets\//.test(l.href || ''))].map(r => r.src || r.href)
+    assert.ok(refs.some(r => /\.css$/.test(r)), `${p.path}: no stylesheet`)
+    assert.ok(refs.some(r => /\.js$/.test(r)), `${p.path}: no script`)
+    for (const r of refs) assert.ok(existsSync(join(OUT, r)), `${p.path}: ${r} is not in the build`)
+  }
+  const home = tagsOf(head(page('/')), 'link').filter(l => l.rel === 'stylesheet').map(l => l.href)
+  assert.ok(home.some(h => /Landing-/.test(h)), 'the home page loads its own stylesheet before the script, so it is styled before anything runs')
+})
+
+test('structured data is valid JSON, matches the page, and claims nothing untrue', () => {
+  for (const p of PAGES) {
+    const blocks = ldBlocks(page(p.path))
+    assert.equal(blocks.length, 1, `${p.path}: one structured data block`)
+    assert.deepEqual(blocks[0], buildHead(p.path, DEFAULT_ORIGIN).jsonLd, `${p.path}: differs from the list in src/lib/seo.js`)
+    const text = JSON.stringify(blocks[0])
+    assert.ok(!/aggregateRating|"review"|ratingValue|"offers"|sameAs|contactPoint/.test(text), `${p.path}: a claim we cannot back up`)
+    assert.ok(!text.includes('http://'), `${p.path}: a plain http address`)
+  }
+})
+
+// ── the pages nobody should list ─────────────────────────────────────────────────────────────────
+
+test('the app shell and the not-found page say noindex, and have nothing to list', () => {
+  for (const name of ['app.html', '404.html']) {
+    const html = file(OUT, name)
+    assert.deepEqual(metaContent(html, 'robots'), ['noindex, nofollow'], name)
+    assert.equal(tagsOf(head(html), 'link').filter(l => l.rel === 'canonical').length, 0, `${name}: no canonical address`)
+    assert.equal(ldBlocks(html).length, 0, `${name}: no structured data`)
+    assert.equal(metaContent(html, 'og:url').length, 0)
+  }
+  const shell = file(OUT, 'app.html')
+  assert.ok(shell.includes('<div id="root"></div>'), 'the shell is empty: the app fills it')
+  assert.ok(!shell.includes('data-prerendered'))
+  assert.deepEqual(title(file(OUT, '404.html')), ['Page not found | ELLTPulse'])
+  assert.ok(!PAGES.some(p => p.title === title(shell)[0]), 'the shell\'s title belongs to no public page')
+})
+
+test('the Worker answers every kind of address from the built site the way search engines need', async () => {
+  const env = {
+    ASSETS: {
+      // The host serves about.html at /about and index.html at /
+      fetch: async request => {
+        const path = new URL(request.url).pathname
+        const candidates = path === '/' ? ['index.html'] : [path.slice(1), `${path.slice(1)}.html`]
+        const hit = candidates.find(c => existsSync(join(OUT, c)) && statSync(join(OUT, c)).isFile())
+        return hit ? new Response(request.method === 'HEAD' ? null : readFileSync(join(OUT, hit)), { headers: { 'Content-Type': hit.endsWith('.html') ? 'text/html' : 'application/octet-stream' } }) : new Response('Not found', { status: 404 })
+      },
+    },
+  }
+  const get = async path => { const res = await handle(new Request(`${DEFAULT_ORIGIN}${path}`), env); return { res, text: await res.text() } }
+  for (const p of PAGES) {
+    const { res, text } = await get(p.path)
+    assert.equal(res.status, 200, p.path)
+    assert.equal(res.headers.get('x-robots-tag'), null, `${p.path} must not be marked noindex`)
+    assert.deepEqual(title(text), [p.title])
+  }
+  for (const path of [...APP_PATHS, '/today/plan/edit', '/learn/lesson/f1-l1', '/det/speaking', '/mentor/x']) {
+    const { res, text } = await get(path)
+    assert.equal(res.status, 200, path)
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow', path)
+    assert.deepEqual(metaContent(text, 'robots'), ['noindex, nofollow'], path)
+    assert.ok(text.includes('<div id="root"></div>'), `${path} gets the app shell`)
+  }
+  for (const path of ['/nope', '/Privacy-old', '/index-old', '/wp-admin', '/assets/gone.js']) {
+    const { res, text } = await get(path)
+    assert.equal(res.status, 404, path)
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow')
+    assert.deepEqual(title(text), ['Page not found | ELLTPulse'])
+    assert.equal(headings(text).filter(h => h.level === 1).length, 1)
+  }
+  assert.equal((await get('/Privacy')).res.status, 301)
+  for (const f of ['/robots.txt', '/sitemap.xml', '/ads.txt', '/manifest.webmanifest', '/og-image.jpg']) assert.equal((await get(f)).res.status, 200, f)
+})
+
+// ── sitemap.xml, robots.txt and the other files ──────────────────────────────────────────────────
+
+test('sitemap.xml lists every public page once, with real addresses and dates, and nothing else', () => {
+  const xml = file(OUT, 'sitemap.xml')
+  const entries = [...xml.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>([^<]+)<\/lastmod>)?<\/url>/g)].map(m => ({ loc: m[1], lastmod: m[2] }))
+  assert.equal((xml.match(/<url>/g) || []).length, entries.length, 'every entry has the expected shape')
+  assert.deepEqual(entries.map(e => e.loc), PAGES.map(p => (p.path === '/' ? `${DEFAULT_ORIGIN}/` : `${DEFAULT_ORIGIN}${p.path}`)))
+  assert.equal(new Set(entries.map(e => e.loc)).size, entries.length, 'duplicate address')
+  const today = new Date().toISOString().slice(0, 10)
+  for (const e of entries) {
+    assert.match(e.loc, /^https:\/\/elltpulse\.com(\/[a-z0-9-]*)?$/, `${e.loc}: not a clean https address on the site`)
+    assert.ok(!/[?#]/.test(e.loc) && (e.loc === `${DEFAULT_ORIGIN}/` || !e.loc.endsWith('/')), `${e.loc}: not the canonical form`)
+    assert.match(e.lastmod, /^\d{4}-\d{2}-\d{2}$/); assert.ok(e.lastmod <= today, `${e.loc}: lastmod in the future`)
+    const path = new URL(e.loc).pathname
+    assert.ok(!isAppPath(path) && path !== '/404' && path !== '/app', `${e.loc}: a page nobody should list`)
+    // and the page it points to agrees: it exists, is indexable, and names itself as canonical
+    const html = page(pageFor(path).path)
+    assert.deepEqual(tagsOf(head(html), 'link').filter(l => l.rel === 'canonical').map(l => l.href), [e.loc])
+  }
+})
+
+test('robots.txt blocks only the API, points at the sitemap, and blocks no public page', () => {
+  const text = file(OUT, 'robots.txt')
+  const rules = text.split('\n').filter(l => /^(Dis)?[Aa]llow:/.test(l)).map(l => l.split(':')[1].trim())
+  assert.deepEqual(rules, ['/api/'])
+  for (const p of PUBLIC_PATHS) for (const r of rules) assert.ok(!p.startsWith(r), `${r} would block ${p}`)
+  assert.ok(text.includes(`Sitemap: ${DEFAULT_ORIGIN}/sitemap.xml`))
+  assert.ok(text.startsWith('User-agent: *\n'))
+})
+
+test('ads.txt is exactly Google\'s line, and the headers file marks the app shell and 404 page noindex', () => {
+  assert.equal(file(OUT, 'ads.txt'), 'google.com, pub-9621185672226779, DIRECT, f08c47fec0942fa0\n')
+  const headers = file(OUT, '_headers')
+  assert.match(headers, /^\/app\n  X-Robots-Tag: noindex, nofollow$/m)
+  assert.match(headers, /^\/404\n  X-Robots-Tag: noindex, nofollow$/m)
+  assert.ok(!/^\/(\*|about|privacy|play|)\n[^\n]*\n?\s*X-Robots-Tag/m.test(headers.replace(/^\/\*\n(  [^\n]+\n)*/m, '')), 'no public address is marked noindex')
+})
+
+// ── SITE_URL and the Search Console token ────────────────────────────────────────────────────────
+
+test('SITE_URL and the Search Console token reach every page, the sitemap and robots.txt', async () => {
+  await buildInto(OUT2, { SITE_URL: 'https://staging.example.org/', GOOGLE_SITE_VERIFICATION: 'AbCdEfGhIjKlMnOp_-0123456789' })
+  for (const p of PAGES) {
+    const html = page(p.path, OUT2)
+    const url = p.path === '/' ? 'https://staging.example.org/' : `https://staging.example.org${p.path}`
+    assert.deepEqual(tagsOf(head(html), 'link').filter(l => l.rel === 'canonical').map(l => l.href), [url])
+    assert.equal(metaContent(html, 'og:image')[0], 'https://staging.example.org/og-image.jpg')
+    assert.ok(!html.includes('https://elltpulse.com'), `${p.path}: still names the real domain`)
+    assert.deepEqual(metaContent(html, 'google-site-verification'), p.path === '/' ? ['AbCdEfGhIjKlMnOp_-0123456789'] : [], `${p.path}: the Search Console tag belongs on the home page only`)
+  }
+  assert.ok(file(OUT2, 'sitemap.xml').includes('<loc>https://staging.example.org/about</loc>'))
+  assert.ok(!file(OUT2, 'sitemap.xml').includes('elltpulse.com'))
+  assert.ok(file(OUT2, 'robots.txt').includes('Sitemap: https://staging.example.org/sitemap.xml'))
+  assert.ok(!file(OUT2, 'app.html').includes('google-site-verification'))
+}, { timeout: 240000 })

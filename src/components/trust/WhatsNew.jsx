@@ -12,7 +12,6 @@ export default function WhatsNew(props) {
   const days = [...new Set(WHATS_NEW.map(e => e.date))]
   return (
     <Page {...props} title="What's new"
-      meta="What has changed on ELLTPulse lately: new units, new practice, and fixes you can see."
       lead="The changes you can see, newest first.">
       <div style={{ display: 'grid', gap: 12, marginTop: 8 }}>
         {days.map(day => (

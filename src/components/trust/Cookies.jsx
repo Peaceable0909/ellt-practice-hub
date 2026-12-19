@@ -14,8 +14,7 @@ const code = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monos
 
 export default function Cookies(props) {
   return (
-    <Page {...props} title="Cookies and storage" updated={UPDATED}
-      meta="ELLTPulse sets no cookies of its own. This page lists everything it keeps in your browser's storage, why, and for how long.">
+    <Page {...props} title="Cookies and storage" updated={UPDATED}>
 
       <Short items={[
         'ELLTPulse does not set cookies of its own.',

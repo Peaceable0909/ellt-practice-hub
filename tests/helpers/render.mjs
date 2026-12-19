@@ -32,7 +32,7 @@ async function load(file, env) {
     jsx: 'automatic', logLevel: 'error',
     loader: { '.css': 'empty', '.png': 'empty', '.jpg': 'empty', '.webp': 'empty', '.svg': 'empty', '.mp3': 'empty' },
     define: { 'import.meta.env': JSON.stringify(env) },
-    external: ['react', 'react-dom', 'react-router-dom', 'react/jsx-runtime', 'lucide-react', 'recharts', '@supabase/supabase-js', 'gsap', 'lenis'],
+    external: ['react', 'react-dom', 'react-router-dom', 'react/jsx-runtime', 'lucide-react', 'recharts', '@supabase/supabase-js'],
   })
   const mod = await import(pathToFileURL(out).href)
   rmSync(out, { force: true })

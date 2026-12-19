@@ -10,7 +10,6 @@ const UPDATED = '19 December 2026'
 export default function Accessibility(props) {
   return (
     <Page {...props} title="Accessibility" updated={UPDATED}
-      meta="What ELLTPulse does for people who use it in different ways, what it does not do yet, and how to tell us what would help."
       lead="We want everyone to be able to practise here. This page says what we have done, what we know is not good enough yet, and how to tell us.">
 
       <Short title="In short" items={[

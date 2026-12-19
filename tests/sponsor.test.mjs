@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { sponsorConfig, SPONSOR_LIMITS } from '../src/lib/sponsor.js'
-import { buildRobots, buildSitemap, PUBLIC_PATHS, PRIVATE_PATHS } from '../src/lib/seo.js'
+import { buildRobots, buildSitemap, isAppPath, PAGES, PUBLIC_PATHS } from '../src/lib/seo.js'
 import { contactAddress } from '../src/lib/contact.js'
 
 // ── the sponsor slot ─────────────────────────────────────────────────────────
@@ -61,38 +61,45 @@ test('text is trimmed, flattened to one line, stripped of angle brackets and cut
 
 // ── robots.txt and sitemap.xml ───────────────────────────────────────────────
 
-test('robots.txt keeps the signed-in app and the API away from crawlers, and leaves the public pages open', () => {
+test('robots.txt closes the server\'s own addresses and nothing else, and leaves every public page open', () => {
   const text = buildRobots()
   assert.ok(text.startsWith('User-agent: *\n'))
-  for (const p of PRIVATE_PATHS) assert.ok(text.includes(`Disallow: ${p}\n`), p)
+  const rules = text.split('\n').filter(l => /^(Dis)?[Aa]llow:/.test(l))
+  assert.deepEqual(rules, ['Disallow: /api/'])
   for (const p of PUBLIC_PATHS) assert.ok(!text.split('\n').some(l => l === `Disallow: ${p}`), `${p} must stay open`)
   assert.ok(!/^Disallow: \/$/m.test(text), 'never block the whole site')
   assert.ok(!/Sitemap/i.test(text), 'no sitemap line without a known address')
   assert.ok(text.endsWith('\n'))
+  // The signed-in pages are not listed here on purpose: a page that robots.txt blocks can never be told "noindex", and listing
+  // /mentor or /admin would only advertise them. They are kept out of search results by their own noindex (see tests/seo-build.test.mjs).
+  for (const hidden of ['/today', '/mentor', '/admin', '/learn']) assert.ok(!text.includes(hidden), `${hidden} should not be named in robots.txt`)
 })
 
-test('the public pages are not hidden by a prefix of a private path', () => {
-  const blocks = path => PRIVATE_PATHS.some(p => path.startsWith(p))
-  for (const p of PUBLIC_PATHS) assert.equal(blocks(p), false, `${p} would be blocked`)
+test('no public page is taken for a signed-in page (the app\'s paths match whole path pieces only)', () => {
+  for (const p of PUBLIC_PATHS) assert.equal(isAppPath(p), false, `${p} would be treated as part of the app`)
+  assert.equal(isAppPath('/det/speaking'), true)
+  assert.equal(isAppPath('/detail'), false, '/detail is not /det')
+  assert.equal(isAppPath('/todays'), false)
+  assert.equal(isAppPath('/today/plan/edit'), true)
+  assert.equal(isAppPath('/Today'), false, 'addresses are case-sensitive')
 })
 
-test('every signed-in page in App.jsx is kept away from crawlers (a new tab cannot be forgotten)', () => {
+test('every signed-in page in App.jsx is treated as part of the app (a new tab cannot be forgotten)', () => {
   const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
   const routes = [...app.matchAll(/<Route\s+path="([^"]+)"/g)].map(m => m[1])
   assert.ok(routes.length >= 8, 'the routes were not found: update this test with App.jsx')
-  const blocked = path => PRIVATE_PATHS.some(p => path.startsWith(p))
   for (const path of routes) {
-    if (path === '*' || PUBLIC_PATHS.includes(path)) continue
-    assert.ok(blocked(path), `${path} is a signed-in page: add it to PRIVATE_PATHS in src/lib/seo.js`)
+    if (path === '*' || path === '/' || PUBLIC_PATHS.includes(path)) continue
+    assert.ok(isAppPath(path.replace(/\/\*$/, '').replace(/\/:[^/]+\??/g, '')), `${path} is a signed-in page: add it to PRIVATE_PATHS in src/lib/seo.js`)
   }
-  assert.ok(routes.includes('/learn/*') && blocked('/learn/lesson/f1-l1'), 'Learn must be listed')
+  assert.ok(routes.includes('/learn/*') && isAppPath('/learn/lesson/f1-l1'), 'Learn must be listed')
 })
 
 test('robots.txt points to the sitemap once the address is known', () => {
   assert.ok(buildRobots('https://practice.example.org').trimEnd().endsWith('Sitemap: https://practice.example.org/sitemap.xml'))
 })
 
-test('the sitemap lists the public pages with full addresses, and does not exist without one', () => {
+test('the sitemap lists the public pages with full addresses and the day each changed, and does not exist without an address', () => {
   assert.equal(buildSitemap(''), '')
   assert.equal(buildSitemap(), '')
   const xml = buildSitemap('https://practice.example.org')
@@ -100,9 +107,10 @@ test('the sitemap lists the public pages with full addresses, and does not exist
   const listed = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1])
   // the home page, the Daily 5 and the privacy page come first; the information pages (src/lib/trust.js) follow
   assert.deepEqual(listed.slice(0, 3), ['https://practice.example.org/', 'https://practice.example.org/play', 'https://practice.example.org/privacy'])
-  assert.deepEqual(listed, PUBLIC_PATHS.map(p => `https://practice.example.org${p}`))
+  assert.deepEqual(listed, PUBLIC_PATHS.map(p => (p === '/' ? 'https://practice.example.org/' : `https://practice.example.org${p}`)))
+  for (const p of PAGES) assert.ok(xml.includes(`<lastmod>${p.modified}</lastmod>`), `${p.path} has no lastmod`)
   assert.ok(xml.trimEnd().endsWith('</urlset>'))
-  assert.ok(buildSitemap('https://a.example.org', ['/x?a=1&b=2']).includes('<loc>https://a.example.org/x?a=1&amp;b=2</loc>'), 'special characters are escaped')
+  assert.ok(buildSitemap('https://a.example.org', [{ path: '/x?a=1&b=2', modified: '2026-01-02' }]).includes('<loc>https://a.example.org/x?a=1&amp;b=2</loc>'), 'special characters are escaped')
 })
 
 // ── the contact address on the privacy page ──────────────────────────────────

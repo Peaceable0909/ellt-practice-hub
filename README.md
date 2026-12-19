@@ -2,7 +2,7 @@
 
 Independent study tool. Not affiliated with, endorsed by, or sponsored by Oxford University Press, Cambridge, IELTS or any exam board.
 
-Live at: https://ellt-practice-hub.vercel.app
+Live at: https://elltpulse.com (also reachable at https://ellt-practice-hub.vercel.app while Vercel is kept as a safety net)
 
 Supabase project: elltpulse (eu-west-1, dedicated)
 Last updated: 2026-05-24 09:24 UTC
@@ -31,7 +31,11 @@ Every finished practice earns XP, XP builds levels, and a small daily goal keeps
 
 ## Information pages
 
-About, Help centre, Contact (with "Report a problem"), Terms of use, Cookies and storage, How we use AI, Exam disclaimer, Accessibility and What's new sit next to the privacy page, behind one shared footer (Explore, Support, Legal) that is also on the home page and the Daily 5. They need no account and are in `sitemap.xml`. Every page says only what the code does: the Cookies page is built from a list that a test checks against every place the app touches the browser's storage, and other tests fail if a cookie, an analytics or advertising script, a second AI service or a hard-coded email address appears. What a person still has to decide (a public contact address, who runs the site, the country's law, a refund policy) is listed in [docs/TRUST.md](docs/TRUST.md), together with what to change when the app changes.
+About, Help centre, Contact (with "Report a problem"), Terms of use, Cookies and storage, How we use AI, Exam disclaimer, Accessibility and What's new sit next to the privacy page, behind one shared footer (Explore, Support, Legal) that is also on the home page and the Daily 5. They need no account, are written into the build as ready-made HTML, and are in `sitemap.xml`. Every page says only what the code does: the Cookies page is built from a list that a test checks against every place the app touches the browser's storage, and other tests fail if a cookie, an analytics or advertising script, a second AI service or a hard-coded email address appears. What a person still has to decide (a public contact address, who runs the site, the country's law, a refund policy) is listed in [docs/TRUST.md](docs/TRUST.md), together with what to change when the app changes.
+
+## Search engines (SEO)
+
+Every public page (the home page, the Daily 5, the privacy page and the nine information pages) is written into the build as ready-made HTML: its own title, description, canonical link, share card and structured data, with the page text already inside, so Google, WhatsApp and slow phones all read it without running any script. The signed-in app (`/today`, `/learn`, `/practice`, ...) is answered with an empty page marked `noindex`, an address that does not exist gets a real 404, and `sitemap.xml` and `robots.txt` are generated from one list of pages (`PAGES` in `src/lib/seo.js`). `tests/seo.test.mjs` and `tests/seo-build.test.mjs` build the real site and fail on a missing or duplicate title or description, a missing canonical link, a bad sitemap address, a broken internal link, an image without alt text, a stray `noindex` on a public page, an indexable private page, a wrong `robots.txt` or invalid structured data. Which pages are public, which are private, how to verify the site in Google Search Console and how to add a page: [docs/SEO.md](docs/SEO.md). Nothing here claims that Google has indexed the site or improved its ranking; that has to be checked in Search Console.
 
 ## Learn path: guided lessons
 

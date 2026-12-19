@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { handle, runScheduled } from '../worker/router.js'
+import { APP_PATHS } from '../src/lib/seo.js'
 import worker from '../worker/index.js'
 
 const ASSET_BODY = '<!doctype html><title>app</title>'
@@ -53,14 +54,101 @@ test('unknown API paths are a JSON 404, including names that exist on every obje
   assert.deepEqual(env.seen, [])
 })
 
-test('everything else is served from the static files', async () => {
-  const env = makeEnv()
-  for (const p of ['/', '/mentor', '/today', '/assets/app.js', '/apix', '/audio/a.mp3']) {
+// A stand-in for the built site's static files: only what is listed exists (the real build has a file for each public page, app.html and 404.html)
+function siteEnv(extra = {}) {
+  const files = { '/': 'HOME', '/privacy': 'PRIVACY', '/about': 'ABOUT', '/app': 'APP SHELL', '/404': 'NOT FOUND PAGE', '/assets/app.js': 'JS', '/audio/a.mp3': 'MP3', ...extra }
+  const seen = []
+  return {
+    seen,
+    ASSETS: {
+      fetch: async request => {
+        const path = new URL(request.url).pathname
+        seen.push(`${request.method} ${path}`)
+        if (!(path in files) || files[path] === null) return new Response('Not found', { status: 404 })
+        if (request.headers.get('if-none-match') === '"v1"') return new Response(null, { status: 304 })
+        return new Response(request.method === 'HEAD' ? null : files[path], { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', ETag: '"v1"' } })
+      },
+    },
+  }
+}
+
+test('a file that exists is served as it is, and the Worker adds nothing', async () => {
+  const env = siteEnv()
+  for (const [p, body] of [['/', 'HOME'], ['/privacy', 'PRIVACY'], ['/about', 'ABOUT'], ['/assets/app.js', 'JS'], ['/audio/a.mp3', 'MP3']]) {
     const res = await handle(req(p), env)
     assert.equal(res.status, 200, p)
-    assert.equal(await res.text(), ASSET_BODY)
+    assert.equal(await res.text(), body)
+    assert.equal(res.headers.get('x-robots-tag'), null, `${p} is a public file: it must never be marked noindex`)
   }
-  assert.deepEqual(env.seen, ['/', '/mentor', '/today', '/assets/app.js', '/apix', '/audio/a.mp3'])
+})
+
+test('the signed-in app\'s addresses get the app shell, marked noindex, with the status 200', async () => {
+  const env = siteEnv()
+  const paths = [...APP_PATHS, '/today/', '/today/plan/edit', '/learn/lesson/f1-l1', '/learn/unlock?x=1', '/det/speaking', '/practice/reading/r1', '/mentor/students']
+  for (const p of paths) {
+    const res = await handle(req(p), env)
+    assert.equal(res.status, 200, p)
+    assert.equal(await res.text(), 'APP SHELL', p)
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow', p)
+    assert.equal(res.headers.get('etag'), null, 'the shell is sent under another address, so it must not carry that file\'s validator')
+  }
+})
+
+test('any other address is a real 404 with the not-found page, marked noindex', async () => {
+  const env = siteEnv()
+  for (const p of ['/nope', '/todays', '/detail', '/wp-login.php', '/assets/missing.js', '/privacy.php', '/a/b/c', '/NOPE', '/home', '/login']) {
+    const res = await handle(req(p), env)
+    assert.equal(res.status, 404, p)
+    assert.equal(await res.text(), 'NOT FOUND PAGE', p)
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow', p)
+    assert.equal(res.headers.get('cache-control'), 'no-cache', p)
+    assert.equal(res.headers.get('etag'), null)
+  }
+})
+
+test('a browser that already holds the page cannot turn the shell or the 404 into an empty answer', async () => {
+  const env = siteEnv()
+  const held = { headers: { 'If-None-Match': '"v1"', 'If-Modified-Since': 'Sat, 19 Dec 2026 00:00:00 GMT', Range: 'bytes=0-9' } }
+  const shell = await handle(req('/today', held), env)
+  assert.equal(shell.status, 200); assert.equal(await shell.text(), 'APP SHELL')
+  const gone = await handle(req('/nope', held), env)
+  assert.equal(gone.status, 404); assert.equal(await gone.text(), 'NOT FOUND PAGE')
+  assert.equal((await handle(req('/privacy', held), env)).status, 304, 'a real file still answers "not modified"')
+})
+
+test('capital letters on a public or app address send the visitor to the right one', async () => {
+  const env = siteEnv()
+  for (const [from, to] of [['/Privacy', '/privacy'], ['/ABOUT', '/about'], ['/TODAY?x=1', '/today?x=1'], ['/Learn/Lesson/F1-L1', '/learn/lesson/f1-l1']]) {
+    const res = await handle(req(from), env)
+    assert.equal(res.status, 301, from)
+    assert.equal(res.headers.get('location'), to)
+  }
+  assert.equal((await handle(req('/NOPE'), env)).status, 404, 'no such page in any case')
+})
+
+test('only reading is answered for addresses that are not files', async () => {
+  const env = siteEnv()
+  const post = await handle(req('/nope', { method: 'POST', body: 'x' }), env)
+  assert.equal(post.status, 405)
+  assert.equal(post.headers.get('allow'), 'GET, HEAD')
+  const head = await handle(req('/nope', { method: 'HEAD' }), env)
+  assert.equal(head.status, 404)
+  assert.equal(await head.text(), '')
+  assert.equal(head.headers.get('x-robots-tag'), 'noindex, nofollow')
+  const headShell = await handle(req('/today', { method: 'HEAD' }), env)
+  assert.equal(headShell.status, 200)
+})
+
+test('if the build lacks the shell or the 404 page, the answer is still honest', async () => {
+  const noShell = siteEnv({ '/app': null })
+  const res = await handle(req('/today'), noShell)
+  assert.equal(res.status, 404, 'never the home page with a 200 for a page of the app')
+  assert.equal(await res.text(), 'NOT FOUND PAGE')
+  const nothing = siteEnv({ '/app': null, '/404': null })
+  const plain = await handle(req('/today'), nothing)
+  assert.equal(plain.status, 404)
+  assert.equal(await plain.text(), 'Not found')
+  assert.equal(plain.headers.get('x-robots-tag'), 'noindex, nofollow')
 })
 
 test('a handler that throws gives a plain JSON 500 with no details', async () => {
@@ -133,7 +221,7 @@ test('wrangler.jsonc keeps the settings the Worker depends on', () => {
   assert.ok(cfg.compatibility_flags.includes('nodejs_compat'), 'the API code reads process.env')
   assert.ok(cfg.compatibility_date >= '2025-04-01', 'process.env is filled from the Worker settings from this date')
   assert.equal(cfg.assets.directory, './dist')
-  assert.equal(cfg.assets.not_found_handling, 'single-page-application')
+  assert.equal(cfg.assets.not_found_handling, 'none', 'an address that is not a file must reach the Worker, which answers the app\'s addresses with the shell and the rest with a real 404')
   assert.deepEqual(cfg.assets.run_worker_first, ['/api/*'])
   assert.equal(cfg.assets.binding, 'ASSETS')
   assert.equal(cfg.keep_vars, true, 'settings added in the dashboard must survive a deploy')
@@ -145,4 +233,17 @@ test('the daily schedule in wrangler.jsonc matches the one in vercel.json', () =
   const cfg = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''))
   const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
   assert.deepEqual(cfg.triggers.crons, vercel.crons.map(c => c.schedule))
+})
+
+test('vercel.json and _headers agree with the Worker about the app\'s addresses and about noindex', () => {
+  const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
+  assert.equal(vercel.cleanUrls, true, 'about.html is served at /about')
+  const shell = vercel.rewrites.find(r => r.destination === '/app.html')
+  assert.ok(shell, 'the signed-in app\'s addresses open app.html')
+  const names = shell.source.match(/^\/\(([a-z|]+)\)\(\/\.\*\)\?$/)?.[1].split('|')
+  assert.deepEqual(names, APP_PATHS.map(p => p.slice(1)), 'vercel.json lists the same app addresses as src/lib/seo.js')
+  assert.ok(!vercel.rewrites.some(r => /\/index\.html$/.test(r.destination)), 'no address may fall back to the home page')
+  assert.ok(vercel.headers.some(h => h.has?.[0]?.type === 'host' && /vercel/.test(h.has[0].value) && h.headers.some(x => x.key === 'X-Robots-Tag' && /noindex/.test(x.value))), 'the *.vercel.app copy of the site is not listed by search engines')
+  const headers = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8')
+  for (const path of ['/app', '/404']) assert.match(headers, new RegExp(`^${path}\\n  X-Robots-Tag: noindex, nofollow$`, 'm'), `${path} is marked noindex in _headers`)
 })

@@ -54,10 +54,14 @@ test('Google\'s script tag is in the head but cannot download or run until the c
   assert.match(ad[0], /\bcrossorigin="anonymous"/)
   const head = indexHtml.slice(indexHtml.indexOf('<head'), indexHtml.indexOf('</head>'))
   assert.ok(head.includes(ad[0]), 'Google asks for the tag between <head> and </head>')
-  // every other script in the page shell is the app itself
+  // every other script in the page shell is the app itself, plus one short inline script that sets the theme before the page is drawn
   const running = tags.filter(t => !/\btype="text\/plain"/.test(t))
-  assert.equal(running.length, 1)
-  assert.match(running[0], /type="module" src="\/src\/main\.jsx"/)
+  const withSource = running.filter(t => /\bsrc=/.test(t))
+  assert.equal(withSource.length, 1)
+  assert.match(withSource[0], /type="module" src="\/src\/main\.jsx"/)
+  assert.equal(running.length - withSource.length, 1, 'one inline script')
+  const inline = indexHtml.match(/<script>([\s\S]*?)<\/script>/)[1]
+  assert.ok(!/https?:|fetch|XMLHttpRequest|sendBeacon|\.src\b|import\(/.test(inline), 'the inline script only reads this device\'s own storage: it loads and sends nothing')
 })
 
 test('nothing else in the project names Google\'s ad script, and no file the site serves fetches from Google\'s ad hosts', () => {

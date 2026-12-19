@@ -9,8 +9,7 @@ const UPDATED = '19 December 2026'
 
 export default function Terms(props) {
   return (
-    <Page {...props} title="Terms of use" updated={UPDATED}
-      meta="The rules for using ELLTPulse, in plain language: who can use it, how to use it fairly, what your scores mean and what we cannot promise.">
+    <Page {...props} title="Terms of use" updated={UPDATED}>
 
       <Short items={[
         'ELLTPulse is a practice tool, not an exam. Scores and feedback are estimates.',

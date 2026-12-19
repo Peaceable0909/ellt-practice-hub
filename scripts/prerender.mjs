@@ -1,0 +1,130 @@
+// Writes the public pages into the built site, so that they come with their content, title, description, canonical
+// address, share card and structured data already in the HTML (search engines, link previews and slow phones read it before
+// any script runs), and writes robots.txt and sitemap.xml. Used by vite.config.js; `npm run build` is all it takes.
+//
+// What it writes into dist/:
+//   index.html, play.html, privacy.html, about.html ... one file per public page (src/lib/seo.js lists them). The host serves
+//                 a file named about.html at /about, so the addresses stay without an ending.
+//   404.html      the page for addresses that do not exist (worker/router.js sends it with a real 404)
+//   app.html      the empty shell of the signed-in app, with "noindex" (worker/router.js sends it for /today, /learn and so on)
+//   robots.txt, sitemap.xml
+//
+// The pages are drawn by src/entry-server.jsx, built here with Vite's server build, then written into the HTML Vite made.
+// If any step fails the build fails: a half-written site must never be deployed.
+
+import { build } from 'vite'
+import react from '@vitejs/plugin-react'
+import { rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { PAGES, buildHead, buildRobots, buildSitemap, headHtml, siteOrigin } from '../src/lib/seo.js'
+
+const START = '<!--seo:start-->'
+const END = '<!--seo:end-->'
+const NOT_FOUND = '/404'
+
+// The component each page is made of, to find its own script and stylesheet in the build
+const TRUST_FILE = 'src/components/trust/index.jsx'
+const SOURCE = { '/': 'src/components/Landing.jsx', '/play': 'src/components/game/Play.jsx', '/privacy': 'src/components/game/Privacy.jsx', [NOT_FOUND]: 'src/components/NotFound.jsx' }
+const sourceOf = path => SOURCE[path] || TRUST_FILE
+
+/** The file a public page is written to: '/' is index.html, '/about' is about.html. */
+export const fileOf = path => (path === '/' ? 'index.html' : `${path.slice(1)}.html`)
+
+// Google's check that the site is yours, as a tag on the home page. Only a plain token is accepted, never anything else.
+const TOKEN = /^[A-Za-z0-9_-]{16,128}$/
+export const verificationToken = value => (TOKEN.test(String(value ?? '').trim()) ? String(value).trim() : '')
+
+const posix = p => String(p || '').replace(/\\/g, '/')
+
+/** All the scripts a chunk needs at once (itself and what it imports), by file name. */
+function closure(bundle, name, seen = new Set()) {
+  const chunk = bundle[name]
+  if (!chunk || chunk.type !== 'chunk' || seen.has(name)) return seen
+  seen.add(name)
+  for (const next of chunk.imports || []) closure(bundle, next, seen)
+  return seen
+}
+
+/** The scripts and stylesheets a page needs beyond what every page loads, by file name. */
+function assetsFor(bundle, source) {
+  const chunks = Object.values(bundle).filter(c => c.type === 'chunk')
+  const entry = chunks.find(c => c.isEntry)
+  const page = chunks.find(c => posix(c.facadeModuleId).endsWith(`/${source}`))
+  if (!entry || !page) throw new Error(`prerender: could not find ${!entry ? 'the entry script' : source} in the build`)
+  const already = closure(bundle, entry.fileName)
+  const scripts = [...closure(bundle, page.fileName)].filter(f => !already.has(f))
+  const cssOf = files => new Set(files.flatMap(f => [...(bundle[f]?.viteMetadata?.importedCss || [])]))
+  const css = [...cssOf(scripts)].filter(f => !cssOf([...already]).has(f))
+  return { scripts, css }
+}
+
+function intoTemplate(template, { head, body, route, tags }) {
+  if (!template.includes(START) || !template.includes(END)) throw new Error(`prerender: index.html has lost its ${START} … ${END} markers`)
+  if (!template.includes('<div id="root"></div>')) throw new Error('prerender: index.html has lost <div id="root"></div>')
+  let html = template.replace(new RegExp(`${START}[\\s\\S]*?${END}`), () => head)
+  if (tags) html = html.replace('</head>', () => `${tags}\n  </head>`)
+  if (body != null) html = html.replace('<div id="root"></div>', () => `<div id="root" data-prerendered="${route}">${body}</div>`)
+  return html
+}
+
+export default function prerender({ origin: rawOrigin, verification: rawVerification = '' } = {}) {
+  const origin = siteOrigin(rawOrigin)
+  const verification = verificationToken(rawVerification)
+  let config
+  return {
+    name: 'ellt-prerender',
+    apply: 'build',
+    configResolved(c) { config = c },
+
+    // robots.txt and sitemap.xml
+    generateBundle() {
+      if (config.build.ssr) return
+      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: buildRobots(origin) })
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: buildSitemap(origin) })
+    },
+
+    // The pages, once Vite has written index.html and the scripts
+    async writeBundle(options, bundle) {
+      if (config.build.ssr) return
+      const outDir = resolve(config.root, options.dir || config.build.outDir)
+      const template = bundle['index.html']?.source
+      if (typeof template !== 'string') throw new Error('prerender: the build has no index.html')
+      const base = config.base || '/'
+      const serverDir = resolve(config.root, 'node_modules/.cache', `ellt-prerender-${process.pid}`)
+
+      await build({
+        root: config.root, mode: config.mode, configFile: false, logLevel: 'warn',
+        plugins: [react()],
+        // lenis ships a stylesheet the page imports, which Node cannot load, so the build takes it in
+        ssr: { noExternal: ['lenis', 'gsap'] },
+        build: {
+          ssr: 'src/entry-server.jsx', outDir: serverDir, emptyOutDir: true, minify: false, copyPublicDir: false,
+          rollupOptions: { output: { entryFileNames: 'entry-server.mjs', format: 'es' } },
+        },
+      })
+      try {
+        const { render } = await import(`${pathToFileURL(join(serverDir, 'entry-server.mjs')).href}?built=${Date.now()}`)
+        const write = (name, html) => writeFileSync(join(outDir, name), html)
+
+        // The signed-in app: an empty shell. It says "noindex", has no canonical address, and the app fills it in.
+        write('app.html', intoTemplate(template, { head: headHtml(buildHead('/today', origin)) }))
+
+        for (const path of [...PAGES.map(p => p.path), NOT_FOUND]) {
+          const missing = path === NOT_FOUND
+          const { scripts, css } = assetsFor(bundle, sourceOf(path))
+          const tags = [
+            ...scripts.map(f => `    <link rel="modulepreload" crossorigin href="${base}${f}">`),
+            ...css.map(f => `    <link rel="stylesheet" crossorigin href="${base}${f}">`),
+            // Without scripts the home page's "appear as you scroll" items would stay invisible
+            ...(path === '/' ? ['    <noscript><style>.lp [data-rv] { opacity: 1 !important; }</style></noscript>'] : []),
+          ].join('\n')
+          const head = headHtml(buildHead(path, origin, { notFound: missing }), { verification: path === '/' ? verification : '' })
+          write(missing ? '404.html' : fileOf(path), intoTemplate(template, { head, body: render(path), route: path, tags }))
+        }
+      } finally {
+        rmSync(serverDir, { recursive: true, force: true })
+      }
+    },
+  }
+}

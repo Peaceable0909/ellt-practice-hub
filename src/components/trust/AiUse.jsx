@@ -7,8 +7,7 @@ const UPDATED = '19 December 2026'
 
 export default function AiUse(props) {
   return (
-    <Page {...props} title="How we use AI" updated={UPDATED}
-      meta="Where ELLTPulse uses AI, what it sends, who sees the feedback and why you should treat it as a second opinion, not an examiner.">
+    <Page {...props} title="How we use AI" updated={UPDATED}>
 
       <Short items={[
         'AI gives the feedback on your writing and speaking practice. It can be wrong.',

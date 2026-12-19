@@ -3,22 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--seo:start-->
+    <!-- Between these two comments is everything that differs from page to page: the title, the description, the canonical address,
+         the share card and the structured data. `npm run build` replaces it in each page (scripts/prerender.mjs, src/lib/seo.js).
+         What is written here is only what the app shows while it is being worked on, and what the signed-in app starts with. -->
     <title>ELLTPulse — English exam practice (ELLT &amp; IELTS)</title>
+    <meta name="description" content="Free English exam practice for Listening, Reading, Writing and Speaking, with explanations and AI feedback. Independent site, not affiliated with Oxford University Press or any exam board." />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ELLTPulse" />
+    <meta property="og:title" content="ELLTPulse: free English exam practice" />
+    <meta property="og:description" content="Practise Listening, Reading, Writing and Speaking for IELTS, ELLT and DET, with explanations and AI feedback." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!--seo:end-->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
-    <meta name="description" content="Free English exam practice for Listening, Reading, Writing and Speaking, with explanations and AI feedback. Independent site, not affiliated with Oxford University Press or any exam board." />
     <meta name="theme-color" content="#58CC02" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="ELLTPulse" />
-    <meta property="og:title" content="ELLTPulse: free English exam practice" />
-    <meta property="og:description" content="Practise Listening, Reading, Writing and Speaking for IELTS, ELLT and DET, with explanations and AI feedback." />
-    <meta name="twitter:card" content="summary_large_image" />
     <!-- Google AdSense. The three items Google asks for are here and in public/ads.txt. This meta tag only says whose account
          the site belongs to. The script below is Google's own tag, kept OFF: type="text/plain" stops the browser from
          downloading or running it. src/lib/adsense.js turns it into a real script only if the owner has switched ads on
@@ -27,6 +33,22 @@
     <script type="text/plain" async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9621185672226779" crossorigin="anonymous" data-ellt-ads></script>
   </head>
   <body>
+    <script>
+      /* Runs before anything is drawn. It sets the colour theme (so a dark page never flashes white), and marks the page when this
+         browser looks signed in, so that the ready-made public page is not shown to someone the app will send elsewhere.
+         See src/lib/boot.js and src/index.css. */
+      (function () {
+        var root = document.documentElement
+        root.className += ' js'
+        try {
+          var store = window.localStorage
+          document.body.className = store.getItem('ellt-theme') === 'light' ? '' : 'dark'
+          for (var i = 0; i < store.length; i++) {
+            if (/^sb-.+-auth-token/.test(store.key(i))) { root.className += ' ellt-session'; break }
+          }
+        } catch (e) { document.body.className = 'dark' }
+      })()
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

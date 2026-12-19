@@ -12,7 +12,6 @@ const button = { display: 'inline-flex', alignItems: 'center', justifyContent: '
 export default function Contact(props) {
   return (
     <Page {...props} title="Contact us"
-      meta="How to reach ELLTPulse, report a problem, ask about your information, or tell us about a mistake in a lesson."
       lead="Questions, problems and requests about your information all start here.">
 
       <H2>Write to us</H2>

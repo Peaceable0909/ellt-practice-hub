@@ -102,6 +102,13 @@ body {
   padding-bottom: var(--bottom-nav-h);
 }
 
+/* A public page comes ready-made in the HTML (scripts/prerender.mjs) and shows until the app takes over (src/main.jsx). Someone who
+   looks signed in would see the wrong header for a moment, so they wait for the app. The home page is animated and also waits for the
+   app, unless the app is very slow: then the ready-made page appears after six seconds. */
+.ellt-session #root[data-prerendered] { visibility: hidden; }
+.js #root[data-prerendered="/"] { visibility: hidden; animation: ellt-ready-page 0s 6s forwards; }
+@keyframes ellt-ready-page { to { visibility: visible; } }
+
 /* The top nav (six tabs) needs about 960px; below 1000px the bottom bar stays (keep in step with Nav.jsx, .det-bar and .learn-toast) */
 @media (min-width: 1000px) {
   body { padding-bottom: 0; }
