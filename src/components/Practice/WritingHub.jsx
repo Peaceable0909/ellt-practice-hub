@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
 import { WRITING, WRITING_TASK1, WRITING_IELTS, WRITING_IELTS_2, WRITING_OFFICIAL_2023, WRITING_IELTS_3, WRITING_IELTS_4 } from '../../data/writing'
 import { saveResult } from '../../lib/supabase'
-import { postFeedback } from '../../lib/ai'
+import { askForFeedback } from '../../lib/ai'
+import { MAX_PAGES, prepareImage } from '../../lib/image'
 import { Card, Btn, Chip, FeedbackBlock } from '../ui'
 import { Camera, Upload, X, Image, PenLine, ChevronLeft, Eye, EyeOff, FileText } from 'lucide-react'
 import DiagramRenderer from './DiagramRenderer'
@@ -19,20 +20,12 @@ const ALL_TASK1 = [
 ]
 const ALL_WRITING = [...ALL_TASK2, ...ALL_TASK1]
 
-// Convert file to base64
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result.split(',')[1])
-    reader.onerror = reject
-    reader.readAsDataURL(file)
-  })
-}
-
 // ─── HANDWRITING UPLOADER ─────────────────────────────────────
 function HandwritingUploader({ task, taskTitle, userId, addResult, testId, onFeedback }) {
-  const [images, setImages] = useState([])      // { url, file, base64, mimeType }
+  const [images, setImages] = useState([])      // { url, file, base64, mimeType } (base64 is the redrawn, smaller copy)
   const [loading, setLoading] = useState(false)
+  const [preparing, setPreparing] = useState(false)
+  const [note, setNote] = useState('')
   const [feedback, setFeedback] = useState('')
   const [transcript, setTranscript] = useState('')
   const [showTranscript, setShowTranscript] = useState(false)
@@ -40,14 +33,35 @@ function HandwritingUploader({ task, taskTitle, userId, addResult, testId, onFee
   const fileRef = useRef(null)
   const cameraRef = useRef(null)
 
+  // The feedback service takes MAX_PAGES photos of at most a few MB each (api/feedback.js), so extra photos are
+  // left out and each one is redrawn smaller first (src/lib/image.js). The student is told about both.
   const addFiles = async (files) => {
+    setNote('')
+    const picked = Array.from(files).filter(f => f.type.startsWith('image/'))
+    const room = Math.max(0, MAX_PAGES - images.length)
     const newImgs = []
-    for (const file of Array.from(files)) {
-      if (!file.type.startsWith('image/')) continue
-      const base64 = await fileToBase64(file)
-      newImgs.push({ url: URL.createObjectURL(file), file, base64, mimeType: file.type })
+    let unreadable = 0
+    setPreparing(true)
+    try {
+      for (const file of picked.slice(0, room)) {
+        try {
+          const { base64, mimeType } = await prepareImage(file)
+          newImgs.push({ url: URL.createObjectURL(file), file, base64, mimeType })
+        } catch {
+          unreadable++
+        }
+      }
+    } finally {
+      setPreparing(false)
     }
-    setImages(prev => [...prev, ...newImgs].slice(0, 6)) // max 6 images
+    setImages(prev => [...prev, ...newImgs].slice(0, MAX_PAGES))
+    const notes = []
+    if (picked.length > room) notes.push(`Only ${MAX_PAGES} pages can be checked at once, so the extra photos were left out.`)
+    if (unreadable) {
+      const which = unreadable === 1 ? 'One photo' : `${unreadable} photos`
+      notes.push(`${which} could not be used. Try taking the picture again.`)
+    }
+    setNote(notes.join(' '))
   }
 
   const removeImage = (i) => setImages(prev => prev.filter((_, idx) => idx !== i))
@@ -93,30 +107,31 @@ GRAMMAR TIP: [One specific grammar correction from the actual text]
 VOCABULARY TIP: [One specific vocabulary suggestion]
 EXAMINER NOTE: [One practical exam strategy tip — 2 sentences max]`
 
-      const res = await postFeedback({
+      const { ok, text } = await askForFeedback({
         images: images.map(img => ({ data: img.base64, mimeType: img.mimeType })),
         messages: [{ role: 'user', content: prompt }]
       })
-      const data = await res.json()
-      const text = data.content?.[0]?.text || 'Could not analyse the image. Please try again.'
       setFeedback(text)
 
-      // Extract transcript
-      const transcriptMatch = text.match(/TRANSCRIPTION:\n([\s\S]*?)(?=\n\nBAND:|$)/)
-      if (transcriptMatch) setTranscript(transcriptMatch[1].trim())
+      // Only a real grade is kept. A refusal (daily limit, signed out...) is shown but never saved as a result.
+      if (ok) {
+        // Extract transcript
+        const transcriptMatch = text.match(/TRANSCRIPTION:\n([\s\S]*?)(?=\n\nBAND:|$)/)
+        if (transcriptMatch) setTranscript(transcriptMatch[1].trim())
 
-      // Save result — BUG-07 fix: fuzzy band parsing
-      const bandMatch = text.match(/BAND:\s*([A-Z0-9+\/\s]+)/)
-      const bandRaw = (bandMatch?.[1] || '').toUpperCase()
-      const bandScore = bandRaw.includes('C2') ? 9
-                      : bandRaw.includes('C1') ? 7.5
-                      : bandRaw.includes('B2') ? 6
-                      : bandRaw.includes('B1') ? 5
-                      : 6 // safe fallback
-      const row = { skill:'writing', test_id:testId, test_title:taskTitle, band_score:bandScore, feedback:text }
-      await saveResult(row)
-      addResult(row)
-      setSaved(true)
+        // Save result — BUG-07 fix: fuzzy band parsing
+        const bandMatch = text.match(/BAND:\s*([A-Z0-9+\/\s]+)/)
+        const bandRaw = (bandMatch?.[1] || '').toUpperCase()
+        const bandScore = bandRaw.includes('C2') ? 9
+                        : bandRaw.includes('C1') ? 7.5
+                        : bandRaw.includes('B2') ? 6
+                        : bandRaw.includes('B1') ? 5
+                        : 6 // safe fallback
+        const row = { skill:'writing', test_id:testId, test_title:taskTitle, band_score:bandScore, feedback:text }
+        await saveResult(row)
+        addResult(row)
+        setSaved(true)
+      }
     } catch (e) {
       setFeedback('Error analysing image. Check your internet connection and try again.')
     }
@@ -135,7 +150,7 @@ EXAMINER NOTE: [One practical exam strategy tip — 2 sentences max]`
         >
           <Upload size={36} color="var(--textD)" style={{ margin: '0 auto 12px' }} />
           <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--text)', marginBottom: 4 }}>Upload your handwriting</div>
-          <div style={{ fontSize: 13, color: 'var(--textM)', fontWeight: 600, marginBottom: 16 }}>Tap to choose images or use your camera — up to 6 pages</div>
+          <div style={{ fontSize: 13, color: 'var(--textM)', fontWeight: 600, marginBottom: 16 }}>Tap to choose images or use your camera — up to {MAX_PAGES} pages</div>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
             <button onClick={e => { e.stopPropagation(); fileRef.current?.click() }}
               style={{ padding: '10px 18px', borderRadius: 12, border: '2px solid var(--border)', borderBottom: '4px solid var(--borderB)', background: 'var(--bg2)', color: 'var(--text)', fontWeight: 800, fontSize: 13, cursor: 'pointer', fontFamily: 'Nunito, sans-serif', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -166,7 +181,7 @@ EXAMINER NOTE: [One practical exam strategy tip — 2 sentences max]`
             ))}
 
             {/* Add more */}
-            {images.length < 6 && (
+            {images.length < MAX_PAGES && (
               <div onClick={() => fileRef.current?.click()}
                 style={{ borderRadius: 12, border: '3px dashed var(--border)', aspectRatio: '3/4', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'pointer', background: 'var(--bg3)', color: 'var(--textD)' }}
                 onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--blue)'}
@@ -200,6 +215,13 @@ EXAMINER NOTE: [One practical exam strategy tip — 2 sentences max]`
               )}
             </button>
           </div>
+        </div>
+      )}
+
+      {/* What happened to the photos just chosen */}
+      {(preparing || note) && (
+        <div role="status" style={{ marginTop: 12, fontSize: 13, fontWeight: 700, lineHeight: 1.5, color: preparing ? 'var(--textM)' : 'var(--amber)' }}>
+          {preparing ? 'Getting your photos ready…' : note}
         </div>
       )}
 
@@ -301,16 +323,17 @@ Student essay:
 """
 ${essay}
 """`
-      const res = await postFeedback({ messages: [{ role: 'user', content: prompt }] })
-      const data = await res.json()
-      const text = data.content?.[0]?.text || 'Could not generate feedback.'
+      const { ok, text } = await askForFeedback({ messages: [{ role: 'user', content: prompt }] })
       setFeedback(text)
-      const bandMatch = text.match(/BAND:\s*([A-Z0-9+]+)/)
-      const band = bandMatch?.[1] || 'B2'
-      const bandScore = band==='C2'?9:band==='C1'?7.5:band==='B2'?6:5
-      const row = { skill:'writing', test_id:selected.id, test_title:selected.title, band_score:bandScore, essay_text:essay, feedback:text }
-      await saveResult(row)
-      addResult(row)
+      // Only a real grade is kept. A refusal (daily limit, signed out...) is shown but never saved as a result.
+      if (ok) {
+        const bandMatch = text.match(/BAND:\s*([A-Z0-9+]+)/)
+        const band = bandMatch?.[1] || 'B2'
+        const bandScore = band==='C2'?9:band==='C1'?7.5:band==='B2'?6:5
+        const row = { skill:'writing', test_id:selected.id, test_title:selected.title, band_score:bandScore, essay_text:essay, feedback:text }
+        await saveResult(row)
+        addResult(row)
+      }
     } catch (e) { setFeedback('Error connecting to AI. Please try again.') }
     setLoadingAI(false)
   }

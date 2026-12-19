@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { readReply } from './feedbackReply'
 
 /**
  * POST to /api/feedback (edge function -> Gemini) with the signed-in
@@ -15,6 +16,16 @@ export async function postFeedback(body) {
     },
     body: JSON.stringify(body),
   })
+}
+
+/**
+ * Ask for feedback. Resolves to { ok, text } and never throws.
+ * ok is true only for a real grade; otherwise text is a sentence for the student
+ * (the daily limit, signed out, no connection...). Save a result only when ok is true,
+ * or a refusal would be stored as if it were a grade (see feedbackReply.js).
+ */
+export function askForFeedback(body) {
+  return readReply(() => postFeedback(body))
 }
 
 export async function getAIFeedback(messages) {

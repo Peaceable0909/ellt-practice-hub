@@ -27,7 +27,7 @@ export default function AiUse(props) {
       <P>These are the only places where your answers go to an AI service.</P>
 
       <H2>What is sent</H2>
-      <P>Only what is needed to give you feedback goes to Google: the question or topic, your answer (or the text of your spoken answer) and, if you add them, photos of your handwriting. Your name, your email address and your account number do not go to Google. The request passes through our own server first, which checks that you are signed in and keeps the AI key secret. Google handles what it receives under its own terms and privacy notice for the Gemini service, which say what Google does with it. We do not send it anywhere else.</P>
+      <P>Only what is needed to give you feedback goes to Google: the question or topic, your answer (or the text of your spoken answer) and, if you add them, photos of your handwriting. Your browser first redraws each photo smaller, which also drops the hidden details that phones put inside a photo, such as where it was taken. Your name, your email address and your account number do not go to Google. The request passes through our own server first, which checks that you are signed in and keeps the AI key secret. Google handles what it receives under its own terms and privacy notice for the Gemini service, which say what Google does with it. We do not send it anywhere else.</P>
 
       <H2>Who sees the feedback</H2>
       <P>You do. If you have a mentor, they can also see your written answers and the feedback, as the <A to="/privacy">privacy page</A> says.</P>

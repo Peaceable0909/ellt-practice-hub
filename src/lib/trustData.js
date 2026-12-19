@@ -119,6 +119,8 @@ export const STORAGE_ITEMS = [
  * When you ship something a student would notice, add a line at the top. Leave out work behind the scenes.
  */
 export const WHATS_NEW = [
+  { date: '2026-12-19', title: 'Handwriting photos now work with big phone pictures. They are made smaller before they are sent, and you can add up to 3 pages.' },
+  { date: '2026-12-19', title: 'Fixed: when the AI could not give feedback (for example after the daily limit), its message was saved as a result with a band that was not real. Now the message is shown and nothing is saved.' },
   { date: '2026-12-19', title: 'The light and dark switch now changes the first screen of the home page too.' },
   { date: '2026-12-19', title: 'ELLTPulse has its own address: elltpulse.com.' },
   { date: '2026-12-18', title: 'Three new units on the Learn path: Small words that matter (prepositions), Reading for meaning, and Can, must and should. There are now six units.' },
