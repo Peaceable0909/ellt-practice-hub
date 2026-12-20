@@ -3,7 +3,7 @@
 // any script runs), and writes robots.txt and sitemap.xml. Used by vite.config.js; `npm run build` is all it takes.
 //
 // What it writes into dist/:
-//   index.html, play.html, privacy.html, about.html ... one file per public page (src/lib/seo.js lists them). The host serves
+//   index.html, play.html, privacy.html, about.html, english-learning.html ... one file per public page (src/lib/seo.js lists them). The host serves
 //                 a file named about.html at /about, so the addresses stay without an ending.
 //   404.html      the page for addresses that do not exist (worker/router.js sends it with a real 404)
 //   app.html      the empty shell of the signed-in app, with "noindex" (worker/router.js sends it for /today, /learn and so on)
@@ -18,6 +18,7 @@ import { rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { PAGES, buildHead, buildRobots, buildSitemap, headHtml, siteOrigin } from '../src/lib/seo.js'
+import { TOPIC_PAGES } from '../src/lib/topics.js'
 
 const START = '<!--seo:start-->'
 const END = '<!--seo:end-->'
@@ -25,7 +26,11 @@ const NOT_FOUND = '/404'
 
 // The component each page is made of, to find its own script and stylesheet in the build
 const TRUST_FILE = 'src/components/trust/index.jsx'
-const SOURCE = { '/': 'src/components/Landing.jsx', '/play': 'src/components/game/Play.jsx', '/privacy': 'src/components/game/Privacy.jsx', [NOT_FOUND]: 'src/components/NotFound.jsx' }
+const SOURCE = {
+  '/': 'src/components/Landing.jsx', '/play': 'src/components/game/Play.jsx', '/privacy': 'src/components/game/Privacy.jsx', [NOT_FOUND]: 'src/components/NotFound.jsx',
+  // each study guide is its own component (src/lib/topics.js names the file)
+  ...Object.fromEntries(TOPIC_PAGES.map(t => [t.path, `src/components/topics/${t.file}.jsx`])),
+}
 const sourceOf = path => SOURCE[path] || TRUST_FILE
 
 /** The file a public page is written to: '/' is index.html, '/about' is about.html. */

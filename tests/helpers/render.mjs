@@ -57,3 +57,8 @@ export function visibleText(html) {
     .replace(/&#x27;|&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ').trim()
 }
+
+/** The module itself, for a test that reads what a component exports (for example the text of a study guide). */
+export async function loadModule(file, env = {}) {
+  return load(file, env)
+}

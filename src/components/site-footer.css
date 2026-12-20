@@ -12,9 +12,9 @@
 .sf-btn:hover { text-decoration: underline; text-underline-offset: 4px; }
 .sf-btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
 .sf-note { margin: 22px 0 0; font-size: 12px; font-weight: 600; line-height: 1.6; color: var(--textM); }
-/* On a phone there is room for two columns, so Legal (the longest) takes the whole row and lays its links out in two */
+/* On a phone there is room for two columns, so the long ones (Guides and Legal, marked wide) take the whole row and lay their links out in two */
 @media (max-width: 519px) {
-  .sf-col:last-child { grid-column: 1 / -1; }
-  .sf-col:last-child .sf-list { columns: 2; column-gap: 18px; }
-  .sf-col:last-child li { break-inside: avoid; }
+  .sf-col--wide { grid-column: 1 / -1; }
+  .sf-col--wide .sf-list { columns: 2; column-gap: 18px; }
+  .sf-col--wide li { break-inside: avoid; }
 }

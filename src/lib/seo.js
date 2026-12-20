@@ -8,6 +8,7 @@
 // and the Worker answers any other unknown address with a real 404 (see docs/SEO.md).
 
 import { TRUST_PAGES } from './trust.js'
+import { TOPIC_PAGES, TOPICS_PUBLISHED } from './topics.js'
 
 export const SITE_NAME = 'ELLTPulse'
 
@@ -85,7 +86,7 @@ const TRUST_SEO = {
     description: 'Where ELLTPulse uses AI, what it sends, who sees the feedback and why you should treat it as a second opinion, not an examiner.',
   },
   '/disclaimer': {
-    schema: 'WebPage', title: 'Exam disclaimer | ELLTPulse',
+    modified: '2026-12-20', schema: 'WebPage', title: 'Exam disclaimer | ELLTPulse',
     description: 'ELLTPulse is an independent study tool, not an exam board. What your practice scores mean, where the questions come from, and who owns what.',
   },
   '/accessibility': {
@@ -94,10 +95,14 @@ const TRUST_SEO = {
   },
 }
 
+// The study guides (src/lib/topics.js gives their paths, names and text): articles, with their own heading and dates
+const TOPIC_SEO = TOPIC_PAGES.map(p => ({ ...p, schema: 'Article', published: TOPICS_PUBLISHED, modified: p.modified || TOPICS_PUBLISHED }))
+
 /** Every page search engines may list, in sitemap order. */
 export const PAGES = [
   HOME, PLAY, PRIVACY,
   ...TRUST_PAGES.map(p => ({ path: p.path, label: p.title, modified: MODIFIED, ...TRUST_SEO[p.path] })),
+  ...TOPIC_SEO,
 ]
 
 export const PUBLIC_PATHS = PAGES.map(p => p.path)
@@ -147,11 +152,11 @@ const ROBOTS_NONE = 'noindex, nofollow'
 
 const withoutBrand = title => title.replace(/\s*\|\s*ELLTPulse$/, '')
 
-function shareTags(origin, title, description, url) {
+function shareTags(origin, title, description, url, type = 'website') {
   const image = `${origin}${SHARE_IMAGE.path}`
   return {
     og: [
-      ['og:type', 'website'], ['og:site_name', SITE_NAME],
+      ['og:type', type], ['og:site_name', SITE_NAME],
       ['og:title', title], ['og:description', description],
       ...(url ? [['og:url', url]] : []),
       ['og:image', image], ['og:image:width', String(SHARE_IMAGE.width)], ['og:image:height', String(SHARE_IMAGE.height)], ['og:image:alt', SHARE_IMAGE.alt],
@@ -168,7 +173,16 @@ export function buildJsonLd(page, origin = DEFAULT_ORIGIN) {
   const url = canonicalUrl(origin, page.path)
   const org = { '@type': 'Organization', '@id': `${origin}/#organization`, name: SITE_NAME, url: `${origin}/`, logo: `${origin}${LOGO_PATH}` }
   const site = { '@type': 'WebSite', '@id': `${origin}/#website`, url: `${origin}/`, name: SITE_NAME, description: HOME.description, inLanguage: 'en', publisher: { '@id': org['@id'] } }
-  const webpage = { '@type': page.schema || 'WebPage', '@id': `${url}#webpage`, url, name: page.title, description: page.description, inLanguage: 'en', dateModified: page.modified }
+  const article = page.schema === 'Article'
+  const webpage = { '@type': page.schema || 'WebPage', '@id': `${url}#${article ? 'article' : 'webpage'}`, url, name: page.title, description: page.description, inLanguage: 'en', dateModified: page.modified }
+  if (article) {
+    // A guide is an article written and published by the site itself, so the site is the author: nobody is named who did not write it
+    const orgRef = { '@type': 'Organization', '@id': org['@id'], name: SITE_NAME, url: `${origin}/`, logo: org.logo }
+    Object.assign(webpage, {
+      headline: page.headline, mainEntityOfPage: { '@type': 'WebPage', '@id': url }, image: [`${origin}${SHARE_IMAGE.path}`],
+      datePublished: page.published, author: orgRef, publisher: orgRef,
+    })
+  }
   if (page.path === '/') {
     webpage.isPartOf = { '@id': site['@id'] }
     return { '@context': 'https://schema.org', '@graph': [org, site, webpage] }
@@ -195,7 +209,7 @@ export function buildHead(pathname, origin = DEFAULT_ORIGIN, { notFound = false 
   if (page) {
     const url = canonicalUrl(origin, page.path)
     const shareTitle = page.path === '/' ? page.title : withoutBrand(page.title)
-    return { title: page.title, description: page.description, robots: ROBOTS_INDEX, canonical: url, ...shareTags(origin, shareTitle, page.description, url), jsonLd: buildJsonLd(page, origin) }
+    return { title: page.title, description: page.description, robots: ROBOTS_INDEX, canonical: url, ...shareTags(origin, shareTitle, page.description, url, page.schema === 'Article' ? 'article' : 'website'), jsonLd: buildJsonLd(page, origin) }
   }
   const text = notFound ? NOT_FOUND_TEXT : SHELL_TEXT
   return { title: text.title, description: text.description, robots: ROBOTS_NONE, canonical: '', ...shareTags(origin, withoutBrand(text.title), text.description, ''), jsonLd: null }

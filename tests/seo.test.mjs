@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { TRUST_PAGES, TRUST_PATHS } from '../src/lib/trust.js'
+import { TOPIC_PAGES, TOPIC_PATHS, TOPICS_PUBLISHED } from '../src/lib/topics.js'
 import {
   APP_PATHS, DEFAULT_ORIGIN, NOT_FOUND_TEXT, PAGES, PRIVATE_PATHS, PUBLIC_PATHS, SHELL_TEXT,
   applyHead, buildHead, buildJsonLd, buildRobots, buildSitemap, canonicalUrl, cleanPath, headHtml, isAppPath, jsonLdText, pageFor, siteOrigin,
@@ -33,12 +34,19 @@ test('the site address is the real domain unless SITE_URL is a plain https addre
 // ── the list of public pages ──────────────────────────────────────────────────────────────────────
 
 test('every public page is in the list, once, in the order the sitemap uses', () => {
-  assert.deepEqual(PUBLIC_PATHS, ['/', '/play', '/privacy', ...TRUST_PATHS])
+  assert.deepEqual(PUBLIC_PATHS, ['/', '/play', '/privacy', ...TRUST_PATHS, ...TOPIC_PATHS])
   assert.equal(new Set(PUBLIC_PATHS).size, PUBLIC_PATHS.length)
   for (const p of TRUST_PAGES) {
     const page = pageFor(p.path)
     assert.ok(page && page.title && page.description, `${p.path} needs a title and a description in src/lib/seo.js`)
     assert.equal(page.label, p.title, `${p.path}: the breadcrumb says the same as the footer link`)
+  }
+  for (const t of TOPIC_PAGES) {
+    const page = pageFor(t.path)
+    assert.ok(page, `${t.path} (a study guide) is missing from the list of public pages`)
+    for (const key of ['title', 'description', 'label']) assert.equal(page[key], t[key], `${t.path}: ${key} in src/lib/seo.js differs from src/lib/topics.js`)
+    assert.equal(page.schema, 'Article', `${t.path}: a study guide is an Article`)
+    assert.equal(page.headline, t.headline); assert.equal(page.published, TOPICS_PUBLISHED)
   }
   assert.deepEqual(PAGES.map(p => p.path), PUBLIC_PATHS)
 })
@@ -56,7 +64,7 @@ test('titles and descriptions are the right length, different on every page, and
     assert.ok(!/\s{2,}|^\s|\s$/.test(p.title + p.description), `${p.path}: stray spaces`)
     assert.equal((p.title.match(/\|/g) || []).length <= 1, true, `${p.path}: more than one "|" in the title`)
     assert.ok(!/best|#1|guaranteed|official|certified|approved by|partner/i.test(p.title + p.description), `${p.path}: do not promise what the site cannot, or claim a connection to an exam board`)
-    assert.ok(['WebPage', 'AboutPage', 'ContactPage'].includes(p.schema), `${p.path}: unknown schema type ${p.schema}`)
+    assert.ok(['WebPage', 'AboutPage', 'ContactPage', 'Article'].includes(p.schema), `${p.path}: unknown schema type ${p.schema}`)
   }
   assert.notEqual(pageFor('/').title, SHELL_TEXT.title)
   assert.ok(![...titles].includes(NOT_FOUND_TEXT.title.toLowerCase()))
@@ -112,7 +120,7 @@ test('a public page is told to be indexed, and has its own canonical address, sh
     assert.match(h.robots, /^index, follow/)
     assert.ok(!/noindex|nofollow/.test(h.robots), `${p.path} would be hidden`)
     const og = Object.fromEntries(h.og), tw = Object.fromEntries(h.twitter)
-    assert.equal(og['og:url'], url); assert.equal(og['og:type'], 'website'); assert.equal(og['og:site_name'], 'ELLTPulse')
+    assert.equal(og['og:url'], url); assert.equal(og['og:type'], p.schema === 'Article' ? 'article' : 'website'); assert.equal(og['og:site_name'], 'ELLTPulse')
     assert.equal(og['og:description'], p.description); assert.ok(og['og:title'] && og['og:title'].length <= p.title.length)
     assert.equal(og['og:image'], `${ORIGIN}/og-image.jpg`); assert.equal(og['og:image:width'], '1200'); assert.equal(og['og:image:height'], '630'); assert.ok(og['og:image:alt'])
     assert.equal(tw['twitter:card'], 'summary_large_image'); assert.equal(tw['twitter:image'], og['og:image']); assert.equal(tw['twitter:title'], og['og:title'])
@@ -160,6 +168,17 @@ test('structured data says only what is true: a site, a page, a breadcrumb, and 
       const crumbs = ld['@graph'][1].itemListElement
       assert.deepEqual(crumbs.map(c => [c.position, c.name, c.item]), [[1, 'Home', `${ORIGIN}/`], [2, p.label, url]])
       assert.equal(page.breadcrumb['@id'], ld['@graph'][1]['@id'])
+    }
+    if (p.schema === 'Article') {
+      // A guide is an article that ELLTPulse itself wrote and published: the site is the author, and nobody else is named
+      assert.equal(page.headline, p.headline); assert.ok(page.headline.length <= 110, `${p.path}: the headline is too long for an article`)
+      assert.equal(page.datePublished, p.published); assert.ok(page.datePublished <= page.dateModified, `${p.path}: published after it changed`)
+      assert.equal(page.mainEntityOfPage['@id'], url)
+      assert.deepEqual(page.image, [`${ORIGIN}/og-image.jpg`])
+      for (const who of [page.author, page.publisher]) { assert.equal(who['@type'], 'Organization'); assert.equal(who.name, 'ELLTPulse'); assert.equal(who['@id'], `${ORIGIN}/#organization`) }
+      assert.ok(!/"Person"/.test(text), `${p.path}: no person is named as the author`)
+    } else {
+      assert.ok(!('headline' in page) && !('author' in page), `${p.path}: only the guides are articles`)
     }
   }
 })

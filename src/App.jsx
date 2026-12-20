@@ -19,8 +19,9 @@ import { pendingRows } from './lib/learn/pending'
 import { todayOnDevice } from './lib/daily5Days'
 import { showsLanding } from './lib/landing'
 import { canShowAtOnce } from './lib/boot'
-import { Landing, NotFound, Play, Privacy, TrustPage } from './lib/pages'
+import { Landing, NotFound, Play, Privacy, TrustPage, topicPages } from './lib/pages'
 import { TRUST_PATHS } from './lib/trust'
+import { TOPIC_PATHS } from './lib/topics'
 import { applyHead, buildHead, cleanPath, isAppPath, siteOrigin } from './lib/seo'
 import useLearnSync from './components/learn/useLearnSync'
 
@@ -31,9 +32,9 @@ const Mentor = lazy(() => import('./components/Mentor'))
 const LearnArea = lazy(() => import('./components/learn'))
 // The buddy editor loads when someone opens it; the picture itself is part of the app (the header shows it)
 const Profile = lazy(() => import('./components/Profile'))
-// The pages anyone can open without signing in (Landing, Play, Privacy, TrustPage, NotFound) are in src/lib/pages.js: they load on
-// their own, so they add nothing to the app itself, and signed-in students never download the home page.
-const PUBLIC_PAGES = ['/play', '/privacy', ...TRUST_PATHS]
+// The pages anyone can open without signing in (Landing, Play, Privacy, TrustPage, the study guides, NotFound) are in src/lib/pages.js: they
+// load on their own, so they add nothing to the app itself, and signed-in students never download the home page.
+const PUBLIC_PAGES = ['/play', '/privacy', ...TRUST_PATHS, ...TOPIC_PATHS]
 // The address the site is really at, for the canonical link (vite.config.js)
 const ORIGIN = siteOrigin(typeof __SITE_ORIGIN__ === 'string' ? __SITE_ORIGIN__ : '')
 
@@ -173,13 +174,16 @@ export default function App() {
 
   if (isPasswordRecovery) return <Auth isPasswordRecovery={true} />
 
-  // The public Daily 5, the privacy page and the information pages need no account. Someone who is already signed in has the Daily 5 on Today instead.
+  // The public Daily 5, the privacy page, the information pages and the study guides need no account. Someone who is already signed in has the Daily 5 on Today instead.
   if (isPublicPage) {
+    const Guide = topicPages[publicPath]
     const page = publicPath === '/privacy'
       ? <Privacy loggedIn={!!session} dark={dark} setDark={setDark} />
       : TRUST_PATHS.includes(publicPath)
         ? <TrustPage path={publicPath} loggedIn={!!session} dark={dark} setDark={setDark} />
-        : session ? <RedirectTo to="/today" /> : <Play loggedIn={false} dark={dark} setDark={setDark} />
+        : Guide
+          ? <Guide loggedIn={!!session} dark={dark} setDark={setDark} />
+          : session ? <RedirectTo to="/today" /> : <Play loggedIn={false} dark={dark} setDark={setDark} />
     return <Suspense fallback={<div style={{ minHeight:'100vh', background:'var(--bg)' }} />}>{page}</Suspense>
   }
 

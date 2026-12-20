@@ -138,7 +138,8 @@ function RollingExam() {
   return (
     <>
       <span className="lp-slot" aria-hidden="true"><span key={word} className="lp-slot-word">{word}</span></span>
-      <span className="lp-sr">exam</span>
+      {/* the space keeps the heading's text readable to a search engine ("IELTS exam", not "IELTSexam"); at the end of the line it takes no room */}
+      {' '}<span className="lp-sr">exam</span>
     </>
   )
 }

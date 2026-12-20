@@ -30,9 +30,41 @@ to find, read and trust, and keep everything private out of the way.
 | `/ai` | How we use AI | Where AI is used and how far to trust it |
 | `/disclaimer` | Exam disclaimer | Independent study tool, not an exam board |
 | `/accessibility` | Accessibility | What helps, what is still missing |
+| `/english-learning` | Learn English online: a simple study plan | Study guide: how to learn English on your own |
+| `/english-grammar-practice` | English grammar practice: rules and exercises | Study guide: the grammar mistakes that cost marks |
+| `/english-vocabulary-practice` | English vocabulary: learn words that stick | Study guide: remembering and using words |
+| `/english-reading-practice` | English reading practice: skim, scan, answer | Study guide: reading faster, True/False/Not Given |
+| `/english-listening-practice` | English listening practice: tips and exercises | Study guide: predicting, notes, answers that change |
+| `/english-writing-practice` | English writing practice: plan, write, improve | Study guide: a method for exam writing |
+| `/english-speaking-practice` | English speaking practice: speak clearly, alone | Study guide: practising speaking with no partner |
+| `/duolingo-english-test-practice` | Duolingo English Test practice guide | Exam guide: what the DET asks and how to prepare |
+| `/oxford-ellt-practice` | Oxford ELLT practice: format and how to prepare | Exam guide: the four parts of the ELLT |
 
 The full list, with the description of each, is `PAGES` in `src/lib/seo.js`. The sitemap, the title and description, the structured data
 and the breadcrumb all come from that one list.
+
+## The study guides
+
+Nine long, original pages, one for each skill and one for each exam the site helps with. They are what a person searching for
+"English grammar practice" or "Oxford ELLT practice" should find: real teaching on the page, a short exercise they can try straight away, and
+two buttons into the site (create an account, try the Daily 5).
+
+- **What each guide has.** A lead paragraph, a "The short version" card, an "In this guide" contents list, four to nine sections (tables, worked examples, mistakes with the fix),
+  an exercise whose answers stay hidden until the reader presses **Show the answer** (each answer has a reason), a **Practise on ELLTPulse** box that says
+  only what the site really offers, three or four related guides ("Keep going"), "By ELLTPulse · Last updated" and a closing note that the site is independent,
+  not connected to any exam board, and that the guide was written with the help of AI and has not been checked by a teacher yet. None of this is invented: no ratings,
+  no reviews, no named author.
+- **Where they live.** The list (addresses, titles, descriptions, headings) is `TOPIC_PAGES` in `src/lib/topics.js`. Each guide's text is its own file in
+  `src/components/topics/` (`Grammar.jsx`, `Reading.jsx` …); `TopicPage.jsx` draws them all, so they look and behave the same.
+  The guides load only when somebody opens one, like the other public pages. They are **articles** in the structured data
+  (headline, `datePublished`, `dateModified`, the share picture, ELLTPulse as publisher) with a breadcrumb.
+- **Facts about exams.** The IELTS numbers and the Duolingo English Test facts are pinned by `tests/topics.test.mjs`. The Oxford ELLT facts come from the
+  test provider's own pages, which were read on **19 December 2026**, and the guide says so and tells the reader to check before booking. Exams change.
+  If you update them, read the provider's page again, change the date in the guide and in the test, and do not add a price.
+- **No ads.** Nothing from the ad programmes loads on a guide. `AD_PAGE_PREFIXES` in `src/lib/adsense.js` holds only `/library`, and a test keeps the guides off it.
+  If you ever want ads on guides, change that list, and the tests that pin it, on purpose.
+- **No copying.** The guides are written for this site. They do not use text from any exam book or website, and a test fails if two guides share long runs of words.
+  They name the providers' own sites only where a reader needs them (a few allowed hosts, checked by a test).
 
 ## The private pages (kept out)
 
@@ -55,6 +87,7 @@ and the breadcrumb all come from that one list.
 | The list of pages | `src/lib/seo.js` | Title, description, label, "last changed" date and schema type of each public page; `buildHead`, `headHtml`, `applyHead`, `buildJsonLd`, `buildSitemap`, `buildRobots`; the app's addresses (`APP_PATHS`) |
 | The build step | `scripts/prerender.mjs`, used by `vite.config.js` | After Vite builds the app, builds `src/entry-server.jsx` for Node, draws each public page to HTML, writes it into the built `index.html` (head between the `<!--seo:start-->` and `<!--seo:end-->` markers, content into `#root`), adds the page's own stylesheet and script preloads, and writes `robots.txt` and `sitemap.xml`. If any step fails the build fails, so a half-written site is never deployed |
 | The files | `dist/index.html`, `dist/play.html`, `dist/about.html` … | One file per public page. The host serves `about.html` at `/about` (no ending), so addresses stay clean. `dist/404.html` is the "not found" page, `dist/app.html` is the empty shell of the signed-in app |
+| The guides | `src/lib/topics.js`, `src/components/topics/`, `src/lib/inline.js` | The list of guides, each guide's text, and the template that draws them. The footer's **Guides** column, the routes, the build's list of sources and the sitemap all read the list, so a guide cannot be half added (a test checks) |
 | The Worker | `worker/router.js`, `wrangler.jsonc` (`not_found_handling: "none"`) | A real file is served straight from the static files. Anything else reaches the Worker: the app's addresses get `app.html` (200, noindex); a public address typed in capitals is redirected; every other address gets `404.html` with the status 404 |
 | Taking over | `src/main.jsx`, `src/lib/pages.js`, `src/lib/lazyPage.js`, `src/lib/boot.js` | The app loads the page's script, then replaces the ready-made copy with the same page in one step. A reader who had scrolled keeps their place. Signed-in browsers (and sign-in links) skip the ready-made copy and go through the loading screen as before |
 | The head follows the address | `src/App.jsx` (`applyHead`) | When the app moves from one page to another without loading a new document, the title, description, canonical link, share tags, robots tag and structured data follow |
@@ -116,6 +149,23 @@ appearing under "Excluded by noindex tag" is correct. Do not worry about `/app` 
 When the content of a page changes in a way a reader would notice, change its `modified` date in `src/lib/seo.js`: that is the date the sitemap
 reports. The pages that print "Last updated" must have the same date (a test checks).
 
+## Adding a study guide
+
+1. **The list.** Add an entry to `TOPIC_PAGES` in `src/lib/topics.js`: `path` (what a person would search for, and never starting with an app word such as
+   `/learn`, `/practice` or `/det`), `file`, `label`, `group` (`skills` or `exams`), `title` (60 characters at most, ending ` | ELLTPulse`), `description` (80 to 160),
+   and `headline` (the page's own heading, different from the title). Write each for people and different from every other guide.
+2. **The text.** Copy a short guide in `src/components/topics/` and keep its shape: `export const CONTENT = { path, h1, lead, short, sections, exercise, practise, related }`
+   (`h1` is the registry's `headline`; each section is `{ h2, blocks }`) and a default component that returns `<TopicPage content={CONTENT} {...props} />`. Text can use `**bold**` and `[words](/an-address)` and nothing else. Start every section with a sentence.
+3. **The wiring.** One line in `topicPages` in `src/lib/pages.js` (loads the guide), and the import and one entry in `GUIDES` in `src/entry-server.jsx` (draws it for the build).
+   The routes (`src/App.jsx`), the build's list (`scripts/prerender.mjs`), the footer's **Guides** column and the sitemap read the list in step 1 by themselves.
+4. **`npm test`.** `tests/topics.test.mjs` fails with a plain sentence if anything is missing (wiring, a section that starts with a table, an exercise whose answers are
+   mostly one letter, two guides sharing text, American spelling, a dash where a comma belongs, a promise of a score, a price, an outside link that is not on the allowed list) and
+   `tests/seo-build.test.mjs` builds the site and checks the result.
+5. **Tell people.** Add a line to `WHATS_NEW` in `src/lib/trustData.js`. When you change a guide later, give its entry in `TOPIC_PAGES` a `modified: 'YYYY-MM-DD'`.
+
+Facts about an exam are checked against the provider's own pages, and the guide says when. Do not copy text or questions from a book or a website, and do not write a
+price, a pass mark you have not read, or "official".
+
 ## If something goes wrong
 
 - **A page is blank or the build fails after this change.** The build stops (red check) before deploying, so the live site stays as it was.
@@ -129,11 +179,32 @@ reports. The pages that print "Last updated" must have the same date (a test che
 | File | What it checks |
 | --- | --- |
 | `tests/seo.test.mjs` | The page list (lengths, no duplicates, dates), the head and structured data, safe writing of tags, `applyHead`, the start-up rules for a ready-made page |
+| `tests/topics.test.mjs` | The study guides: the list and its wiring (nothing half added), the shape and wording of each guide's text (sections, exercise, spelling, no promises or prices), no ads, no copied text between guides, the drawn page (one heading, contents links, answers, outside links), and the facts that must match the app and the exams |
 | `tests/seo-build.test.mjs` | Builds the real site, twice, and checks: content in the HTML, one title/description/canonical per page, no accidental noindex, share tags, headings, alt text, every internal link and anchor, structured data, the app shell and 404 page, sitemap and robots, and the Worker's answer for every kind of address |
 | `tests/worker.test.mjs` | The Worker's routing: files, the app shell, real 404s, redirects, only-GET, the Vercel and `_headers` rules |
 | `tests/sponsor.test.mjs`, `tests/trust.test.mjs` | `robots.txt` and `sitemap.xml` text, and that no public page is taken for part of the app |
 
-## Report for this stage
+## Things to decide (the owner's, not the code's)
+
+- **Practice material that belongs to the exam providers.** Some practice sets are not written for this site. They were added earlier and carry material from the
+  exam providers and their books. In `src/data/listening.js`: 16 sets labelled "Cambridge IELTS 17" (their recordings are in `public/audio`, about 42 MB in all, and anyone
+  can download them from the site), 7 labelled "IELTS Academic", and six Oxford ELLT sample tests whose recordings play from oxfordellt.com. Three reading passages are labelled
+  "IELTS Academic", and some writing prompts "IELTS Official Sample" or "IELTS Academic" (a label does not say whether the words are the exam's own, so each needs a look).
+  The material that is the exam providers' belongs to them, and the site has no licence for it.
+  The exam disclaimer now says so, instead of calling everything "not official papers", and a test keeps it saying so while those labels exist.
+  **The safe course is to replace it before the site is promoted and before ads are switched on:** with material written for the site, with openly licensed material
+  (`content-sources/`, for example the public-domain VOA texts), or with links to the providers' own free sample tests (the Oxford ELLT guide already links to Oxford's).
+  Nothing was removed without you deciding. The new study guides and their exercises do not use any of it.
+- **Duolingo's sample questions.** The Duolingo English Test practice uses questions, audio and photos from Duolingo's published sample questions booklet, credited on the
+  disclaimer (© Duolingo, Inc.). Duolingo publishes it for test preparation, but its terms may not cover a site that earns money from ads. Read Duolingo's terms, or ask them,
+  before ads are switched on.
+- **A public contact address** (`VITE_CONTACT_EMAIL`, `docs/TRUST.md`). Until one is set the contact page says so. The study guides ask people to "tell us" about mistakes there.
+- **A teacher's read.** Each guide says it was written with the help of AI and has not been checked by a teacher yet. If a teacher reads them, take that sentence out of
+  `TopicPage.jsx` (a test pins it today) and give the guide a new `modified` date.
+
+## Report
+
+### Stage 1: foundation (live)
 
 **What existed before.** `robots.txt` (blocked the app's addresses by name), a sitemap that only existed when `SITE_URL` was set as a build
 variable (it never took effect on Cloudflare, so there was none), one generic title and description for every page, a canonical link and `og:url`
@@ -145,7 +216,23 @@ and "200 OK". Nothing was in the HTML a crawler downloads except an empty `<div 
 (breadcrumb), `src/components/trust/*` and `Play.jsx`/`Privacy.jsx` (titles now come from the list), `worker/router.js`, `wrangler.jsonc`, `vercel.json`,
 `public/_headers`, the tests above, this file.
 
-**Still to do by hand.** The Search Console steps and the two Cloudflare settings above.
+**Result.** Checked against the live site after it went out: every public page answers 200 with its own title, description and canonical in the HTML, an unknown address
+answers a real 404, and the signed-in app's addresses answer with `X-Robots-Tag: noindex, nofollow`.
 
-**Not done yet (later stages).** The topic pages (grammar, vocabulary, reading, listening, writing, speaking, the DET and the ELLT, English learning),
-the Learning Library with its admin screen, and its own articles' structured data. Nothing on the site claims to be indexed, ranked or rated.
+### Stage 2: the nine study guides
+
+**Added.** `src/lib/topics.js` (the list), `src/lib/inline.js`, `src/components/topics/` (the template, its styles and nine guides), `tests/topics.test.mjs`.
+**Changed.** `src/lib/seo.js` (guides are articles; `og:type` is `article` for them), `src/lib/pages.js`, `src/lib/boot.js`, `src/entry-server.jsx`, `scripts/prerender.mjs`,
+`src/App.jsx`, `src/lib/trustData.js` (the footer's Guides column and a "What's new" line), `src/components/SiteFooter.jsx` and its styles, the exam disclaimer (it now
+admits the exam-provider material, see "Things to decide"), the tests that list pages, and the home page's heading (its hidden word "exam" now has a space before it, so the heading
+reads "Practise English for your IELTS exam" to a search engine).
+
+**Checked.** `npm test` (builds the site twice and checks every page); each guide drawn in a real browser at 320, 360, 390, 768 and 1280 pixels wide, light and dark, with
+no sideways scrolling and no errors in the console.
+
+**Not claimed.** Nothing says a guide is indexed, ranked or rated. Whether Google lists the guides, and when, is up to Google: check **Pages** in Search Console after a few days.
+
+### Not done yet
+
+The Learning Library (a searchable list of articles you can publish, edit and unpublish from the admin screen, each with its own address and structured data), and the
+Search Console and Cloudflare steps above, which only you can do.
