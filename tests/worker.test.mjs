@@ -222,7 +222,7 @@ test('wrangler.jsonc keeps the settings the Worker depends on', () => {
   assert.ok(cfg.compatibility_date >= '2025-04-01', 'process.env is filled from the Worker settings from this date')
   assert.equal(cfg.assets.directory, './dist')
   assert.equal(cfg.assets.not_found_handling, 'none', 'an address that is not a file must reach the Worker, which answers the app\'s addresses with the shell and the rest with a real 404')
-  assert.deepEqual(cfg.assets.run_worker_first, ['/api/*'])
+  assert.deepEqual(cfg.assets.run_worker_first, ['/api/*', '/library', '/library/*', '/sitemap.xml'], 'the API, and the pages that are drawn from the database for each visit')
   assert.equal(cfg.assets.binding, 'ASSETS')
   assert.equal(cfg.keep_vars, true, 'settings added in the dashboard must survive a deploy')
   assert.ok(!('vars' in cfg), 'variables and secrets live in the dashboard, never in the repo')

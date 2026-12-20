@@ -9,6 +9,7 @@
 
 import { TRUST_PAGES } from './trust.js'
 import { TOPIC_PAGES, TOPICS_PUBLISHED } from './topics.js'
+import { LIBRARY_PATH, categoryLabel, isoDay, newestDay } from './libraryCore.js'
 
 export const SITE_NAME = 'ELLTPulse'
 
@@ -98,11 +99,22 @@ const TRUST_SEO = {
 // The study guides (src/lib/topics.js gives their paths, names and text): articles, with their own heading and dates
 const TOPIC_SEO = TOPIC_PAGES.map(p => ({ ...p, schema: 'Article', published: TOPICS_PUBLISHED, modified: p.modified || TOPICS_PUBLISHED }))
 
+// The Learning Library (docs/LIBRARY.md). Its articles live in the database, so the list changes without a new build: the Worker
+// (worker/library.js) draws this page and every article page for each visit and adds them to the sitemap. `dynamic` says so. The
+// file the build writes for it (library.html) is only what is shown while the database cannot be reached, and it says "noindex".
+// The articles themselves are not in this list; buildArticleHead (below) gives each its own head.
+const LIBRARY = {
+  path: LIBRARY_PATH, label: 'Library', schema: 'CollectionPage', dynamic: true, modified: '2026-12-20',
+  title: 'Learning Library: English study articles | ELLTPulse',
+  description: 'Free articles on English grammar, vocabulary, reading, listening, writing and speaking, and on getting ready for your exam. Search by topic.',
+}
+
 /** Every page search engines may list, in sitemap order. */
 export const PAGES = [
   HOME, PLAY, PRIVACY,
   ...TRUST_PAGES.map(p => ({ path: p.path, label: p.title, modified: MODIFIED, ...TRUST_SEO[p.path] })),
   ...TOPIC_SEO,
+  LIBRARY,
 ]
 
 export const PUBLIC_PATHS = PAGES.map(p => p.path)
@@ -181,18 +193,18 @@ export function buildJsonLd(page, origin = DEFAULT_ORIGIN) {
     Object.assign(webpage, {
       headline: page.headline, mainEntityOfPage: { '@type': 'WebPage', '@id': url }, image: [`${origin}${SHARE_IMAGE.path}`],
       datePublished: page.published, author: orgRef, publisher: orgRef,
+      ...(page.section ? { articleSection: page.section } : {}), ...(page.wordCount ? { wordCount: page.wordCount } : {}),
     })
   }
   if (page.path === '/') {
     webpage.isPartOf = { '@id': site['@id'] }
     return { '@context': 'https://schema.org', '@graph': [org, site, webpage] }
   }
+  // Home, then the pages above this one (an article of the library has "Library"), then this page
+  const trail = [{ name: HOME.label, item: `${origin}/` }, ...(page.trail || []).map(t => ({ name: t.label, item: canonicalUrl(origin, t.path) })), { name: page.label, item: url }]
   const crumbs = {
     '@type': 'BreadcrumbList', '@id': `${url}#breadcrumb`,
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: HOME.label, item: `${origin}/` },
-      { '@type': 'ListItem', position: 2, name: page.label, item: url },
-    ],
+    itemListElement: trail.map((t, i) => ({ '@type': 'ListItem', position: i + 1, ...t })),
   }
   webpage.isPartOf = { '@type': 'WebSite', '@id': site['@id'], url: `${origin}/`, name: SITE_NAME }
   webpage.breadcrumb = { '@id': crumbs['@id'] }
@@ -203,16 +215,47 @@ export function buildJsonLd(page, origin = DEFAULT_ORIGIN) {
  * Everything the <head> of a page says, as plain data: { title, description, robots, canonical, og, twitter, jsonLd }.
  * A public page gets its own text, canonical address and structured data. Anything else (the signed-in app, a page that
  * does not exist) is told "noindex", has no canonical address and no structured data. `notFound` picks the 404 wording.
+ * A page whose content comes from the database (`dynamic`: the library's index) is only listed when `listed` says there is
+ * something on it; the file the build writes for it is the empty one, so it is not.
  */
-export function buildHead(pathname, origin = DEFAULT_ORIGIN, { notFound = false } = {}) {
+export function buildHead(pathname, origin = DEFAULT_ORIGIN, { notFound = false, listed = false, modified = '' } = {}) {
   const page = notFound ? null : pageFor(pathname)
   if (page) {
     const url = canonicalUrl(origin, page.path)
     const shareTitle = page.path === '/' ? page.title : withoutBrand(page.title)
-    return { title: page.title, description: page.description, robots: ROBOTS_INDEX, canonical: url, ...shareTags(origin, shareTitle, page.description, url, page.schema === 'Article' ? 'article' : 'website'), jsonLd: buildJsonLd(page, origin) }
+    const robots = page.dynamic && !listed ? ROBOTS_NONE : ROBOTS_INDEX
+    return { title: page.title, description: page.description, robots, canonical: url, ...shareTags(origin, shareTitle, page.description, url, page.schema === 'Article' ? 'article' : 'website'), jsonLd: buildJsonLd(modified ? { ...page, modified } : page, origin) }
   }
   const text = notFound ? NOT_FOUND_TEXT : SHELL_TEXT
   return { title: text.title, description: text.description, robots: ROBOTS_NONE, canonical: '', ...shareTags(origin, withoutBrand(text.title), text.description, ''), jsonLd: null }
+}
+
+/**
+ * The head of /library: listed by search engines only when there is at least one published article. `updated` is the day the newest
+ * article changed (newestDay), so the page's "modified" date follows what is on it.
+ */
+export function buildLibraryHead(origin = DEFAULT_ORIGIN, { count = 0, updated = '' } = {}) {
+  return buildHead(LIBRARY_PATH, origin, { listed: count > 0, modified: updated })
+}
+
+/**
+ * The head of one library article (from its public fields: slug, title, description, category, words, published, updated).
+ * The title carries the site's name when that still fits in a search result. The structured data names the site as the
+ * publisher and the author, as it does for the study guides: nobody is named who did not write the article.
+ */
+export function buildArticleHead(article, origin = DEFAULT_ORIGIN) {
+  const path = `${LIBRARY_PATH}/${article.slug}`
+  const url = canonicalUrl(origin, path)
+  const published = isoDay(article.published ?? article.published_at)
+  const updated = isoDay(article.updated ?? article.updated_at) || published
+  const branded = `${article.title} | ${SITE_NAME}`
+  const title = branded.length <= 65 ? branded : article.title
+  const page = {
+    path, label: article.title, title, headline: article.title, description: article.description, schema: 'Article',
+    published: published || updated, modified: updated, trail: [{ label: LIBRARY.label, path: LIBRARY_PATH }],
+    section: categoryLabel(article.category) || undefined, wordCount: Number(article.words ?? article.word_count) || undefined,
+  }
+  return { title, description: article.description, robots: ROBOTS_INDEX, canonical: url, ...shareTags(origin, article.title, article.description, url, 'article'), jsonLd: buildJsonLd(page, origin) }
 }
 
 const escapeAttr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -283,9 +326,22 @@ export function buildRobots(origin = '') {
   return `${lines.join('\n')}\n`
 }
 
-/** The sitemap.xml text: one line for each public page, with the day it last changed. Empty without an address (a sitemap needs full ones). */
+/**
+ * The sitemap.xml text: one line for each public page, with the day it last changed. Empty without an address (a sitemap needs full ones).
+ * The pages that come from the database (`dynamic`) are not in the file the build writes: the Worker adds them (see libraryPages).
+ */
 export function buildSitemap(origin = '', pages = PAGES) {
   if (!origin) return ''
-  const urls = pages.map(p => `  <url><loc>${escapeXml(canonicalUrl(origin, p.path))}</loc>${p.modified ? `<lastmod>${p.modified}</lastmod>` : ''}</url>`)
+  const urls = pages.filter(p => !p.dynamic).map(p => `  <url><loc>${escapeXml(canonicalUrl(origin, p.path))}</loc>${p.modified ? `<lastmod>${p.modified}</lastmod>` : ''}</url>`)
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`
+}
+
+/**
+ * The sitemap lines for the library: its index page and each published article, with the day it last changed. Nothing when there is
+ * no article yet (an empty library is not worth a visit from a search engine). `articles` are summaries (see summary() in library.js).
+ */
+export function libraryPages(articles) {
+  if (!articles.length) return []
+  const day = a => a.updated || a.published || ''
+  return [{ path: LIBRARY_PATH, modified: newestDay(articles) }, ...articles.map(a => ({ path: `${LIBRARY_PATH}/${a.slug}`, modified: day(a) }))]
 }

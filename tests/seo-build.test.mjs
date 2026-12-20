@@ -72,7 +72,9 @@ test('each page has one title, one description, one canonical address, and says 
     assert.deepEqual(tagsOf(head(html), 'link').filter(l => l.rel === 'canonical').map(l => l.href), [url], `${p.path}: canonical`)
     const robots = metaContent(html, 'robots')
     assert.equal(robots.length, 1, `${p.path}: one robots tag`)
-    assert.ok(!/noindex|nofollow|none/i.test(robots[0]), `${p.path}: robots says "${robots[0]}"`)
+    // the library's file is the empty one (what is shown while the database cannot be reached): the Worker lists the real pages
+    if (p.dynamic) assert.match(robots[0], /^noindex/, `${p.path}: the empty library must not be listed`)
+    else assert.ok(!/noindex|nofollow|none/i.test(robots[0]), `${p.path}: robots says "${robots[0]}"`)
     assert.ok(!titles.has(p.title) && !descriptions.has(p.description), `${p.path}: duplicate`)
     titles.add(p.title); descriptions.add(p.description)
     // the head is exactly what the list in src/lib/seo.js says (the build did not change or skip anything)
@@ -224,7 +226,9 @@ test('sitemap.xml lists every public page once, with real addresses and dates, a
   const xml = file(OUT, 'sitemap.xml')
   const entries = [...xml.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>([^<]+)<\/lastmod>)?<\/url>/g)].map(m => ({ loc: m[1], lastmod: m[2] }))
   assert.equal((xml.match(/<url>/g) || []).length, entries.length, 'every entry has the expected shape')
-  assert.deepEqual(entries.map(e => e.loc), PAGES.map(p => (p.path === '/' ? `${DEFAULT_ORIGIN}/` : `${DEFAULT_ORIGIN}${p.path}`)))
+  // the library's pages come from the database, so the Worker adds them (tests/library-worker.test.mjs); the file lists the fixed pages
+  assert.deepEqual(entries.map(e => e.loc), PAGES.filter(p => !p.dynamic).map(p => (p.path === '/' ? `${DEFAULT_ORIGIN}/` : `${DEFAULT_ORIGIN}${p.path}`)))
+  assert.ok(!xml.includes('/library'), 'the empty library is not listed')
   assert.equal(new Set(entries.map(e => e.loc)).size, entries.length, 'duplicate address')
   const today = new Date().toISOString().slice(0, 10)
   for (const e of entries) {

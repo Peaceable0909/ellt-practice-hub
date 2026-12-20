@@ -10,23 +10,32 @@ import { consumeTakeOver } from '../../lib/boot'
 
 /**
  * "Home / About": where this page sits, for people and for search engines (the structured data in src/lib/seo.js says the same).
- * The home page and addresses that are not public pages have none.
+ * The home page and addresses that are not public pages have none. `trail` says it outright, for a page that is not in the list of
+ * public pages (an article of the library): the places above it, then the page itself: [{ label, to }, { label }].
  */
-function Breadcrumb({ pathname }) {
-  const page = pageFor(pathname)
-  if (!page || page.path === '/') return null
+function Breadcrumb({ pathname, trail }) {
+  let steps = trail
+  if (!steps) {
+    const page = pageFor(pathname)
+    if (!page || page.path === '/') return null
+    steps = [{ label: page.label }]
+  }
   return (
     <nav aria-label="Breadcrumb" style={{ marginBottom: 12 }}>
       <ol style={{ listStyle: 'none', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, margin: 0, padding: 0, fontSize: 13, fontWeight: 700, color: 'var(--textM)' }}>
         <li><Link to="/" style={{ color: 'var(--blueT)', fontWeight: 800 }}>Home</Link></li>
-        <li aria-hidden="true">/</li>
-        <li aria-current="page">{page.label}</li>
+        {steps.map((step, i) => [
+          <li key={`${i}-sep`} aria-hidden="true">/</li>,
+          step.to
+            ? <li key={i}><Link to={step.to} style={{ color: 'var(--blueT)', fontWeight: 800 }}>{step.label}</Link></li>
+            : <li key={i} aria-current="page">{step.label}</li>,
+        ])}
       </ol>
     </nav>
   )
 }
 
-export default function PublicShell({ children, loggedIn = false, dark, setDark, width = 560 }) {
+export default function PublicShell({ children, loggedIn = false, dark, setDark, width = 560, trail }) {
   const { hash, pathname } = useLocation()
 
   // A link such as /privacy#sponsors scrolls to its heading; any other visit starts at the top. The page counts too:
@@ -60,7 +69,7 @@ export default function PublicShell({ children, loggedIn = false, dark, setDark,
         </div>
       </header>
 
-      <main style={{ maxWidth: width, margin: '0 auto', padding: '22px 16px 28px' }}><Breadcrumb pathname={pathname} />{children}</main>
+      <main style={{ maxWidth: width, margin: '0 auto', padding: '22px 16px 28px' }}><Breadcrumb pathname={pathname} trail={trail} />{children}</main>
 
       <footer style={{ maxWidth: width, margin: '0 auto', padding: '8px 16px 40px' }}>
         <SiteFooter loggedIn={loggedIn} />

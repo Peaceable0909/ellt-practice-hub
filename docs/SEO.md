@@ -11,6 +11,8 @@ to find, read and trust, and keep everything private out of the way.
 - `sitemap.xml` and `robots.txt` are made by every build. They use the real address of the site, `https://elltpulse.com`.
 - The signed-in app (Today, Learn, Practice and the rest) and the "page not found" page say **noindex**. An address that does not exist now
   answers with a real **404**, not the app with a "200 OK".
+- The **Learning Library** (`/library`, and one address for each article) is the one part that is drawn for each visit, because mentors publish articles without a new build:
+  the pages are complete HTML like every other page, and every published article is added to `sitemap.xml` at once (see [docs/LIBRARY.md](LIBRARY.md)).
 - Tests build the site and check all of this (`npm test`).
 - **You** only need to do the Search Console steps below (about ten minutes, once) and, if you like, the two Cloudflare settings.
 
@@ -39,9 +41,11 @@ to find, read and trust, and keep everything private out of the way.
 | `/english-speaking-practice` | English speaking practice: speak clearly, alone | Study guide: practising speaking with no partner |
 | `/duolingo-english-test-practice` | Duolingo English Test practice guide | Exam guide: what the DET asks and how to prepare |
 | `/oxford-ellt-practice` | Oxford ELLT practice: format and how to prepare | Exam guide: the four parts of the ELLT |
+| `/library` | Learning Library: English study articles | The articles mentors publish, with search. **Listed by search engines only when at least one article is published** (until then it says `noindex`). Not in the file sitemap: the Worker adds it, and each `/library/<address>` article, when there is something to list |
 
 The full list, with the description of each, is `PAGES` in `src/lib/seo.js`. The sitemap, the title and description, the structured data
-and the breadcrumb all come from that one list.
+and the breadcrumb all come from that one list. `/library` is in it marked `dynamic` (its content and its listing change without a build); the articles are not,
+because they live in the database: `buildArticleHead` and `libraryPages` in the same file write their head and their sitemap lines.
 
 ## The study guides
 
@@ -88,7 +92,8 @@ two buttons into the site (create an account, try the Daily 5).
 | The build step | `scripts/prerender.mjs`, used by `vite.config.js` | After Vite builds the app, builds `src/entry-server.jsx` for Node, draws each public page to HTML, writes it into the built `index.html` (head between the `<!--seo:start-->` and `<!--seo:end-->` markers, content into `#root`), adds the page's own stylesheet and script preloads, and writes `robots.txt` and `sitemap.xml`. If any step fails the build fails, so a half-written site is never deployed |
 | The files | `dist/index.html`, `dist/play.html`, `dist/about.html` … | One file per public page. The host serves `about.html` at `/about` (no ending), so addresses stay clean. `dist/404.html` is the "not found" page, `dist/app.html` is the empty shell of the signed-in app |
 | The guides | `src/lib/topics.js`, `src/components/topics/`, `src/lib/inline.js` | The list of guides, each guide's text, and the template that draws them. The footer's **Guides** column, the routes, the build's list of sources and the sitemap all read the list, so a guide cannot be half added (a test checks) |
-| The Worker | `worker/router.js`, `wrangler.jsonc` (`not_found_handling: "none"`) | A real file is served straight from the static files. Anything else reaches the Worker: the app's addresses get `app.html` (200, noindex); a public address typed in capitals is redirected; every other address gets `404.html` with the status 404 |
+| The Worker | `worker/router.js`, `wrangler.jsonc` (`not_found_handling: "none"`) | A real file is served straight from the static files. Anything else reaches the Worker: the app's addresses get `app.html` (200, noindex); a public address typed in capitals is redirected; every other address gets `404.html` with the status 404 `/library`, `/library/*` and `/sitemap.xml` always reach the Worker first (`run_worker_first`), which draws the library pages from the database, or hands back the plain file or a 404 (`worker/library.js`) |
+| The library | `worker/library.js`, `api/library.js`, `src/lib/library*.js`, `src/components/library/`, `scripts/prerender.mjs` | The build writes two templates (`dist/library.tpl`, `dist/library-article.tpl`) and the empty-library page (`dist/library.html`, `noindex`). For each visit the Worker reads what is published, fills the template, writes the page's own head and data, and the app takes over from that data. Details, limits and the owner's steps: [docs/LIBRARY.md](LIBRARY.md) |
 | Taking over | `src/main.jsx`, `src/lib/pages.js`, `src/lib/lazyPage.js`, `src/lib/boot.js` | The app loads the page's script, then replaces the ready-made copy with the same page in one step. A reader who had scrolled keeps their place. Signed-in browsers (and sign-in links) skip the ready-made copy and go through the loading screen as before |
 | The head follows the address | `src/App.jsx` (`applyHead`) | When the app moves from one page to another without loading a new document, the title, description, canonical link, share tags, robots tag and structured data follow |
 | Early script | `index.html` (inline, first thing in `<body>`) | Sets the dark or light theme before anything is drawn (no white flash) and marks the page when a sign-in is stored |
@@ -181,6 +186,7 @@ price, a pass mark you have not read, or "official".
 | `tests/seo.test.mjs` | The page list (lengths, no duplicates, dates), the head and structured data, safe writing of tags, `applyHead`, the start-up rules for a ready-made page |
 | `tests/topics.test.mjs` | The study guides: the list and its wiring (nothing half added), the shape and wording of each guide's text (sections, exercise, spelling, no promises or prices), no ads, no copied text between guides, the drawn page (one heading, contents links, answers, outside links), and the facts that must match the app and the exams |
 | `tests/seo-build.test.mjs` | Builds the real site, twice, and checks: content in the HTML, one title/description/canonical per page, no accidental noindex, share tags, headings, alt text, every internal link and anchor, structured data, the app shell and 404 page, sitemap and robots, and the Worker's answer for every kind of address |
+| `tests/library.test.mjs`, `tests/library-api.test.mjs`, `tests/library-pages.test.mjs`, `tests/library-client.test.mjs` | The Learning Library: the body format, publishing rules and escaping; the API against a stand-in database; the build's templates and the real Worker's answer to every kind of address (index, article, hostile text, 404, redirects, 503, missing table, missing settings, the sitemap), and that the Worker's page and the app's page are identical; the browser helpers |
 | `tests/worker.test.mjs` | The Worker's routing: files, the app shell, real 404s, redirects, only-GET, the Vercel and `_headers` rules |
 | `tests/sponsor.test.mjs`, `tests/trust.test.mjs` | `robots.txt` and `sitemap.xml` text, and that no public page is taken for part of the app |
 
@@ -232,7 +238,23 @@ no sideways scrolling and no errors in the console.
 
 **Not claimed.** Nothing says a guide is indexed, ranked or rated. Whether Google lists the guides, and when, is up to Google: check **Pages** in Search Console after a few days.
 
+### Stage 3: the Learning Library
+
+**Added.** `docs/LIBRARY.md` and `docs/sql/library.sql`; `src/lib/libraryCore.js`, `library.js`, `libraryStore.js`, `libraryClient.js`, `libraryApi.js`; `api/library.js`; `worker/library.js`;
+`src/components/library/` (the list and the article page, with their styles); `src/components/Mentor/Library.jsx` (the mentor's **Library** tab: list, editor, preview, publish, unpublish, delete draft);
+four test files and two test helpers (`tests/helpers/fakeLibraryDb.mjs`, `fakeSite.mjs`).
+**Changed.** `src/lib/seo.js` (the `/library` entry, `buildLibraryHead`, `buildArticleHead`, `libraryPages`, `dynamic` pages stay out of the file sitemap), `scripts/prerender.mjs` and
+`src/entry-server.jsx` (the two templates), `worker/router.js`, `wrangler.jsonc` (`run_worker_first`), `vercel.json`, `public/_headers`, `src/App.jsx`, `src/lib/boot.js`, `src/lib/pages.js`,
+`src/components/game/PublicShell.jsx` (an optional breadcrumb trail), `src/components/Mentor/index.jsx`, and the SEO tests that list pages.
+
+**Checked.** `npm test` (builds the real site; the Worker answers every kind of address, with hostile text in articles and with the database missing, broken or empty); the pages and the mentor screen in
+a real browser at 320 to 1280 pixels wide, with scripts on and off (the page the server sends and the page the app draws read the same, no layout shift, no sideways scrolling, no errors in the console, search and topic buttons
+work, links to other pages stay inside the app); a mentor writing, saving, publishing, changing, taking down and deleting an article against the real API, with the public pages and the sitemap checked after each step;
+processing time per library page (1 to 3 ms, free plan limit 10 ms).
+
+**Not claimed.** There are **no articles yet**, so nothing in the library is listed or can rank. Whether Google lists the articles, and when, is up to Google.
+
 ### Not done yet
 
-The Learning Library (a searchable list of articles you can publish, edit and unpublish from the admin screen, each with its own address and structured data), and the
-Search Console and Cloudflare steps above, which only you can do.
+The Search Console and Cloudflare steps above, which only you can do; **the library's table** (`docs/sql/library.sql`, run once in Supabase) and its first article; a footer link to the library
+once it has articles.

@@ -10,6 +10,9 @@ export const Privacy = lazyPage(() => import('../components/game/Privacy'))
 // About, Help, Contact, Terms, Cookies, AI use, the exam disclaimer, Accessibility and What's new (one piece; src/lib/trust.js lists them)
 export const TrustPage = lazyPage(() => import('../components/trust'))
 export const NotFound = lazyPage(() => import('../components/NotFound'))
+// The Learning Library: its index and one article (src/lib/library.js, docs/LIBRARY.md). Their words come from the database.
+export const LibraryIndex = lazyPage(() => import('../components/library/LibraryIndex'))
+export const LibraryArticle = lazyPage(() => import('../components/library/LibraryArticle'))
 
 // The study guides, one for each address in src/lib/topics.js. Each is its own piece (they share one template), so opening a guide
 // downloads that guide and nothing else. A test checks that every guide in the list has a line here and in src/entry-server.jsx.
@@ -25,7 +28,7 @@ export const topicPages = {
   '/oxford-ellt-practice': lazyPage(() => import('../components/topics/OxfordEllt')),
 }
 
-const BY_KIND = { home: Landing, play: Play, privacy: Privacy, info: TrustPage, missing: NotFound }
+const BY_KIND = { home: Landing, play: Play, privacy: Privacy, info: TrustPage, library: LibraryIndex, article: LibraryArticle, missing: NotFound }
 
 /**
  * Loads the page an address needs, so that it can replace the ready-made one without a gap. Never rejects: a failed load just
@@ -33,7 +36,7 @@ const BY_KIND = { home: Landing, play: Play, privacy: Privacy, info: TrustPage, 
  */
 export function preloadFor(pathname, signedIn = false) {
   const kind = pageKind(pathname)
-  if (signedIn && kind !== 'privacy' && kind !== 'info' && kind !== 'topic') return Promise.resolve()
+  if (signedIn && !['privacy', 'info', 'topic', 'library', 'article'].includes(kind)) return Promise.resolve()
   const page = kind === 'topic' ? topicPages[cleanPath(pathname)] : BY_KIND[kind]
   return page ? page.preload().catch(() => {}) : Promise.resolve()
 }

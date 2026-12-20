@@ -34,7 +34,9 @@ test('the site address is the real domain unless SITE_URL is a plain https addre
 // ── the list of public pages ──────────────────────────────────────────────────────────────────────
 
 test('every public page is in the list, once, in the order the sitemap uses', () => {
-  assert.deepEqual(PUBLIC_PATHS, ['/', '/play', '/privacy', ...TRUST_PATHS, ...TOPIC_PATHS])
+  // the Learning Library's index is last: it is drawn from the database for each visit (src/lib/seo.js, worker/library.js), so it is `dynamic`
+  assert.deepEqual(PUBLIC_PATHS, ['/', '/play', '/privacy', ...TRUST_PATHS, ...TOPIC_PATHS, '/library'])
+  assert.deepEqual(PAGES.filter(p => p.dynamic).map(p => p.path), ['/library'], 'only the library is drawn from the database')
   assert.equal(new Set(PUBLIC_PATHS).size, PUBLIC_PATHS.length)
   for (const p of TRUST_PAGES) {
     const page = pageFor(p.path)
@@ -64,7 +66,7 @@ test('titles and descriptions are the right length, different on every page, and
     assert.ok(!/\s{2,}|^\s|\s$/.test(p.title + p.description), `${p.path}: stray spaces`)
     assert.equal((p.title.match(/\|/g) || []).length <= 1, true, `${p.path}: more than one "|" in the title`)
     assert.ok(!/best|#1|guaranteed|official|certified|approved by|partner/i.test(p.title + p.description), `${p.path}: do not promise what the site cannot, or claim a connection to an exam board`)
-    assert.ok(['WebPage', 'AboutPage', 'ContactPage', 'Article'].includes(p.schema), `${p.path}: unknown schema type ${p.schema}`)
+    assert.ok(['WebPage', 'AboutPage', 'ContactPage', 'Article', 'CollectionPage'].includes(p.schema), `${p.path}: unknown schema type ${p.schema}`)
   }
   assert.notEqual(pageFor('/').title, SHELL_TEXT.title)
   assert.ok(![...titles].includes(NOT_FOUND_TEXT.title.toLowerCase()))
@@ -112,7 +114,9 @@ const FORBIDDEN_LD = /aggregateRating|"review"|"rating|ratingValue|reviewCount|"
 
 test('a public page is told to be indexed, and has its own canonical address, share card and structured data', () => {
   for (const p of PAGES) {
-    const h = buildHead(p.path, ORIGIN)
+    // a page that comes from the database is only listed once there is something on it ({ listed }); without that it says "noindex"
+    const h = buildHead(p.path, ORIGIN, { listed: true })
+    if (p.dynamic) assert.match(buildHead(p.path, ORIGIN).robots, /^noindex/, `${p.path}: empty, it must not be listed`)
     const url = p.path === '/' ? `${ORIGIN}/` : `${ORIGIN}${p.path}`
     assert.equal(h.title, p.title)
     assert.equal(h.description, p.description)
