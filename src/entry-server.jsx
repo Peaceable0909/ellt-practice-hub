@@ -1,5 +1,5 @@
 import { renderToString } from 'react-dom/server'
-import { StaticRouter } from 'react-router-dom/server'
+import { StaticRouter } from 'react-router-dom'
 import Landing from './components/Landing'
 import Play from './components/game/Play'
 import Privacy from './components/game/Privacy'

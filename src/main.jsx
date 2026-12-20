@@ -16,7 +16,9 @@ function start() {
   flushSync(() => {
     app.render(
       <React.StrictMode>
-        <BrowserRouter>
+        {/* useTransitions off keeps the way pages have always changed: the new address shows its own page (or its short loading
+            note) at once. Router 7's default holds the old page on screen until the next page's script has arrived. */}
+        <BrowserRouter useTransitions={false}>
           <App />
         </BrowserRouter>
       </React.StrictMode>
