@@ -15,7 +15,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url))
 const require = createRequire(path.join(root, 'package.json'))
 const React = require('react')
 const { renderToStaticMarkup } = require('react-dom/server')
-const { StaticRouter } = require('react-router-dom/server')
+const { StaticRouter } = require('react-router-dom')
 
 const dir = path.join(root, 'node_modules', '.cache', 'ellt-test-render')
 const loaded = new Map()
