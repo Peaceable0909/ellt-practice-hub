@@ -1,11 +1,13 @@
 // How the app starts on a page that already came with its content (see scripts/prerender.mjs and src/main.jsx).
 //
-// The public pages (home, Daily 5, privacy, the information pages, the study guides and "not found") are written into the page at build time,
+// The public pages (home, Daily 5, privacy, the information pages, the study guides, the library and "not found") are written into the page at build time
+// (the library's pages by the Worker, from the database, with the same markup: worker/library.js),
 // so a search engine, a link preview and a slow phone can read them before any script runs. When the script arrives, the
 // app draws the same page again and takes over. Pure code, so a test can hold it to the real rules.
 
 import { cleanPath, isAppPath, pageFor } from './seo.js'
 import { TOPIC_PATHS } from './topics.js'
+import { libraryKind } from './libraryCore.js'
 import { showsLanding, isAuthCallback } from './landing.js'
 
 /** The key Supabase keeps a signed-in session under (sb-<project>-auth-token), and the temporary one while Google sign-in is under way. */
@@ -32,11 +34,16 @@ export function canShowAtOnce({ pathname = '/', search = '', hash = '' } = {}, s
   return !isAppPath(path)
 }
 
-/** Which ready-made page an address needs when it opens: 'home', 'play', 'privacy', 'info' (an information page), 'topic' (a study guide) or 'missing'; null for the app. */
+/**
+ * Which ready-made page an address needs when it opens: 'home', 'play', 'privacy', 'info' (an information page), 'topic' (a study guide),
+ * 'library' (the library's index), 'article' (one article of the library) or 'missing'; null for the app.
+ */
 export function pageKind(pathname) {
   const path = cleanPath(pathname)
   if (path === '/') return 'home'
   if (isAppPath(path)) return null
+  const library = libraryKind(path)
+  if (library) return library === 'index' ? 'library' : 'article'
   const page = pageFor(path)
   if (!page) return 'missing'
   if (path === '/play') return 'play'

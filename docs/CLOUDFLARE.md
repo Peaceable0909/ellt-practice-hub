@@ -116,7 +116,7 @@ These limits come from Cloudflare's documentation and can change. Check [the Wor
 | Limit | Free | Paid ($5 a month) |
 | --- | --- | --- |
 | Website files and audio | Free and unlimited | Free and unlimited |
-| API calls (`/api/*`) | 100,000 a day | 10 million a month included |
+| Worker calls (`/api/*`, `/library…`, `/sitemap.xml`) | 100,000 a day | 10 million a month included |
 | Processing time per call | 10 ms | 30 s (adjustable) |
 | Outgoing requests per call | 50 | 10,000 |
 
@@ -124,15 +124,16 @@ Waiting for another service, such as Gemini or Supabase, does not count as proce
 
 - **AI feedback and student screens** use almost no processing time and fit easily.
 - **The mentor student list** is the heaviest call. Roughly, 10 ms covers about 40 to 100 active students. If the mentor page starts failing with "Worker exceeded resource limits" (error 1102), switch on the $5 plan.
+- **The Learning Library's pages** (`/library`, each article, and `/sitemap.xml`) are drawn by the Worker for each visit, so each one counts as a call and uses about 1 to 3 ms of processing time (measured, with a stand-in database; see [docs/LIBRARY.md](LIBRARY.md)). Ordinary pages and files do not touch the Worker.
 - **A batch of 25 emails** is sent to the email script in 3 groups, so it uses about 6 outgoing requests.
 - **The daily reminder job** is one run a day, and the free plan gives that whole run 10 ms of processing time, however many students it emails. Each student costs about a quarter of a millisecond (building their email and working out their streak and XP). In a test against a simulated database on an ordinary computer, 40 students took about 9 ms and 80 took about 18 ms. So **about 30 to 40 students is the most the free plan can email each morning**. Cloudflare's machines will differ a little, so treat that as an estimate. The 50 outgoing requests allow far more (about 150 students), so processing time is the limit to watch.
   - Past that point the morning log shows an error about exceeding the CPU time limit, and some or all of the emails are not sent.
   - Two ways out: switch on the $5 plan, or keep the Vercel project only for the morning job. For the second one, leave Vercel's cron switched on, set `CRON_ENABLED` to `false` here, and keep `APPS_SCRIPT_URL`, `APPS_SCRIPT_SECRET`, `CRON_SECRET`, `SITE_URL` and the Supabase variables on Vercel. Vercel's free plan does not have this limit.
-- **Files:** each file can be up to 25 MiB and a site can have 20,000 files. This one has about 240 files, the largest under 5 MB. The Worker's own code is about 28 KiB zipped (the free limit is 3 MB).
+- **Files:** each file can be up to 25 MiB and a site can have 20,000 files. This one has about 320 files, the largest under 5 MB. The Worker's own code is about 55 KiB zipped (the free limit is 3 MB).
 
 ## For developers
 
 - `worker/index.js` is the entry point and `worker/router.js` holds the routing and the daily job. Both are tested in `tests/worker.test.mjs`.
-- `wrangler.jsonc` serves `dist/` as static files with a single-page-app fallback and sends only `/api/*` to the Worker.
+- `wrangler.jsonc` serves `dist/` as static files and sends `/api/*`, `/library`, `/library/*` and `/sitemap.xml` to the Worker first (`run_worker_first`). Any other address that is not a file also reaches the Worker, which answers the signed-in app's addresses with the app shell (`noindex`) and everything else with a real 404 (`worker/router.js`, `docs/SEO.md`).
 - Add every new `api/*.js` file to the route table in `worker/router.js`. A test fails if you forget.
 - To try it locally: `npm run build`, create a `.dev.vars` file (git-ignored) with the same names as step 2, then run `npx wrangler dev`.

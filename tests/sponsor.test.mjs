@@ -107,8 +107,10 @@ test('the sitemap lists the public pages with full addresses and the day each ch
   const listed = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1])
   // the home page, the Daily 5 and the privacy page come first; the information pages (src/lib/trust.js) follow
   assert.deepEqual(listed.slice(0, 3), ['https://practice.example.org/', 'https://practice.example.org/play', 'https://practice.example.org/privacy'])
-  assert.deepEqual(listed, PUBLIC_PATHS.map(p => (p === '/' ? 'https://practice.example.org/' : `https://practice.example.org${p}`)))
-  for (const p of PAGES) assert.ok(xml.includes(`<lastmod>${p.modified}</lastmod>`), `${p.path} has no lastmod`)
+  // (the library's pages come from the database, so the Worker lists them: tests/library-worker.test.mjs)
+  const fixed = PAGES.filter(p => !p.dynamic)
+  assert.deepEqual(listed, fixed.map(p => (p.path === '/' ? 'https://practice.example.org/' : `https://practice.example.org${p.path}`)))
+  for (const p of fixed) assert.ok(xml.includes(`<lastmod>${p.modified}</lastmod>`), `${p.path} has no lastmod`)
   assert.ok(xml.trimEnd().endsWith('</urlset>'))
   assert.ok(buildSitemap('https://a.example.org', [{ path: '/x?a=1&b=2', modified: '2026-01-02' }]).includes('<loc>https://a.example.org/x?a=1&amp;b=2</loc>'), 'special characters are escaped')
 })

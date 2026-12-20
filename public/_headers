@@ -12,6 +12,13 @@
 /404
   X-Robots-Tag: noindex, nofollow
 
+# The two page templates of the Learning Library (worker/library.js fills them in for each visit). They are not pages to list.
+/library.tpl
+  X-Robots-Tag: noindex, nofollow
+
+/library-article.tpl
+  X-Robots-Tag: noindex, nofollow
+
 # File names under /assets contain a hash of their content, so they can be cached for a year.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

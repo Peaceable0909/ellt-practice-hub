@@ -7,6 +7,9 @@
 //                 a file named about.html at /about, so the addresses stay without an ending.
 //   404.html      the page for addresses that do not exist (worker/router.js sends it with a real 404)
 //   app.html      the empty shell of the signed-in app, with "noindex" (worker/router.js sends it for /today, /learn and so on)
+//   library.html  the Learning Library with no articles in it, with "noindex": what is shown while the database cannot be reached
+//   library.tpl, library-article.tpl   the same two pages with a marker wherever an article's words go. The Worker fills them in for
+//                 each visit (worker/library.js), because the articles live in the database and change without a new build.
 //   robots.txt, sitemap.xml
 //
 // The pages are drawn by src/entry-server.jsx, built here with Vite's server build, then written into the HTML Vite made.
@@ -19,6 +22,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { PAGES, buildHead, buildRobots, buildSitemap, headHtml, siteOrigin } from '../src/lib/seo.js'
 import { TOPIC_PAGES } from '../src/lib/topics.js'
+import { LIBRARY_PATH } from '../src/lib/libraryCore.js'
 
 const START = '<!--seo:start-->'
 const END = '<!--seo:end-->'
@@ -26,8 +30,11 @@ const NOT_FOUND = '/404'
 
 // The component each page is made of, to find its own script and stylesheet in the build
 const TRUST_FILE = 'src/components/trust/index.jsx'
+const LIBRARY_INDEX_FILE = 'src/components/library/LibraryIndex.jsx'
+const LIBRARY_ARTICLE_FILE = 'src/components/library/LibraryArticle.jsx'
 const SOURCE = {
   '/': 'src/components/Landing.jsx', '/play': 'src/components/game/Play.jsx', '/privacy': 'src/components/game/Privacy.jsx', [NOT_FOUND]: 'src/components/NotFound.jsx',
+  [LIBRARY_PATH]: LIBRARY_INDEX_FILE,
   // each study guide is its own component (src/lib/topics.js names the file)
   ...Object.fromEntries(TOPIC_PAGES.map(t => [t.path, `src/components/topics/${t.file}.jsx`])),
 }
@@ -64,10 +71,11 @@ function assetsFor(bundle, source) {
   return { scripts, css }
 }
 
-function intoTemplate(template, { head, body, route, tags }) {
+// keepMarkers: the page is a template that the Worker finishes (the library's), so the place for the head stays marked
+function intoTemplate(template, { head, body, route, tags, keepMarkers = false }) {
   if (!template.includes(START) || !template.includes(END)) throw new Error(`prerender: index.html has lost its ${START} … ${END} markers`)
   if (!template.includes('<div id="root"></div>')) throw new Error('prerender: index.html has lost <div id="root"></div>')
-  let html = template.replace(new RegExp(`${START}[\\s\\S]*?${END}`), () => head)
+  let html = template.replace(new RegExp(`${START}[\\s\\S]*?${END}`), () => (keepMarkers ? `${START}${head}${END}` : head))
   if (tags) html = html.replace('</head>', () => `${tags}\n  </head>`)
   if (body != null) html = html.replace('<div id="root"></div>', () => `<div id="root" data-prerendered="${route}">${body}</div>`)
   return html
@@ -109,7 +117,7 @@ export default function prerender({ origin: rawOrigin, verification: rawVerifica
         },
       })
       try {
-        const { render } = await import(`${pathToFileURL(join(serverDir, 'entry-server.mjs')).href}?built=${Date.now()}`)
+        const { render, renderLibraryTemplate } = await import(`${pathToFileURL(join(serverDir, 'entry-server.mjs')).href}?built=${Date.now()}`)
         const write = (name, html) => writeFileSync(join(outDir, name), html)
 
         // The signed-in app: an empty shell. It says "noindex", has no canonical address, and the app fills it in.
@@ -126,6 +134,19 @@ export default function prerender({ origin: rawOrigin, verification: rawVerifica
           ].join('\n')
           const head = headHtml(buildHead(path, origin, { notFound: missing }), { verification: path === '/' ? verification : '' })
           write(missing ? '404.html' : fileOf(path), intoTemplate(template, { head, body: render(path), route: path, tags }))
+        }
+
+        // The library's two templates. Their head is whatever the Worker writes for the visit, so what is here says "noindex": if it
+        // were ever served as it is, it would not be listed.
+        const placeholderHead = headHtml(buildHead('/library/template', origin, { notFound: true }))
+        for (const [name, kind, source] of [['library.tpl', 'index', LIBRARY_INDEX_FILE], ['library-article.tpl', 'article', LIBRARY_ARTICLE_FILE]]) {
+          const { scripts, css } = assetsFor(bundle, source)
+          const tags = [
+            ...scripts.map(f => `    <link rel="modulepreload" crossorigin href="${base}${f}">`),
+            ...css.map(f => `    <link rel="stylesheet" crossorigin href="${base}${f}">`),
+          ].join('\n')
+          const route = kind === 'article' ? `${LIBRARY_PATH}/[[LIB_SLUG]]` : LIBRARY_PATH
+          write(name, intoTemplate(template, { head: placeholderHead, body: renderLibraryTemplate(kind), route, tags, keepMarkers: true }))
         }
       } finally {
         rmSync(serverDir, { recursive: true, force: true })

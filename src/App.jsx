@@ -19,9 +19,10 @@ import { pendingRows } from './lib/learn/pending'
 import { todayOnDevice } from './lib/daily5Days'
 import { showsLanding } from './lib/landing'
 import { canShowAtOnce } from './lib/boot'
-import { Landing, NotFound, Play, Privacy, TrustPage, topicPages } from './lib/pages'
+import { Landing, LibraryArticle, LibraryIndex, NotFound, Play, Privacy, TrustPage, topicPages } from './lib/pages'
 import { TRUST_PATHS } from './lib/trust'
 import { TOPIC_PATHS } from './lib/topics'
+import { libraryKind } from './lib/libraryCore'
 import { applyHead, buildHead, cleanPath, isAppPath, siteOrigin } from './lib/seo'
 import useLearnSync from './components/learn/useLearnSync'
 
@@ -32,8 +33,8 @@ const Mentor = lazy(() => import('./components/Mentor'))
 const LearnArea = lazy(() => import('./components/learn'))
 // The buddy editor loads when someone opens it; the picture itself is part of the app (the header shows it)
 const Profile = lazy(() => import('./components/Profile'))
-// The pages anyone can open without signing in (Landing, Play, Privacy, TrustPage, the study guides, NotFound) are in src/lib/pages.js: they
-// load on their own, so they add nothing to the app itself, and signed-in students never download the home page.
+// The pages anyone can open without signing in (Landing, Play, Privacy, TrustPage, the study guides, the library, NotFound) are in src/lib/pages.js:
+// they load on their own, so they add nothing to the app itself, and signed-in students never download the home page.
 const PUBLIC_PAGES = ['/play', '/privacy', ...TRUST_PATHS, ...TOPIC_PATHS]
 // The address the site is really at, for the canonical link (vite.config.js)
 const ORIGIN = siteOrigin(typeof __SITE_ORIGIN__ === 'string' ? __SITE_ORIGIN__ : '')
@@ -87,7 +88,9 @@ export default function App() {
   // signed in, so a visitor with no stored sign-in sees it at once. Decided once, when the app starts (src/lib/boot.js).
   const [atOnce] = useState(() => { try { return canShowAtOnce(location, window.localStorage) } catch { return canShowAtOnce(location, null) } })
   const publicPath = location.pathname.replace(/\/+$/, '')
-  const isPublicPage = PUBLIC_PAGES.includes(publicPath)
+  // The library (/library and /library/<address>): its articles come from the database, so it is not in the fixed list above
+  const libraryRoute = libraryKind(publicPath)
+  const isPublicPage = PUBLIC_PAGES.includes(publicPath) || !!libraryRoute
   const isHome = publicPath === ''
   // The study plan (student_schedules) is loaded once here and shared with
   // Today, Plan and the session runner through <ScheduleProvider>.
@@ -99,6 +102,9 @@ export default function App() {
   // them right when the app moves from one page to another without loading a new document)
   useEffect(() => {
     const path = cleanPath(location.pathname)
+    // The library's pages say their own head, from the article they show (src/components/library): the server sent the same, and the app
+    // must never contradict it (a page that is listed must not turn into "noindex" because the app took over).
+    if (libraryKind(path)) return
     applyHead(document, buildHead(path, ORIGIN, { notFound: path !== '/' && !PUBLIC_PAGES.includes(path) && !isAppPath(path) }))
   }, [location.pathname])
 
@@ -174,7 +180,7 @@ export default function App() {
 
   if (isPasswordRecovery) return <Auth isPasswordRecovery={true} />
 
-  // The public Daily 5, the privacy page, the information pages and the study guides need no account. Someone who is already signed in has the Daily 5 on Today instead.
+  // The public Daily 5, the privacy page, the information pages, the study guides and the library need no account. Someone who is already signed in has the Daily 5 on Today instead.
   if (isPublicPage) {
     const Guide = topicPages[publicPath]
     const page = publicPath === '/privacy'
@@ -183,7 +189,11 @@ export default function App() {
         ? <TrustPage path={publicPath} loggedIn={!!session} dark={dark} setDark={setDark} />
         : Guide
           ? <Guide loggedIn={!!session} dark={dark} setDark={setDark} />
-          : session ? <RedirectTo to="/today" /> : <Play loggedIn={false} dark={dark} setDark={setDark} />
+          : libraryRoute === 'index'
+            ? <LibraryIndex loggedIn={!!session} dark={dark} setDark={setDark} />
+            : libraryRoute === 'article'
+              ? <LibraryArticle loggedIn={!!session} dark={dark} setDark={setDark} />
+              : session ? <RedirectTo to="/today" /> : <Play loggedIn={false} dark={dark} setDark={setDark} />
     return <Suspense fallback={<div style={{ minHeight:'100vh', background:'var(--bg)' }} />}>{page}</Suspense>
   }
 

@@ -1,0 +1,100 @@
+/* The Learning Library: its index and its articles (LibraryIndex.jsx, LibraryArticle.jsx) and the editor's preview (Mentor/Library.jsx).
+   Same look as the study guides (topics.css); colours come from the app's theme variables, so light and dark follow on their own. */
+.lib { font-family: 'Nunito', sans-serif; color: var(--text); }
+
+.lib-tag { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 4px 11px 4px 9px; border-radius: 99px; font-size: 12px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; color: var(--purpleT); background: var(--purpleBg); border: 1.5px solid var(--purpleBdr); }
+.lib-h1 { margin: 0 0 12px; font-size: 31px; font-weight: 900; line-height: 1.15; letter-spacing: -.4px; color: var(--text); text-wrap: balance; overflow-wrap: break-word; }
+.lib-lead { margin: 0 0 10px; font-size: 18px; font-weight: 600; line-height: 1.6; color: var(--textM); }
+.lib-meta { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--textM); }
+.lib-h2 { margin: 38px 0 10px; font-size: 22px; font-weight: 900; line-height: 1.25; color: var(--text); scroll-margin-top: 16px; text-wrap: balance; }
+
+/* Search and topic buttons */
+.lib[data-count="0"] .lib-search { display: none; }
+.lib-search { margin: 20px 0 0; }
+.lib-search-label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: var(--textM); }
+.lib-input { box-sizing: border-box; width: 100%; min-height: 50px; padding: 0 16px; border-radius: 14px; border: 2px solid var(--border); border-bottom-width: 4px; border-bottom-color: var(--borderB); background: var(--bg2); font-family: inherit; font-size: 16px; font-weight: 700; color: var(--text); }
+.lib-input::placeholder { color: var(--textM); font-weight: 600; opacity: .8; }
+.lib-input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.lib-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.lib-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 2px solid var(--border); border-bottom-width: 3px; border-bottom-color: var(--borderB); background: var(--bg2); font-family: inherit; font-size: 14px; font-weight: 800; color: var(--text); cursor: pointer; }
+.lib-chip[aria-pressed="true"] { border-color: var(--blue); border-bottom-color: var(--blueD); background: var(--blueBg); color: var(--blueT); }
+.lib-chip:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.lib-chip-n { font-size: 12px; font-weight: 900; color: var(--textM); }
+
+/* The list of articles */
+.lib-results { margin-top: 18px; }
+.lib-count { margin: 0 0 10px; font-size: 13px; font-weight: 800; color: var(--textM); }
+.lib-cards { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.lib-card { display: flex; flex-direction: column; gap: 4px; padding: 15px 17px; border-radius: 18px; border: 2px solid var(--border); border-bottom: 4px solid var(--borderB); background: var(--bg2); color: var(--text); text-decoration: none; }
+.lib-card:hover { border-color: var(--blueBdr); }
+.lib-card:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.lib-card-cat { font-size: 12px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; color: var(--purpleT); }
+.lib-card-title { font-size: 19px; font-weight: 900; line-height: 1.3; color: var(--text); overflow-wrap: break-word; }
+.lib-card-desc { font-size: 15px; font-weight: 500; line-height: 1.6; color: var(--textM); }
+.lib-card-meta { margin-top: 2px; font-size: 13px; font-weight: 700; color: var(--textM); }
+
+.lib-empty { padding: 20px 18px; border-radius: 18px; border: 2px dashed var(--border); background: var(--bg2); }
+.lib-empty p { margin: 0 0 8px; font-size: 16px; font-weight: 600; line-height: 1.65; color: var(--text); }
+.lib-empty p:last-child { margin-bottom: 0; }
+.lib-link { padding: 0; border: 0; background: none; font-family: inherit; font-size: 15px; font-weight: 800; color: var(--blueT); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.lib-link:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 4px; }
+.lib-problem { margin: 0; padding: 14px 16px; border-radius: 16px; border: 2px solid var(--amberBdr); background: var(--amberBg); font-size: 15px; font-weight: 600; line-height: 1.6; color: var(--text); }
+.lib-problem button { margin-left: 4px; }
+
+/* Study guides box */
+.lib-guides-box { margin-top: 38px; padding: 4px 18px 18px; border-radius: 22px; border: 2px solid var(--border); border-bottom: 5px solid var(--borderB); background: var(--bg2); }
+.lib-guides-box .lib-h2 { margin-top: 20px; }
+.lib-guides-box p { margin: 0 0 10px; font-size: 15.5px; font-weight: 500; line-height: 1.65; color: var(--text); }
+.lib-guides-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px 18px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.lib-guides-list a { display: inline-block; padding: 5px 0; font-size: 15.5px; font-weight: 800; color: var(--blueT); text-decoration: none; }
+.lib-guides-list a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.lib-guides-list a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 4px; }
+
+/* "In this article" */
+.lib-toc { margin: 18px 0 0; padding: 14px 16px; border-radius: 18px; border: 2px solid var(--border); border-bottom-width: 4px; border-bottom-color: var(--borderB); background: var(--bg2); }
+.lib-toc-h { margin: 0 0 6px; font-size: 13px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: var(--textM); }
+.lib-toc ol { margin: 0; padding-left: 22px; font-size: 15px; font-weight: 700; line-height: 1.5; }
+.lib-toc li { padding: 3px 0; }
+.lib-toc a { color: var(--blueT); text-decoration: none; }
+.lib-toc a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The article text (written by the editor, turned into HTML by src/lib/library.js: only these elements exist) */
+.lib-body { margin-top: 8px; }
+.lib-body h2 { margin: 36px 0 10px; font-size: 22px; font-weight: 900; line-height: 1.25; color: var(--text); scroll-margin-top: 16px; text-wrap: balance; }
+.lib-body h3 { margin: 24px 0 6px; font-size: 17px; font-weight: 900; line-height: 1.3; color: var(--text); scroll-margin-top: 16px; }
+.lib-body p { margin: 0 0 14px; font-size: 16.5px; font-weight: 500; line-height: 1.8; color: var(--text); overflow-wrap: break-word; }
+.lib-body ul, .lib-body ol { margin: 0 0 15px; padding-left: 24px; font-size: 16.5px; font-weight: 500; line-height: 1.8; color: var(--text); }
+.lib-body li { margin-bottom: 6px; padding-left: 2px; overflow-wrap: break-word; }
+.lib-body a { color: var(--blueT); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.lib-body a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 3px; }
+.lib-body strong { font-weight: 900; }
+.lib-body blockquote { margin: 0 0 16px; padding: 4px 16px; border-left: 6px solid var(--purple); border-radius: 4px; background: var(--bg2); }
+.lib-body blockquote p { margin: 10px 0; font-weight: 600; }
+.lib-table-wrap { margin: 0 0 18px; overflow-x: auto; border-radius: 14px; border: 2px solid var(--border); background: var(--bg2); }
+.lib-table-wrap:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.lib-table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.55; }
+.lib-table th, .lib-table td { padding: 9px 11px; text-align: left; vertical-align: top; border-top: 1.5px solid var(--border); font-weight: 500; color: var(--text); overflow-wrap: break-word; }
+.lib-table thead th { border-top: 0; background: var(--bg3); font-weight: 900; font-size: 13px; }
+.lib-table td:first-child { font-weight: 800; }
+
+/* The way into the app, and more to read */
+.lib-practise { margin-top: 40px; padding: 4px 18px 20px; border-radius: 22px; border: 2px solid var(--border); border-bottom: 5px solid var(--borderB); background: var(--bg2); }
+.lib-practise .lib-h2 { margin-top: 20px; }
+.lib-practise p { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.7; color: var(--text); }
+.lib-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.lib-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px; border-radius: 14px; border: 2px solid var(--border); border-bottom: 4px solid var(--borderB); background: var(--bg2); font-size: 15px; font-weight: 900; color: var(--text); text-decoration: none; text-align: center; }
+.lib-btn--green { background: var(--green); border-color: var(--greenD); color: #0f2a00; }
+.lib-btn:hover { filter: brightness(1.04); }
+.lib-btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+@media (max-width: 480px) { .lib-actions .lib-btn { flex: 1 1 100%; } }
+
+.lib-related .lib-h2 { margin-top: 40px; }
+
+.lib-note { margin: 34px 0 0; padding-top: 16px; border-top: 1.5px solid var(--border); font-size: 13px; font-weight: 600; line-height: 1.7; color: var(--textM); }
+.lib-note a { color: var(--blueT); font-weight: 800; }
+
+.lib-loading { margin: 26px 0; font-size: 15px; font-weight: 700; color: var(--textM); }
+
+@media (min-width: 640px) { .lib-h1 { font-size: 36px; } .lib-cards { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: no-preference) { .lib-card, .lib-btn, .lib-chip { transition: border-color .15s ease, filter .15s ease, background-color .15s ease; } }

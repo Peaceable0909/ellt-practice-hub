@@ -11,6 +11,7 @@ import StudentView, { Report } from './StudentView'
 import Broadcast from './Broadcast'
 import Reports from './Reports'
 import Playbook from './Playbook'
+import Library from './Library'
 import Composer from './Composer'
 import { Btn, Banner, Empty, Spinner } from './ui'
 
@@ -19,6 +20,7 @@ const TABS = [
   { to: '/mentor/students', label: 'Students' },
   { to: '/mentor/broadcast', label: 'Email' },
   { to: '/mentor/reports', label: 'Reports' },
+  { to: '/mentor/library', label: 'Library' },
   { to: '/mentor/playbook', label: 'Guide' },
 ]
 
@@ -120,6 +122,7 @@ export default function Mentor({ user, info }) {
             <Route path="broadcast" element={<Broadcast />} />
             <Route path="reports" element={<Reports />} />
             <Route path="playbook" element={<Playbook />} />
+            <Route path="library/*" element={<Library />} />
             <Route path="*" element={<Navigate to="/mentor" replace />} />
           </Routes>
           {composer && (

@@ -8,6 +8,10 @@
     {
       "source": "/(today|learn|profile|practice|mock|det|progress|plan|mentor|admin)(/.*)?",
       "destination": "/app.html"
+    },
+    {
+      "source": "/library/:slug",
+      "destination": "/app.html"
     }
   ],
   "headers": [

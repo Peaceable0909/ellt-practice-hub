@@ -3,14 +3,17 @@
 //
 // The API handlers are the same modules Vercel runs from /api, so there is one copy of the server code.
 import feedback from '../api/feedback.js'
+import library from '../api/library.js'
 import mentor from '../api/mentor.js'
 import sendReminder from '../api/send-reminder.js'
 import unlock from '../api/unlock.js'
 import unlockWebhook from '../api/unlock-webhook.js'
+import { handleLibrary, isLibraryAddress } from './library.js'
 import { cleanPath, isAppPath, pageFor } from '../src/lib/seo.js'
 
 const ROUTES = {
   '/api/feedback': feedback,
+  '/api/library': library,
   '/api/mentor': mentor,
   '/api/send-reminder': sendReminder,
   '/api/unlock': unlock,
@@ -76,6 +79,11 @@ export async function handle(request, env) {
     catch { return json(500, { ok: false, error: 'server_error', message: 'Something went wrong on the server.' }) }
   }
   if (path === '/api' || path.startsWith('/api/')) return json(404, { ok: false, error: 'not_found', message: 'Not found.' })
+  // The Learning Library's pages and the sitemap come from the database (worker/library.js); it hands back anything that is a plain file or a 404
+  if (isLibraryAddress(new URL(request.url).pathname)) {
+    const page = await handleLibrary(request, env)
+    if (page) return page
+  }
   return fromStaticFiles(request, env)
 }
 
