@@ -18,13 +18,17 @@ export function BlankStem({ q, filled = '' }) {
   )
 }
 
-/** The five coloured squares of a finished Daily 5. */
-export function Squares({ ok, size = 40 }) {
+/**
+ * One coloured square per question of a finished Daily 5, lesson or test, ten to a row at most: the Checkpoint's twenty wrap into two rows,
+ * and on a narrow phone the squares shrink to fit instead of running off the screen. `size` is the largest a square gets.
+ */
+export function Squares({ ok, size = 40, perRow = 10 }) {
+  const columns = Math.max(1, Math.min(ok.length, perRow))
   return (
-    <ol aria-label={`Your answers: ${ok.filter(Boolean).length} of ${ok.length} correct`} style={{ display: 'flex', gap: 6, listStyle: 'none', justifyContent: 'center' }}>
+    <ol aria-label={`Your answers: ${ok.filter(Boolean).length} of ${ok.length} correct`} style={{ display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, ${size}px))`, gap: 6, listStyle: 'none', justifyContent: 'center' }}>
       {ok.map((good, i) => (
         <li key={i} aria-label={`Question ${i + 1}: ${good ? 'correct' : 'not correct'}`}
-          style={{ width: size, height: size, borderRadius: Math.round(size / 4), display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 900, fontSize: Math.round(size * 0.45),
+          style={{ width: '100%', aspectRatio: '1 / 1', borderRadius: Math.round(size / 4), display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 900, fontSize: Math.round(size * 0.45),
             background: good ? 'var(--green)' : 'var(--coral)', borderBottom: `4px solid ${good ? 'var(--greenD)' : '#d63a3a'}` }}>
           <span aria-hidden="true">{good ? '✓' : '✗'}</span>
         </li>

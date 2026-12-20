@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Check, Lock, LockKeyhole, Play, Star, Trophy } from 'lucide-react'
-import { CHALLENGE_SIZE } from '../../lib/learn/engine'
-import { LEARN_PASS } from '../../lib/game'
+import { challengeSize, challengeNeed, challengeName } from '../../lib/learn/engine'
 
 // One unit of the Learn path: its lessons and its challenge as round nodes on a winding trail.
 // Styles for the nodes live in src/index.css (.learn-node); they carry the 3D edge, the pulse of the next lesson and the focus ring.
@@ -17,11 +16,12 @@ const WAVE = [0, 46, 70, 46, 0, -46, -70, -46]   // how far each node sits from 
 /** How many nodes a unit draws (its lessons and its challenge), so the next unit can carry the wave on. */
 export const nodeCount = unit => unit.lessons.length + 1
 
-const NEED = Math.ceil(CHALLENGE_SIZE * LEARN_PASS)
+/** How a screen reader names a unit's challenge: "Unit challenge, Can, must and should", or just "Checkpoint test". */
+const challengeLabel = unit => (unit.challenge?.name ? challengeName(unit) : `${challengeName(unit)}, ${unit.title}`)
 
 /** What a node of a unit behind the one-time payment shows: the work already done stays open, everything else leads to the unlock page. */
 function paidNode(node, unit) {
-  const name = node.kind === 'challenge' ? `Unit challenge, ${unit.title}` : `Lesson ${node.lesson.n}, ${node.lesson.title}`
+  const name = node.kind === 'challenge' ? challengeLabel(unit) : `Lesson ${node.lesson.n}, ${node.lesson.title}`
   return { cls: 'learn-node-locked', icon: <LockKeyhole size={28} aria-hidden="true" />, sub: 'Full course', to: '/learn/unlock', aria: `${name}. Part of the full course. Opens the page to unlock it.` }
 }
 
@@ -29,10 +29,11 @@ function nodeFor(node, unit, blocker, gated, adFirst) {
   const finished = node.kind === 'challenge' ? node.state === 'passed' : node.state === 'done'
   if (gated && !finished) return paidNode(node, unit)
   if (node.kind === 'challenge') {
+    const size = challengeSize(unit), need = challengeNeed(unit), label = challengeLabel(unit)
     const tried = node.last && node.last.total > 0 ? ` Last try ${node.last.score} of ${node.last.total}.` : ''
-    if (node.state === 'passed') return { cls: 'learn-node-gold', icon: <Trophy size={34} aria-hidden="true" />, sub: 'Passed', aria: `Unit challenge, ${unit.title}. Passed. Every lesson in this unit counts as done.`, still: true }
-    if (node.state === 'open') return { cls: 'learn-node-purple', icon: <Trophy size={34} aria-hidden="true" />, sub: node.last ? `Last try ${node.last.score}/${node.last.total}` : `${CHALLENGE_SIZE} questions`, to: `/learn/challenge/${unit.id}`, aria: `Unit challenge, ${unit.title}. ${CHALLENGE_SIZE} questions. Get ${NEED} right and every lesson in this unit counts as done.${tried}` }
-    return { cls: 'learn-node-locked', icon: <Lock size={28} aria-hidden="true" />, sub: `${CHALLENGE_SIZE} questions`, aria: `Unit challenge, ${unit.title}. Locked. Reach this unit to open it.`, notice: 'The unit challenge opens when you reach this unit.' }
+    if (node.state === 'passed') return { cls: 'learn-node-gold', icon: <Trophy size={34} aria-hidden="true" />, sub: 'Passed', aria: `${label}. Passed. Every lesson in this unit counts as done.`, still: true }
+    if (node.state === 'open') return { cls: 'learn-node-purple', icon: <Trophy size={34} aria-hidden="true" />, sub: node.last ? `Last try ${node.last.score}/${node.last.total}` : `${size} questions`, to: `/learn/challenge/${unit.id}`, aria: `${label}. ${size} questions. Get ${need} right and every lesson in this unit counts as done.${tried}` }
+    return { cls: 'learn-node-locked', icon: <Lock size={28} aria-hidden="true" />, sub: `${size} questions`, aria: `${label}. Locked. Reach this unit to open it.`, notice: `The ${challengeName(unit).toLowerCase()} opens when you reach this unit.` }
   }
   const { lesson, rec } = node
   const name = `Lesson ${lesson.n}, ${lesson.title}`
@@ -106,7 +107,7 @@ export default function UnitPath({ unit, unitState, progress, status, wave0 = 0,
               )}
               <div aria-hidden="true" style={{ position: 'absolute', top: y - 22, left: side === 'right' ? edge : edge - width, width, textAlign: side === 'right' ? 'left' : 'right', pointerEvents: 'none' }}>
                 <div style={{ fontSize: 14, fontWeight: 900, lineHeight: 1.25, color: node.state === 'locked' || (node.kind === 'challenge' && node.state === 'locked') ? 'var(--textM)' : 'var(--text)' }}>
-                  {node.kind === 'challenge' ? 'Unit challenge' : node.lesson.title}
+                  {node.kind === 'challenge' ? challengeName(unit) : node.lesson.title}
                 </div>
                 <div style={{ fontSize: 12, fontWeight: 700, marginTop: 2, color: 'var(--textM)' }}>{v.sub}</div>
               </div>

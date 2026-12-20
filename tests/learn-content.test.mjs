@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadUnit, loadAllUnits, unitOf, UNIT_IDS } from '../src/data/learn/index.js'
 import { SECTIONS, CONCEPTS } from '../src/lib/learn/outline.js'
-import { INDEX, isCorrect, normalizeAnswer, wordBank, optionsFor, challengeSet, reviewSet, fixSet, richParts } from '../src/lib/learn/engine.js'
+import { INDEX, isCorrect, normalizeAnswer, wordBank, optionsFor, challengeSet, reviewSet, fixSet, richParts, challengeSize, challengeUnits } from '../src/lib/learn/engine.js'
 
 // These tests read every lesson the way a student meets it. They cannot judge whether the English is right (a teacher has to),
 // but they stop the mistakes a machine can see: a missing reason, an answer that is not among the options, a built sentence the
@@ -167,8 +167,11 @@ test('every idea has enough questions to practise (a weak-spot set needs six), a
   }
 })
 
+const checkpointIds = new Set(SECTIONS.flatMap(s => s.units).filter(u => u.checkpoint).map(u => u.id))
+const teaching = lessons.filter(l => !checkpointIds.has(l.id.split('-')[0]))
+
 test('a lesson stays on its idea: at most three ideas appear in it, and its own idea is the main one', () => {
-  for (const l of lessons) {
+  for (const l of teaching) {
     const counts = {}
     for (const ex of [...l.exercises, ...l.reserve]) counts[ex.concept] = (counts[ex.concept] || 0) + 1
     assert.ok(Object.keys(counts).length <= 3, `${l.id}: ${JSON.stringify(counts)}`)
@@ -179,16 +182,68 @@ test('a lesson stays on its idea: at most three ideas appear in it, and its own 
 
 test('every unit can build its challenge, and every lesson its review, from questions the lesson did not just show', () => {
   for (const unit of units) {
-    const set = challengeSet(unit.lessons, 'seed')
-    assert.equal(set.length, 10)
-    assert.equal(new Set(set.map(e => e.id)).size, 10)
+    const entry = INDEX.byUnit.get(unit.id)
+    const size = challengeSize(entry)
+    // a challenge asks about the lessons of its own unit, or of the whole section when the outline says so (the Checkpoint's test)
+    const pool = challengeUnits(entry).flatMap(id => units.find(u => u.id === id).lessons)
+    const set = challengeSet(pool, 'seed', size)
+    assert.equal(set.length, size)
+    assert.equal(new Set(set.map(e => e.id)).size, size)
     assert.ok(set.every(e => e.id.includes('.r')), `${unit.id}: challenge questions are all from reserve`)
     const lessonsHit = new Set(set.map(e => e.id.split('.')[0]))
-    assert.equal(lessonsHit.size, unit.lessons.length, `${unit.id}: the challenge covers every lesson`)
+    assert.equal(lessonsHit.size, Math.min(size, pool.length), `${unit.id}: the challenge covers every lesson it can (one question from each lesson before any lesson gives a second)`)
     for (const l of unit.lessons) {
       const review = reviewSet(l, [], 'seed')
       assert.equal(review.length, 5)
       assert.ok(review.every(e => e.id.includes('.r')), `${l.id}: a review with nothing missed uses reserve questions only`)
     }
   }
+})
+
+// ── the Checkpoint ───────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The units each lesson of the Checkpoint revisits. The lesson's own intro says the same ("A mixed review of units 1 and 2"). */
+const REVIEWS = { 'f7-l1': ['f1', 'f2'], 'f7-l2': ['f3', 'f4'], 'f7-l3': ['f5', 'f6'] }
+const unitOfIdea = concept => CONCEPTS[concept].lesson.split('-')[0]
+
+test('the Checkpoint is mixed practice: each lesson revisits the ideas of two units, once in the lesson and once in reserve', () => {
+  const checkpoint = units.find(u => checkpointIds.has(u.id))
+  assert.ok(checkpoint, 'the outline has a checkpoint unit')
+  assert.deepEqual(checkpoint.lessons.map(l => l.id), Object.keys(REVIEWS))
+  for (const l of checkpoint.lessons) {
+    const wanted = Object.entries(CONCEPTS).filter(([concept]) => REVIEWS[l.id].includes(unitOfIdea(concept))).map(([concept]) => concept).sort()
+    assert.equal(wanted.length, 8, `${l.id}: two units teach eight ideas`)
+    const core = new Set(l.exercises.map(e => e.concept)), reserve = new Set(l.reserve.map(e => e.concept))
+    assert.deepEqual([...core].sort(), wanted, `${l.id}: the lesson asks about all eight ideas, and nothing else`)
+    assert.deepEqual([...reserve].sort(), wanted, `${l.id}: so does its reserve, which feeds the reviews and the Checkpoint test`)
+    assert.ok(wanted.includes(l.concept), `${l.id}: its main idea is one of them`)
+    assert.ok(l.exercises.length >= 8 && l.reserve.length >= 5)
+    for (const text of [l.teach.intro]) assert.ok(text.includes(`units ${REVIEWS[l.id][0].slice(1)} and ${REVIEWS[l.id][1].slice(1)}`), `${l.id}: the intro says which units it revisits`)
+  }
+})
+
+test('nothing in the Checkpoint repeats a question from the units it revisits, because weak-spot practice mixes them all', () => {
+  const key = ex => (ex.type === 'choose' ? `${ex.q}|${ex.options[0]}` : `${ex.q}|${ex.answers[0]}`).toLowerCase().replace(/[^a-z0-9'| ]+/g, ' ').replace(/\s+/g, ' ').trim()
+  const others = new Map()
+  for (const { ex, lesson } of everyExercise) if (!checkpointIds.has(lesson.id.split('-')[0])) others.set(key(ex), ex.id)
+  for (const { ex, lesson } of everyExercise) {
+    if (!checkpointIds.has(lesson.id.split('-')[0])) continue
+    assert.ok(!others.has(key(ex)), `${ex.id} is the same question as ${others.get(key(ex))}`)
+  }
+})
+
+test('the Checkpoint test asks twenty questions about the whole section, each from a different lesson, and a new try asks different ones', () => {
+  const entry = INDEX.byUnit.get([...checkpointIds][0])
+  assert.equal(challengeSize(entry), 20)
+  const ids = challengeUnits(entry)
+  assert.deepEqual(ids, INDEX.units.filter(u => u.section === entry.section).map(u => u.id), 'every unit of the section')
+  const pool = ids.flatMap(id => units.find(u => u.id === id).lessons)
+  const first = challengeSet(pool, 'try-1', 20), second = challengeSet(pool, 'try-2', 20)
+  assert.equal(first.length, 20)
+  assert.equal(new Set(first.map(e => e.id.split('.')[0])).size, 20, 'one question from each of twenty different lessons')
+  const overlap = first.filter(e => second.some(x => x.id === e.id)).length
+  assert.ok(overlap <= 8, `a second try shares only ${overlap} of its twenty questions with the first`)
+  const seen = new Set()
+  for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) for (const e of challengeSet(pool, seed, 20)) seen.add(e.id.split('.')[0])
+  assert.equal(seen.size, pool.length, 'over a few tries every lesson of the section gets asked about')
 })

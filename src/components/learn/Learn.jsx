@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { GraduationCap, Play, Repeat, Target, ChevronRight, CloudOff, RefreshCw, Lock, LockKeyhole, Trophy, Sparkles, Megaphone } from 'lucide-react'
-import { INDEX, learnSummary } from '../../lib/learn/engine'
+import { INDEX, learnSummary, challengeName } from '../../lib/learn/engine'
 import { unitAccess } from '../../lib/learn/access'
 import { SECTIONS, CONCEPTS } from '../../lib/learn/outline'
 import { prettyDate } from '../../lib/daily5Days'
@@ -158,7 +158,7 @@ function UnitHeader({ unit, unitState, gated, adFirst }) {
       {!gated && unitState.state === 'current' && unitState.challenge === 'open' && (
         <Link to={`/learn/challenge/${unit.id}`} data-testout={unit.id}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 8, minHeight: 44, fontSize: 13, fontWeight: 800, color: 'var(--purpleT)' }}>
-          <Trophy size={15} aria-hidden="true" /> Already know this? Take the unit challenge
+          <Trophy size={15} aria-hidden="true" /> {unit.checkpoint ? 'Already know it all?' : 'Already know this?'} Take the {challengeName(unit).toLowerCase()}
         </Link>
       )}
     </header>

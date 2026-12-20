@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Check, ExternalLink, Eye, Play } from 'lucide-react'
-import { INDEX, learnSummary } from '../../lib/learn/engine'
+import { INDEX, learnSummary, challengeName } from '../../lib/learn/engine'
 import { unitAccess } from '../../lib/learn/access'
 import { newBreak, needOf, tick, isDone, secondsLeft, onShown, onPaused, onAsked, onFailed, onEnded } from '../../lib/learn/adBreak'
 import { prefersReducedMotion } from '../game/parts'
@@ -25,7 +25,7 @@ function targetFor(then, unit, next) {
   return '/learn'
 }
 
-const targetLabel = (target, unit) => (target.startsWith('/learn/lesson/') ? `Start Unit ${unit.n}` : target.startsWith('/learn/challenge/') ? 'Start the unit challenge' : 'Back to the path')
+const targetLabel = (target, unit) => (target.startsWith('/learn/lesson/') ? `Start Unit ${unit.n}` : target.startsWith('/learn/challenge/') ? `Start the ${challengeName(unit).toLowerCase()}` : 'Back to the path')
 
 function Frame({ ad, children }) {
   return (

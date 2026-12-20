@@ -121,7 +121,7 @@ export const CONTENT = {
     heading: 'Learn and practise on ELLTPulse',
     intro: 'ELLTPulse is a free place to follow a plan like this one:',
     items: [
-      '**The Learn path** has 24 short lessons in 6 units, from building a sentence to words that go together, reading for meaning, and "can", "must" and "should". Each lesson shows a rule, then asks 8 or 9 questions, with a reason after every answer. Questions you miss come back later, and lessons return for review after 1, 3 and 7 days. Each unit ends with a 10-question challenge, and you can try the challenge first if you think you already know the unit.',
+      '**The Learn path** has 27 short lessons in 7 units, from building a sentence to words that go together, reading for meaning, and "can", "must" and "should". Each lesson shows a rule, then asks 8 or 9 questions, with a reason after every answer. Questions you miss come back later, and lessons return for review after 1, 3 and 7 days. Units 1 to 6 each end with a 10-question challenge, and you can try the challenge first if you think you already know the unit. Unit 7 is a checkpoint: three lessons that mix what you learned in units 1 to 6, then a 20-question test of the whole section.',
       '**The Daily 5** is five questions a day, one each from vocabulary, word choice, grammar, fixing a sentence and reading. It takes a few minutes, so it is easy to keep a streak.',
       '**The Today page** shows your next lesson, your Daily 5, your day streak and your study plan.',
       '**Practice areas** for reading, listening, writing and speaking, and full mock tests when you are ready.',

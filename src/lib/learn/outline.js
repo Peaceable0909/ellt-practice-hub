@@ -32,7 +32,11 @@ export const CONCEPTS = Object.freeze({
   'modal-might':           { label: 'Might and may',                    lesson: 'f6-l4' },
 })
 
-const challenge = id => ({ id, minutes: 5 })
+// A unit's challenge asks CHALLENGE_SIZE questions from that unit. A challenge can say otherwise (the Checkpoint's test does):
+//   size   how many questions it asks (docs/LEARN.md)
+//   name   what the screens call it, in place of "Unit challenge"
+//   pool   'section' draws its questions from every unit of the section, not only from this unit
+const challenge = (id, extra = {}) => ({ id, minutes: 5, ...extra })
 
 export const SECTIONS = Object.freeze([
   {
@@ -99,7 +103,15 @@ export const SECTIONS = Object.freeze([
         ],
         challenge: challenge('f6-c'),
       },
-      { id: 'f7', title: 'Checkpoint',              blurb: 'A longer mixed test of the whole section.', soon: true },
+      {
+        id: 'f7', title: 'Checkpoint', checkpoint: true, blurb: 'Mixed practice from units 1 to 6, then a longer test of the whole section.',
+        lessons: [
+          { id: 'f7-l1', title: 'Sentences and verbs',   minutes: 7, concept: 'word-order' },
+          { id: 'f7-l2', title: 'Nouns and small words', minutes: 7, concept: 'plurals' },
+          { id: 'f7-l3', title: 'Reading and modals',    minutes: 7, concept: 'main-idea' },
+        ],
+        challenge: challenge('f7-c', { minutes: 10, size: 20, name: 'Checkpoint test', pool: 'section' }),
+      },
     ],
   },
   { id: 's2', title: 'Confident English', level: 'B1',          blurb: 'Opinions, experiences, plans and linking your ideas.', soon: true, units: [] },
