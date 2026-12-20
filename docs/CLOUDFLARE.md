@@ -129,7 +129,7 @@ Waiting for another service, such as Gemini or Supabase, does not count as proce
 - **The daily reminder job** is one run a day, and the free plan gives that whole run 10 ms of processing time, however many students it emails. Each student costs about a quarter of a millisecond (building their email and working out their streak and XP). In a test against a simulated database on an ordinary computer, 40 students took about 9 ms and 80 took about 18 ms. So **about 30 to 40 students is the most the free plan can email each morning**. Cloudflare's machines will differ a little, so treat that as an estimate. The 50 outgoing requests allow far more (about 150 students), so processing time is the limit to watch.
   - Past that point the morning log shows an error about exceeding the CPU time limit, and some or all of the emails are not sent.
   - Two ways out: switch on the $5 plan, or keep the Vercel project only for the morning job. For the second one, leave Vercel's cron switched on, set `CRON_ENABLED` to `false` here, and keep `APPS_SCRIPT_URL`, `APPS_SCRIPT_SECRET`, `CRON_SECRET`, `SITE_URL` and the Supabase variables on Vercel. Vercel's free plan does not have this limit.
-- **Files:** each file can be up to 25 MiB and a site can have 20,000 files. This one has about 240 files, the largest under 5 MB. The Worker's own code is about 28 KiB zipped (the free limit is 3 MB).
+- **Files:** each file can be up to 25 MiB and a site can have 20,000 files. This one has about 320 files, the largest under 5 MB. The Worker's own code is about 55 KiB zipped (the free limit is 3 MB).
 
 ## For developers
 
