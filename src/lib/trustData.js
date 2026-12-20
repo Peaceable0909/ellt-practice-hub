@@ -127,6 +127,7 @@ export const STORAGE_ITEMS = [
  * When you ship something a student would notice, add a line at the top. Leave out work behind the scenes.
  */
 export const WHATS_NEW = [
+  { date: '2026-12-20', title: 'Unit 7 on the Learn path: the Checkpoint. Three lessons that mix what you learned in units 1 to 6, then a 20-question test of the whole section.' },
   { date: '2026-12-20', title: 'Nine free study guides, with exercises: learning English on your own, grammar, vocabulary, reading, listening, writing, speaking, the Duolingo English Test and the Oxford ELLT. They are in the footer of every page.' },
   { date: '2026-12-19', title: 'Handwriting photos now work with big phone pictures. They are made smaller before they are sent, and you can add up to 3 pages.' },
   { date: '2026-12-19', title: 'Fixed: when the AI could not give feedback (for example after the daily limit), its message was saved as a result with a band that was not real. Now the message is shown and nothing is saved.' },

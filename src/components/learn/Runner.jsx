@@ -158,7 +158,7 @@ function Session({ kind, params, rows, addResult, learn, todayKey, gate, price }
   const exercises = useMemo(() => {
     if (!plan.ok || content.status !== 'ready') return null
     if (kind === 'lesson') return own?.exercises || []
-    if (kind === 'challenge') return challengeSet(lessons, `${seed0}:${attempt}`)
+    if (kind === 'challenge') return challengeSet(lessons, `${seed0}:${attempt}`, plan.size)
     if (kind === 'review') return own ? reviewSet(own, before.progress.lessons[plan.lessonId]?.wrong || [], `rev|${plan.lessonId}|${plan.stage}`) : []
     return fixSet(plan.concept, lessons.filter(l => plan.only.includes(l.id)), missedIds(open.rows), `fix|${plan.concept}|${todayKey}`)
   }, [plan, kind, content.status, lessons, attempt])
@@ -226,6 +226,7 @@ function Session({ kind, params, rows, addResult, learn, todayKey, gate, price }
         <Result mode={kind} title={plan.heading} ok={done.ok} score={done.row.score} total={done.row.total}
           xp={done.xp} saveState={saveState} onRetry={() => save(done.row)}
           passed={done.passed} testedOut={done.testedOut} watch={done.watch} next={done.next} nextPaid={done.nextPaid} nextAd={done.nextAd} priceLabel={label}
+          name={kind === 'challenge' ? plan.name : undefined} wholeSection={kind === 'challenge' && plan.section}
           firstLesson={kind === 'lesson' && !plan.practice} onAgain={kind === 'challenge' ? again : undefined} />
       </Page>
     )

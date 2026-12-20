@@ -9,7 +9,7 @@ import { SECTIONS, CONCEPTS } from './outline.js'
 
 export const MAX_TRIES = 3            // a missed exercise is asked again, up to this many tries, then the answer is shown
 export const REVIEW_DAYS = [1, 3, 7]  // a finished lesson comes back for review this many days later
-export const CHALLENGE_SIZE = 10
+export const CHALLENGE_SIZE = 10      // questions in a unit challenge, unless the outline says otherwise (the Checkpoint's test is longer)
 export const REVIEW_SIZE = 5
 export const FIX_SIZE = 6
 export const CONCEPT_WINDOW = 10      // a concept score looks at the most recent answers, at least this many
@@ -18,6 +18,26 @@ export const WEAK_MIN = 5
 export const MAX_REVIEWS_SHOWN = 2
 
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0)
+
+// ── a unit's challenge ───────────────────────────────────────────────────────
+
+/** How many questions a unit's challenge asks: CHALLENGE_SIZE, unless the outline gives the challenge its own `size`. */
+export const challengeSize = unit => {
+  const n = unit?.challenge?.size
+  return Number.isInteger(n) && n > 0 ? n : CHALLENGE_SIZE
+}
+
+/** How many of them have to be right to pass: the same share as everywhere else (LEARN_PASS). */
+export const challengeNeed = unit => Math.ceil(challengeSize(unit) * LEARN_PASS - 1e-9)
+
+/** What the screens call it: "Unit challenge", or the name the outline gives it ("Checkpoint test"). */
+export const challengeName = unit => unit?.challenge?.name || 'Unit challenge'
+
+/** The units whose text the challenge needs: its own, or every unit of its section when the outline says `pool: 'section'`. */
+export function challengeUnits(unit, index = INDEX) {
+  if (!unit) return []
+  return unit.challenge?.pool === 'section' ? index.units.filter(u => u.section === unit.section).map(u => u.id) : [unit.id]
+}
 const stampOf = r => { const t = Date.parse(r?.completed_at); return Number.isFinite(t) ? t : 0 }
 
 // ── ids ──────────────────────────────────────────────────────────────────────
@@ -47,7 +67,7 @@ export function buildIndex(sections = SECTIONS) {
   for (const s of sections) {
     for (const u of s.units || []) {
       if (u.soon || !u.lessons?.length) continue
-      const unit = { id: u.id, title: u.title, blurb: u.blurb, section: s.id, n: units.length + 1, challenge: u.challenge, lessons: [] }
+      const unit = { id: u.id, title: u.title, blurb: u.blurb, section: s.id, n: units.length + 1, challenge: u.challenge, checkpoint: !!u.checkpoint, lessons: [] }
       u.lessons.forEach((l, i) => {
         const entry = { ...l, unit: u.id, n: i + 1 }
         unit.lessons.push(entry)
@@ -375,9 +395,14 @@ export function runRow({ testId, title, type, exercises, run, extra = {} }) {
 
 const byId = list => { const seen = new Set(); return list.filter(x => (seen.has(x.id) ? false : (seen.add(x.id), true))) }
 
-/** A unit challenge: reserve questions, an equal share from each lesson, mixed. The seed decides which ones. */
+/**
+ * A unit challenge: reserve questions, an equal share from each lesson, mixed. The seed decides which ones.
+ * The lessons take turns in an order the seed decides too, so when a test asks about fewer lessons than there are (the Checkpoint's
+ * test draws on a whole section) it is not always the same lessons that are left out, and when the share cannot be equal it is not
+ * always the same lessons that get the extra question.
+ */
 export function challengeSet(lessons, seed, n = CHALLENGE_SIZE) {
-  const lines = lessons.map(l => shuffleSeeded(l.reserve || [], `${seed}|${l.id}`))
+  const lines = shuffleSeeded(lessons, `${seed}|turns`).map(l => shuffleSeeded(l.reserve || [], `${seed}|${l.id}`))
   const picked = []
   for (let round = 0; picked.length < n; round++) {
     let took = false

@@ -153,7 +153,7 @@ export const CONTENT = {
     heading: 'Practise grammar on ELLTPulse',
     intro: 'These are the parts of ELLTPulse that practise what this guide covers:',
     items: [
-      '**The Learn path** teaches grammar in short lessons. Units 1 to 4 and unit 6 cover building sentences, present, past and future, nouns and articles, small words such as prepositions, and can, must and should. Each lesson gives you one rule, then questions with a reason after every answer, and the ones you miss come back.',
+      '**The Learn path** teaches grammar in short lessons. Units 1 to 4 and unit 6 cover building sentences, present, past and future, nouns and articles, small words such as prepositions, and can, must and should. Each lesson gives you one rule, then questions with a reason after every answer, and the ones you miss come back. Unit 7 is a checkpoint that mixes all of these ideas.',
       '**Weak-spot practice.** When one idea keeps going wrong, the Learn page offers a short practice on just that idea.',
       '**The Daily 5** has two grammar questions in its five: one on grammar and one where you fix a sentence. It takes about two minutes and needs no account.',
       '**Writing feedback.** Write an answer in Practice and the AI feedback tells you what to fix and how, including grammar.',

@@ -41,7 +41,7 @@ test('typed addresses that mean nothing are refused, whatever they look like', (
   for (const id of ['f9-l1', 'f1-l9', '', undefined, null, '__proto__', 'constructor', 'f1-c', '../f1-l1']) {
     assert.equal(plan('lesson', { id }).reason, 'unknown', String(id))
   }
-  for (const unit of ['f9', '', undefined, '__proto__', 'f7']) {
+  for (const unit of ['f9', '', undefined, '__proto__', 'f8', 'f0']) {
     assert.equal(plan('challenge', { unit }).reason, 'unknown', String(unit))
   }
   for (const concept of ['nope', '', undefined, '__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
@@ -74,6 +74,35 @@ test('unit challenge: open for the current unit (test-out), locked for later one
   // the unit after a passed one is now the current one, so its challenge is open
   assert.equal(plan('challenge', { unit: 'f2' }, [challengeRow('f1', 8)]).ok, true)
   assert.equal(plan('challenge', { unit: 'f3' }, [challengeRow('f1', 8)]).reason, 'locked')
+})
+
+test('the Checkpoint test: named, twenty questions, asks about the whole section, open from the day unit 7 is reached', () => {
+  const sixDone = INDEX.order.slice(0, 24).map(id => lessonRow(id))
+  assert.equal(plan('challenge', { unit: 'f7' }, INDEX.order.slice(0, 20).map(id => lessonRow(id))).reason, 'locked', 'not before unit 6 is complete')
+  const p = plan('challenge', { unit: 'f7' }, sixDone)
+  assert.equal(p.ok, true)
+  assert.equal(p.testId, 'game:learn:f7-c')
+  assert.equal(p.size, 20)
+  assert.equal(p.name, 'Checkpoint test')
+  assert.equal(p.title, 'Checkpoint test')
+  assert.equal(p.heading, 'Checkpoint test')
+  assert.equal(p.section, true)
+  assert.equal(p.minutes, 10)
+  assert.deepEqual(p.units, ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7'], 'the questions come from every unit of the section')
+  assert.deepEqual(p.extra, { unit: 'f7' })
+  const attempt = score => ({ skill: 'reading', test_id: challengeTestId('f7'), score, total: 20, completed_at: at(12), answers: { game: true, type: 'challenge' } })
+  assert.equal(plan('challenge', { unit: 'f7' }, [...sixDone, attempt(15)]).ok, true, '15 of 20 is not a pass, so it can be tried again')
+  assert.equal(plan('challenge', { unit: 'f7' }, [...sixDone, attempt(16)]).reason, 'passed', '16 of 20 is, and it is not taken again once passed')
+})
+
+test('an ordinary unit challenge keeps its name, its ten questions and its own unit only', () => {
+  const p = plan('challenge', { unit: 'f1' })
+  assert.equal(p.size, 10)
+  assert.equal(p.name, 'Unit challenge')
+  assert.equal(p.title, 'Unit challenge: Build a sentence')
+  assert.equal(p.section, false)
+  assert.deepEqual(p.units, ['f1'])
+  assert.equal(p.label, 'Unit 1 challenge')
 })
 
 test('a review needs its lesson first, and only the next stage opens', () => {

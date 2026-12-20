@@ -6,6 +6,7 @@ import {
   normalizeAnswer, isCorrect, modelAnswer, hashSeed, shuffleSeeded, optionsFor, wordBank,
   newRun, answerRun, nextRun, runProgress, summarizeRun, runRow, MAX_TRIES,
   challengeSet, reviewSet, fixSet, missedIds, richParts, verdict, answersOf, mergeLearnRows,
+  challengeSize, challengeNeed, challengeName, challengeUnits, CHALLENGE_SIZE,
 } from '../src/lib/learn/engine.js'
 import { SECTIONS, CONCEPTS } from '../src/lib/learn/outline.js'
 import { c, w, a, lesson } from '../src/lib/learn/build.js'
@@ -32,18 +33,58 @@ test('test ids round-trip and anything else is not a Learn row', () => {
 
 test('the outline is a straight path: unique ids, "coming soon" units left out, every lesson teaches a known idea', () => {
   const idx = buildIndex()
-  assert.equal(idx.units.length, 6)
-  assert.equal(idx.order.length, 24)
+  assert.equal(idx.units.length, 7)
+  assert.equal(idx.order.length, 27)
   assert.equal(new Set(idx.order).size, idx.order.length)
   for (const id of idx.order) {
     const l = idx.lessons.get(id)
     assert.ok(CONCEPTS[l.concept], `${id} has a concept`)
-    assert.equal(CONCEPTS[l.concept].lesson, id, `${l.concept} points back at the lesson that teaches it`)
+    // a teaching lesson is the one its idea points back at; the Checkpoint's lessons only revisit ideas taught earlier
+    if (!idx.byUnit.get(l.unit).checkpoint) assert.equal(CONCEPTS[l.concept].lesson, id, `${l.concept} points back at the lesson that teaches it`)
+    else assert.notEqual(CONCEPTS[l.concept].lesson, id, `${id} revisits an idea taught earlier`)
     assert.ok(l.minutes >= 3 && l.minutes <= 10, `${id} minutes`)
   }
   const soon = SECTIONS.flatMap(s => s.units).filter(u => u.soon)
   assert.ok(soon.length + SECTIONS.filter(s => s.soon).length >= 3, 'later units and sections are shown as coming soon')
   for (const u of soon) assert.equal(idx.byUnit.has(u.id), false)
+})
+
+// ── a unit's challenge ───────────────────────────────────────────────────────
+
+test('a challenge is ten questions unless the outline says otherwise, and the pass mark follows its size', () => {
+  const f1 = INDEX.byUnit.get('f1')
+  assert.equal(challengeSize(f1), CHALLENGE_SIZE)
+  assert.equal(challengeNeed(f1), 8)
+  assert.equal(challengeName(f1), 'Unit challenge')
+  assert.deepEqual(challengeUnits(f1), ['f1'])
+  for (const junk of [undefined, null, {}, { challenge: {} }, { challenge: { size: 0 } }, { challenge: { size: -4 } }, { challenge: { size: 2.5 } }, { challenge: { size: '20' } }]) {
+    assert.equal(challengeSize(junk), CHALLENGE_SIZE, JSON.stringify(junk))
+  }
+  assert.equal(challengeNeed({ challenge: { size: 20 } }), 16)
+  assert.equal(challengeNeed({ challenge: { size: 5 } }), 4)
+  assert.deepEqual(challengeUnits(undefined), [])
+})
+
+test('the Checkpoint is flagged, named, and asks about the whole section', () => {
+  const f7 = INDEX.byUnit.get('f7')
+  assert.equal(f7.checkpoint, true)
+  assert.ok(INDEX.units.filter(u => u.id !== 'f7').every(u => u.checkpoint === false))
+  assert.equal(challengeSize(f7), 20)
+  assert.equal(challengeNeed(f7), 16)
+  assert.equal(challengeName(f7), 'Checkpoint test')
+  assert.deepEqual(challengeUnits(f7), ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7'])
+})
+
+test('a pool of the whole section stays inside that section', () => {
+  const idx = buildIndex([
+    { id: 's1', units: [{ id: 'a1', title: 'A', lessons: [{ id: 'a1-l1', title: 'x', minutes: 5, concept: 'word-order' }], challenge: { id: 'a1-c', minutes: 5 } }] },
+    { id: 's2', units: [
+      { id: 'b1', title: 'B', lessons: [{ id: 'b1-l1', title: 'y', minutes: 5, concept: 'plurals' }], challenge: { id: 'b1-c', minutes: 5 } },
+      { id: 'b2', title: 'C', checkpoint: true, lessons: [{ id: 'b2-l1', title: 'z', minutes: 5, concept: 'plurals' }], challenge: { id: 'b2-c', minutes: 9, size: 20, name: 'Checkpoint test', pool: 'section' } },
+    ] },
+  ])
+  assert.deepEqual(challengeUnits(idx.byUnit.get('b2'), idx), ['b1', 'b2'])
+  assert.deepEqual(challengeUnits(idx.byUnit.get('b1'), idx), ['b1'], 'an ordinary unit asks about itself only')
 })
 
 // ── progress and unlocking ───────────────────────────────────────────────────
@@ -138,6 +179,27 @@ test('a pass is never lost, whichever order the attempts arrive in', () => {
     assert.equal(p.challenges.f1.passed, true)
     assert.equal(p.done.size, 4)
   }
+})
+
+test('the Checkpoint test is passed with 16 of 20, not 8 of 10 and not 15 of 20, and it counts the Checkpoint\'s lessons as done', () => {
+  const row = (score, total = 20) => challengeRow('f7', score, 10, { total })
+  assert.equal(progressFrom([row(16)]).challenges.f7.passed, true)
+  assert.equal(progressFrom([row(20)]).challenges.f7.passed, true)
+  assert.equal(progressFrom([row(15)]).challenges.f7.passed, false)
+  assert.deepEqual([...progressFrom([row(17)]).done].sort(), ['f7-l1', 'f7-l2', 'f7-l3'], 'only the Checkpoint\'s own lessons: the earlier units are not passed for the student')
+})
+
+test('the Checkpoint opens only after unit 6, and its test is open from the day the unit is reached', () => {
+  const before = pathState(progressFrom(INDEX.order.slice(0, 20).map(id => lessonRow(id))))
+  const u7 = before.units.find(u => u.id === 'f7')
+  assert.equal(u7.state, 'locked')
+  assert.equal(u7.challenge, 'locked')
+  const reached = pathState(progressFrom(INDEX.order.slice(0, 24).map(id => lessonRow(id))))
+  assert.equal(reached.next.id, 'f7-l1')
+  assert.equal(reached.units.find(u => u.id === 'f7').state, 'current')
+  assert.equal(reached.units.find(u => u.id === 'f7').challenge, 'open')
+  const all = pathState(progressFrom(INDEX.order.map(id => lessonRow(id))))
+  assert.equal(all.finished, true)
 })
 
 test('a lesson taken for real is not marked as tested out', () => {
@@ -384,6 +446,22 @@ test('a unit challenge has ten different reserve questions, shared out across th
   const per = {}
   for (const e of set) per[e.id.split('.')[0]] = (per[e.id.split('.')[0]] || 0) + 1
   assert.ok(Object.values(per).every(n => n >= 2 && n <= 3), JSON.stringify(per))
+})
+
+test('a challenge of another size asks that many, and the lessons take turns so none is always left out', () => {
+  const nine = ['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9'].map(id => mk(id, 'word-order', 8, 6))
+  const set = challengeSet(nine, 'seed', 5)
+  assert.equal(set.length, 5)
+  assert.equal(new Set(set.map(e => e.id.split('.')[0])).size, 5, 'five lessons, one question each')
+  const left = new Set(nine.map(l => l.id))
+  for (const seed of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) for (const e of challengeSet(nine, seed, 5)) left.delete(e.id.split('.')[0])
+  assert.equal(left.size, 0, `over a few tries every lesson gets a question; never asked: ${[...left]}`)
+  // more questions than lessons: an equal share first, then a second round for some
+  const two = challengeSet(nine, 'seed', 12)
+  const per = {}
+  for (const e of two) per[e.id.split('.')[0]] = (per[e.id.split('.')[0]] || 0) + 1
+  assert.equal(two.length, 12)
+  assert.ok(Object.values(per).every(n => n <= 2) && Object.keys(per).length === 9, JSON.stringify(per))
 })
 
 test('the same seed gives the same challenge and a new seed gives a new one', () => {

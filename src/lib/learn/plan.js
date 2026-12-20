@@ -2,7 +2,7 @@
 // the path already shows a locked lesson as locked, but anyone can type /learn/lesson/f3-l4 into the address bar.
 // Pure code: the screens pass the student's rows and the date.
 
-import { INDEX, REVIEW_DAYS, learnSummary, lessonTestId, challengeTestId, reviewTestId, fixTestId } from './engine.js'
+import { INDEX, REVIEW_DAYS, learnSummary, lessonTestId, challengeTestId, reviewTestId, fixTestId, challengeSize, challengeName, challengeUnits } from './engine.js'
 import { CONCEPTS } from './outline.js'
 import { GATE_OPEN, unitAccess } from './access.js'
 
@@ -62,11 +62,13 @@ export function planFor(kind, params = {}, rows = [], { todayKey, tz = 0, index 
     if (access === 'locked' || access === 'checking') return no(access === 'locked' ? 'paywall' : 'checking', { unit })
     if (state.challenge === 'locked') return no('locked', { unit })
     if (access === 'ad') return no('ad', { unit })
+    // The Checkpoint's test has its own name and asks about the whole section, so it needs the text of every unit in it
+    const named = !!unit.challenge?.name
     return {
       ok: true, kind, key: `challenge:${unit.id}`,
-      testId: challengeTestId(unit.id), title: `Unit challenge: ${unit.title}`, heading: unit.title,
-      label: `Unit ${unit.n} challenge`, minutes: unit.challenge?.minutes ?? 5,
-      units: [unit.id], unitId: unit.id,
+      testId: challengeTestId(unit.id), title: named ? challengeName(unit) : `Unit challenge: ${unit.title}`, heading: named ? challengeName(unit) : unit.title,
+      label: named ? `Unit ${unit.n}` : `Unit ${unit.n} challenge`, minutes: unit.challenge?.minutes ?? 5,
+      units: challengeUnits(unit, index), unitId: unit.id, size: challengeSize(unit), name: challengeName(unit), section: unit.challenge?.pool === 'section',
       practice: false,
       extra: { unit: unit.id },
     }

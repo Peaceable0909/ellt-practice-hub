@@ -18,13 +18,16 @@ const KIND = { lesson: 'Lesson complete', challenge: 'Unit challenge', review: '
  *   nextPaid   that lesson is behind the one-time payment and this student has not paid: offer the unlock instead of "Next"
  *   nextAd     that lesson is in a unit that starts with a short ad (src/lib/learn/ads.js): say so, and "Next" leads to the ad
  *   watch      ideas that had a miss: each links back to its lesson
+ *   name       what a challenge is called when it is not "Unit challenge" (the Checkpoint test)
+ *   wholeSection  the challenge asked about the whole section, so what a pass shows is that the section is known, not one unit
  */
-export default function Result({ mode, title, ok, score, total, xp = 0, saveState, onRetry, passed = false, testedOut = 0, watch = [], next = null, nextPaid = false, nextAd = false, priceLabel = '', firstLesson = false, onAgain }) {
+export default function Result({ mode, title, ok, score, total, xp = 0, saveState, onRetry, passed = false, testedOut = 0, watch = [], next = null, nextPaid = false, nextAd = false, priceLabel = '', firstLesson = false, onAgain, name = '', wholeSection = false }) {
   const [confetti, setConfetti] = useState(() => !prefersReducedMotion() && saveState !== 'practice' && (mode === 'challenge' ? passed : total > 0 && score === total))
   const head = useRef(null)
   useEffect(() => { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }) }, [])
 
-  const headline = mode === 'challenge' ? (passed ? 'Unit challenge passed!' : 'Not this time, and that is fine') : verdict(score, total)
+  const called = name || 'Unit challenge'
+  const headline = mode === 'challenge' ? (passed ? `${called} passed!` : 'Not this time, and that is fine') : verdict(score, total)
   const goesOn = next && (mode === 'lesson' || (mode === 'challenge' && passed))
   const offer = !!goesOn && nextPaid                  // the way on is the unlock page, not the next lesson
   const ad = !!goesOn && nextAd && !offer             // the way on is a short ad, then the next lesson
@@ -36,7 +39,7 @@ export default function Result({ mode, title, ok, score, total, xp = 0, saveStat
       <Confetti active={confetti} onDone={() => setConfetti(false)} />
       <div style={{ textAlign: 'center', marginBottom: 14 }}>
         <img src="/brand/mascot.webp" alt="" width="72" height="58" style={{ display: 'block', margin: '0 auto 6px', width: 72, height: 58 }} />
-        <div style={{ fontSize: 11, fontWeight: 900, color: 'var(--textM)', textTransform: 'uppercase', letterSpacing: '0.7px' }}>{KIND[mode]}{title ? ` · ${title}` : ''}</div>
+        <div style={{ fontSize: 11, fontWeight: 900, color: 'var(--textM)', textTransform: 'uppercase', letterSpacing: '0.7px' }}>{mode === 'challenge' ? called : KIND[mode]}{title && title !== called ? ` · ${title}` : ''}</div>
         <h1 ref={head} tabIndex={-1} style={{ fontSize: 24, fontWeight: 900, color: 'var(--text)', margin: '4px 0 2px', outline: 'none' }}>{headline}</h1>
         <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--textM)' }}>{score} of {total} right the first time</div>
       </div>
@@ -49,7 +52,7 @@ export default function Result({ mode, title, ok, score, total, xp = 0, saveStat
           <span style={{ ...chip, background: 'var(--purpleBg)', color: 'var(--purpleT)', border: '2px solid var(--purpleBdr)' }}><Zap size={14} fill="currentColor" aria-hidden="true" /> +{xp} XP</span>
         )}
         {mode === 'challenge' && passed && (
-          <span style={{ ...chip, background: 'var(--amberBg)', color: 'var(--amberT)', border: '2px solid var(--amberBdr)' }}><Trophy size={14} aria-hidden="true" /> Unit mastered</span>
+          <span style={{ ...chip, background: 'var(--amberBg)', color: 'var(--amberT)', border: '2px solid var(--amberBdr)' }}><Trophy size={14} aria-hidden="true" /> {wholeSection ? 'Section mastered' : 'Unit mastered'}</span>
         )}
       </div>
 
@@ -62,7 +65,7 @@ export default function Result({ mode, title, ok, score, total, xp = 0, saveStat
       {mode === 'challenge' && (
         <p style={{ margin: '0 0 14px', textAlign: 'center', fontSize: 14, fontWeight: 700, lineHeight: 1.55, color: 'var(--text)' }}>
           {passed
-            ? (testedOut > 0 ? `Every lesson in this unit now counts as done${testedOut === 1 ? ' (1 you had not taken)' : ` (${testedOut} you had not taken)`}.` : 'You have shown you know this unit.')
+            ? `${wholeSection ? 'You have shown you know this whole section.' : testedOut > 0 ? '' : 'You have shown you know this unit.'}${testedOut > 0 ? `${wholeSection ? ' ' : ''}Every lesson in this unit now counts as done${testedOut === 1 ? ' (1 you had not taken)' : ` (${testedOut} you had not taken)`}.` : ''}`
             : `You need ${needed} of ${total} to pass. Nothing is lost: look at the ideas below, then try again with new questions.`}
         </p>
       )}

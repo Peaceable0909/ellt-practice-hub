@@ -21,8 +21,8 @@ This page is the design. The first slice of it is built; the later stages are li
 | **1. The path** | A winding path of lessons with done, next and locked states, unit challenges, the Today card. | Built |
 | **2. The lesson engine** | Teach card, four kinds of exercise, instant explanations, mistakes asked again, result screen, XP. | Built |
 | **3. Adaptive layer** | Concept scores from recent answers, weak-spot practice, spaced reviews 1, 3 and 7 days after a lesson. | Built |
-| **Content** | Section 1, units 1 to 6 (24 lessons and 6 unit challenges), all written for this app. | Built |
-| Content, rest | Section 1 unit 7 (the checkpoint); sections 2 to 4. | Outline only, shown as "Coming soon" |
+| **Content** | Section 1, units 1 to 7 (27 lessons, 6 unit challenges and the Checkpoint test), all written for this app. | Built |
+| Content, rest | Sections 2 to 4. | Outline only, shown as "Coming soon" |
 | **Paying for the units after the first** | Unit 1 free, one payment of $1 (a setting) opens the rest. Off until the owner adds `UNLOCK_ENABLED=true` (a saved key alone does nothing). | Built, see [PAYMENTS.md](PAYMENTS.md) |
 | **An ad before each new unit** | One short ad, once per unit, after Unit 1. Off until the owner adds `ADS_ENABLED=true`. | Built, see [ADS.md](ADS.md) |
 | **Placement** | A short test that puts a new student at the right unit. | Not built. Meanwhile every unit has a *test-out* (below). |
@@ -39,7 +39,7 @@ This page is the design. The first slice of it is built; the later stages are li
    3. *Ask again*: anything missed on the first try comes back at the end until it is right (at most three tries, then the answer is shown and the lesson moves on). A lesson cannot be failed, only finished.
    4. *Apply*: the last exercise is always one where the student **produces** English (builds a sentence or types a word), not just picks one.
    5. *Result*: first-try accuracy, XP, which ideas need another look, and the next lesson.
-4. A **unit challenge** (ten questions) closes each unit. Eight right or more passes it.
+4. A **unit challenge** (ten questions) closes each unit. Eight right or more passes it. Unit 7 is the exception: its **Checkpoint test** has twenty questions about the whole section and needs sixteen.
 5. After a lesson, **reviews** come back on their own (1, 3 and 7 days later), and a **weak-spot** card appears when one idea keeps going wrong.
 
 ## Section 1: Foundations (A2 to B1)
@@ -56,15 +56,24 @@ The first section is pitched at what exam candidates still get wrong, so it is n
 | **4. Small words that matter** | 4.1 When does it happen? · 4.2 Where is it? · 4.3 Which way? · 4.4 Words that go together | `prep-time`, `prep-place`, `prep-movement`, `verb-prep` |
 | **5. Reading for meaning** | 5.1 What is it about? · 5.2 Find the detail · 5.3 Read between the lines · 5.4 A word you do not know | `main-idea`, `detail`, `inference`, `vocab-context` |
 | **6. Can, must and should** | 6.1 What can you do? · 6.2 Must or mustn't? · 6.3 Good advice · 6.4 Maybe, maybe not | `modal-can`, `modal-must`, `modal-should`, `modal-might` |
-| 7. Checkpoint | A longer mixed test of the whole section | Outline only |
+| **7. Checkpoint** | 7.1 Sentences and verbs (units 1 and 2) · 7.2 Nouns and small words (units 3 and 4) · 7.3 Reading and modals (units 5 and 6) · then the **Checkpoint test** | Nothing new: the eight ideas of the two units each lesson revisits |
 
 Later sections, outline only: **2. Confident English (B1)**: opinions, experiences, plans, linking ideas. **3. Academic English (B2)**: formal writing, argument, summarising. **4. Advanced English (C1 and above)**: precision, nuance, exam-level tasks.
+
+### The Checkpoint (unit 7)
+
+The last unit of the section teaches nothing new. It is for the student who has been through units 1 to 6 and wants to see the ideas side by side, and for the one who tested out of most of them.
+
+- **Three mixed lessons.** Each revisits two units, so eight ideas: 7.1 units 1 and 2, 7.2 units 3 and 4, 7.3 units 5 and 6. Every exercise is tagged with the *real* idea it tests (`word-order`, `plurals`, `modal-must`...), not with a Checkpoint idea, so a miss feeds the same concept score and the same *Worth another look* link to the lesson that teaches it. Each lesson has nine core exercises (seven to choose, one typed, and the last one built, as everywhere), which between them ask about all eight ideas, and eight reserve ones, one for each idea, and nothing about any other idea. The teach card says which units it revisits and gives three reminders; a lesson here may therefore cover many ideas, which the one-idea rule of the other lessons does not allow (the tests exempt units flagged `checkpoint: true` in the outline).
+- **Not a repeat.** No question is the same as one in the units it revisits (`tests/learn-content.test.mjs` checks this), because weak-spot practice mixes the questions of every lesson the student has finished.
+- **The Checkpoint test** is the unit's challenge with three settings in the outline (`size: 20`, `name: 'Checkpoint test'`, `pool: 'section'`). It asks twenty questions, **one from each of twenty different lessons of the section** (27 lessons, so seven are left out each time, and the seed decides which), taken from the reserve questions, and 16 right (80%) passes it. Passing it is the same "mastery check" as any unit challenge: it counts the Checkpoint's own three lessons as done (a test-out) and adds the +20 XP, but it does **not** mark units 1 to 6 as passed, because those have their own challenges.
+- **Open from the day unit 7 is reached**, like every unit challenge, so a student can go straight to it. The Learn page says *Already know it all? Take the checkpoint test*, the result says *Section mastered*, and the failed-attempt text names the ideas that were missed.
 
 ### Lesson content rules
 
 All lesson text is original. Nothing is copied or adapted from any course, textbook, exam booklet or app.
 
-- Each lesson has one **teach card** (an intro, one to three rules with examples, one tip), **8 or 9 core exercises** and **5 or 6 reserve exercises**. Reserve exercises are never shown in the lesson itself. They feed the unit challenge, reviews and weak-spot practice, so those always bring *new* questions.
+- Each lesson has one **teach card** (an intro, one to three rules with examples, one tip), **8 or 9 core exercises** and **5 to 8 reserve exercises**. Reserve exercises are never shown in the lesson itself. They feed the unit challenge, reviews and weak-spot practice, so those always bring *new* questions.
 - Every exercise is tagged with a **concept** (one idea, for example `sv-agreement`). A few exercises carry a neighbouring concept on purpose, for example a past-tense question that also tests question order.
 - Every exercise has a **reason** shown after the answer, in plain words, saying *why*.
 - The correct answer is written first in the content files and the options are **shuffled at run time**, so nobody learns "the answer is always A".
@@ -87,7 +96,7 @@ Exactly these rules, and nothing hidden.
 
 1. Lessons are taken **in order**. The first lesson that is not done is *next*. Everything before it is *done*, everything after it is *locked*.
 2. A unit's lessons are done one by one. When all of them are done, the unit is complete and the next unit's first lesson is *next*.
-3. **Test-out.** The unit challenge of the unit that is *next* (or complete) is open at any time. Passing it (80% or more, no retries inside the challenge) counts every lesson of that unit as done. A passed challenge cannot be retaken, so a pass can never be lost.
+3. **Test-out.** The unit challenge of the unit that is *next* (or complete) is open at any time. Passing it (80% or more, no retries inside the challenge) counts every lesson of that unit as done. A passed challenge cannot be retaken, so a pass can never be lost. The Checkpoint's test follows the same rule (16 of 20).
 4. Failing a challenge costs nothing. It saves the attempt, names the ideas that were missed, and the student can try again with a different set of questions.
 5. The challenge is **not** required to move on after finishing the lessons. It is a mastery check that earns a star and bonus XP, not a gate. (A lesson cannot be failed, and weak ideas are caught by the adaptive layer, so a hard gate would only frustrate.)
 6. A finished lesson never un-finishes. It can be opened again to **practise**, and a replay saves **nothing**: it cannot lower the XP of the first time and it cannot farm more. The screen says so ("You finished this one before, so this is practice. Nothing here is saved."). Two exceptions follow from the rules above. A lesson that was only *tested out of* has never been taken, so its first play is a real, saved attempt. A challenge that was failed can be taken again, and every attempt is saved (the result shows only the XP gained over the previous attempt). Weak-spot practice has one saved attempt per idea per day; a second round the same day is practice.
@@ -153,7 +162,8 @@ Learn does not need a new table. Every finished lesson, challenge and review is 
 | What an address may open (route guards, replay rule, the payment gate, the ad) | `src/lib/learn/plan.js`, `src/lib/learn/access.js` |
 | The ad before a new unit | `src/lib/learn/ads.js` (the owner's settings), `src/lib/learn/adBreak.js` (units passed, the countdown), `src/components/learn/AdBreak.jsx`, `api/unlock.js` (`status` carries it) |
 | Lessons that failed to save | `src/lib/learn/pending.js`, and `src/components/learn/useLearnSync.js` (uploads them again) |
-| Lesson text and exercises (one file per unit, loaded when needed) | `src/data/learn/f1.js`, `f2.js`, `f3.js`, `f4.js`, `f5.js`, `f6.js`, `index.js` |
+| Lesson text and exercises (one file per unit, loaded when needed) | `src/data/learn/f1.js`, `f2.js`, `f3.js`, `f4.js`, `f5.js`, `f6.js`, `f7.js` (the Checkpoint), `index.js` |
+| How long and how big a unit's challenge is (`size`, `name`, `pool`) | the `challenge(...)` entry of the unit in `outline.js`, read by `challengeSize`, `challengeNeed`, `challengeName` and `challengeUnits` in `engine.js` |
 | Screens: path page, path drawing, lesson player, exercises, result, routes | `src/components/learn/` (`Learn.jsx`, `Path.jsx`, `Runner.jsx`, `Player.jsx`, `Exercise.jsx`, `Teach.jsx`, `Result.jsx`, `index.jsx`) |
 | Today card | `src/components/learn/LearnCard.jsx` |
 | The unlock page (payment) | `src/components/learn/Unlock.jsx`, `src/lib/unlockApi.js`, `api/unlock.js` |
@@ -165,6 +175,7 @@ Learn does not need a new table. Every finished lesson, challenge and review is 
 2. Write it in `src/data/learn/<unit>.js` with the helpers in `build.js` (correct answer first, a reason for every exercise).
 3. Register the file in `src/data/learn/index.js`.
 4. Run `npm test`. `tests/learn-content.test.mjs` fails on a missing reason, a duplicate option, an answer that is not among the options, an unknown concept, a lesson with too few exercises, or a lesson that does not end with a production exercise.
+5. A unit whose challenge should be longer, named differently or drawn from the whole section only needs the `size`, `name` and `pool: 'section'` settings on its `challenge(...)` entry; the path, the plan, the result screen and the ad page read them from there.
 
 ## Things that need a person's decision
 
