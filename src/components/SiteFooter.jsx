@@ -4,7 +4,7 @@ import { footerColumns } from '../lib/trustData'
 import { ADS_LIVE, CONSENT_EVENT } from '../lib/adsense'
 import './site-footer.css'
 
-// The footer of every public page (the home page, the Daily 5, the privacy page and the information pages): three columns
+// The footer of every public page (the home page, the Daily 5, the privacy page, the information pages and the study guides): four columns
 // of links, then the line that says the site is independent. The links come from src/lib/trustData.js, so they cannot differ
 // from page to page.
 //
@@ -17,7 +17,7 @@ export default function SiteFooter({ loggedIn = false }) {
     <div className="sf">
       <nav aria-label="Footer" className="sf-cols">
         {footerColumns(loggedIn).map(col => (
-          <div key={col.heading} className="sf-col">
+          <div key={col.heading} className={col.wide ? 'sf-col sf-col--wide' : 'sf-col'}>
             <h2 className="sf-h">{col.heading}</h2>
             <ul className="sf-list">
               {col.links.map(l => <li key={l.label}><Link to={l.to}>{l.label}</Link></li>)}

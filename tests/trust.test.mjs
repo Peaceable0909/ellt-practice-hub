@@ -8,6 +8,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { TRUST_PAGES, TRUST_PATHS } from '../src/lib/trust.js'
 import { STORAGE_ITEMS, WHATS_NEW, footerColumns } from '../src/lib/trustData.js'
 import { PUBLIC_PATHS, PRIVATE_PATHS, buildRobots, buildSitemap } from '../src/lib/seo.js'
+import { TOPIC_PATHS } from '../src/lib/topics.js'
 
 const root = new URL('../', import.meta.url)
 const read = p => readFileSync(new URL(p, root), 'utf8')
@@ -58,12 +59,12 @@ test('the page list, the routes and the files agree', () => {
   }
 })
 
-test('the footer links to every information page and the privacy page, in every case, and only to pages that exist', () => {
-  const known = new Set(['/', '/play', '/privacy', '/today', ...TRUST_PATHS])
+test('the footer links to every information page, every study guide and the privacy page, in every case, and only to pages that exist', () => {
+  const known = new Set(['/', '/play', '/privacy', '/today', ...TRUST_PATHS, ...TOPIC_PATHS])
   for (const loggedIn of [false, true]) {
     const links = footerColumns(loggedIn).flatMap(c => c.links)
     for (const l of links) assert.ok(known.has(l.to.split('#')[0]), `the footer links to ${l.to}, which is not a page`)
-    for (const path of [...TRUST_PATHS, '/privacy']) assert.ok(links.some(l => l.to === path), `the footer does not link to ${path}`)
+    for (const path of [...TRUST_PATHS, ...TOPIC_PATHS, '/privacy']) assert.ok(links.some(l => l.to === path), `the footer does not link to ${path}`)
   }
   assert.ok(footerColumns(false).flatMap(c => c.links).some(l => l.label === 'Log in'))
   assert.ok(footerColumns(true).flatMap(c => c.links).some(l => l.label === 'Open the app'))
@@ -73,7 +74,7 @@ test('the footer links to every information page and the privacy page, in every 
 })
 
 test('every link inside the pages goes to a page that exists, and every #anchor exists', () => {
-  const known = new Set(['/', '/play', '/privacy', '/today', ...TRUST_PATHS])
+  const known = new Set(['/', '/play', '/privacy', '/today', ...TRUST_PATHS, ...TOPIC_PATHS])
   const files = [...readdirSync(new URL('src/components/trust/', root)).filter(f => f.endsWith('.jsx')).map(f => `src/components/trust/${f}`), 'src/lib/trust.js', 'src/lib/trustData.js', 'src/components/game/Privacy.jsx']
   for (const file of files) {
     for (const m of read(file).matchAll(/\bto(?:=|:\s*)["'](\/[^"']*)["']/g)) {
@@ -204,6 +205,20 @@ test('the exam disclaimer credits what the site uses, and the credit in the DET 
     if (re.test(text)) assert.ok(disclaimer.includes(name), `the app now uses ${name} material: credit it on the exam disclaimer (see content-sources/CREDITS.md)`)
   }
   assert.ok(disclaimer.includes('not affiliated with, endorsed by or sponsored by'))
+})
+
+test('the exam disclaimer says so when practice sets carry material from the exam providers', () => {
+  // Some sets are labelled with the book or test they came from, and some play a recording that an exam provider hosts.
+  // The disclaimer must not call them "not official papers" or "written for this site". If the owner removes or replaces
+  // that material, these labels go and the test stops asking; the wording can then be made simpler.
+  const data = sourceFiles('src/data').filter(f => !f.includes('/det/') && !f.includes('/learn/')).map(f => read(f)).join('\n')
+  const carried = /source:\s*'(Cambridge IELTS|IELTS Official)|https:\/\/oxfordellt\.com\//.test(data)
+  const disclaimer = page('Disclaimer')
+  assert.ok(!/They are not official papers/.test(disclaimer), 'that sentence is not true while the practice sets carry exam-provider material')
+  if (!carried) return
+  for (const needed of ['sample tests that exam providers publish', 'published IELTS practice books', 'belongs to its owners, not to ELLTPulse', 'does not give an official result', 'Cambridge IELTS 17']) {
+    assert.ok(disclaimer.includes(needed), `the practice sets carry exam-provider material, so the exam disclaimer must say "${needed}"`)
+  }
 })
 
 test('the help page takes its numbers from the app, and the terms and privacy page agree about age', () => {

@@ -3,6 +3,7 @@
 // (the list of page paths they all share is in trust.js).
 
 import { TRUST_PAGES } from './trust.js'
+import { TOPIC_PAGES } from './topics.js'
 
 const link = path => {
   const page = TRUST_PAGES.find(p => p.path === path)
@@ -10,8 +11,10 @@ const link = path => {
 }
 
 /**
- * The three columns of the footer, the same on every public page. The privacy page is older than the others and
+ * The four columns of the footer, the same on every public page. The privacy page is older than the others and
  * lives in game/, so it is listed here by hand. Someone who is signed in is offered the app instead of the log in page.
+ * The study guides (src/lib/topics.js) have their own column, so that every public page links to every guide.
+ * `wide` marks a long column: on a phone it takes the whole row and lays its links out in two columns.
  */
 export function footerColumns(loggedIn = false) {
   return [
@@ -27,7 +30,8 @@ export function footerColumns(loggedIn = false) {
       link('/contact'),
       { to: '/contact#report', label: 'Report a problem' },
     ] },
-    { heading: 'Legal', links: [
+    { heading: 'Guides', wide: true, links: TOPIC_PAGES.map(t => ({ to: t.path, label: t.label })) },
+    { heading: 'Legal', wide: true, links: [
       { to: '/privacy', label: 'Privacy' },
       link('/terms'),
       link('/cookies'),
@@ -123,6 +127,7 @@ export const STORAGE_ITEMS = [
  * When you ship something a student would notice, add a line at the top. Leave out work behind the scenes.
  */
 export const WHATS_NEW = [
+  { date: '2026-12-20', title: 'Nine free study guides, with exercises: learning English on your own, grammar, vocabulary, reading, listening, writing, speaking, the Duolingo English Test and the Oxford ELLT. They are in the footer of every page.' },
   { date: '2026-12-19', title: 'Handwriting photos now work with big phone pictures. They are made smaller before they are sent, and you can add up to 3 pages.' },
   { date: '2026-12-19', title: 'Fixed: when the AI could not give feedback (for example after the daily limit), its message was saved as a result with a band that was not real. Now the message is shown and nothing is saved.' },
   { date: '2026-12-19', title: 'The light and dark switch now changes the first screen of the home page too.' },
