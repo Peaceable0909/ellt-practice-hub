@@ -6,27 +6,28 @@ const URL_ = 'https://script.test/exec'
 const json = body => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
 const msgs = n => Array.from({ length: n }, (_, i) => ({ to: `s${i}@example.com`, subject: `Subject ${i}`, html: `<p>${i}</p>`, text: `${i}` }))
 
-// A stand-in for the deployed script, in its new (2) or original (1) form.
-function fakeScript({ version = 2, quota = 1000, secret = 'right', invalid = [], down = false, throws = false } = {}) {
-  const calls = [], delivered = []
+// A stand-in for the deployed script, in its newest (3), second (2) or original (1) form.
+function fakeScript({ version = 3, quota = 1000, secret = 'right', invalid = [], down = false, throws = false } = {}) {
+  const calls = [], delivered = [], keys = new Set()
   async function fetchImpl(url, init) {
     const b = JSON.parse(init.body)
     calls.push(b)
     if (throws) throw new TypeError('network down')
     if (down) return new Response('<html>Bad gateway</html>', { status: 502 })
-    if (b.secret !== secret) return json({ error: version === 2 ? 'unauthorized' : 'Unauthorized' })
+    if (b.secret !== secret) return json({ error: version >= 2 ? 'unauthorized' : 'Unauthorized' })
     if (version === 1) {
       if (!Array.isArray(b.to)) return json({ error: "TypeError: Cannot read properties of undefined (reading 'join')" })
       delivered.push(b.to[0]); return json({ success: true })
     }
     const results = []
-    let sent = 0
+    let sent = 0, duplicates = 0
     for (const m of b.messages) {
+      if (version >= 3 && m.key && keys.has(m.key)) { duplicates++; results.push({ ok: true, duplicate: true }); continue }
       if (invalid.includes(m.to)) results.push({ ok: false, error: 'invalid_email' })
       else if (quota < 1) results.push({ ok: false, error: 'quota' })
-      else { quota--; sent++; delivered.push(m.to); results.push({ ok: true }) }
+      else { quota--; sent++; delivered.push(m.to); results.push({ ok: true }); if (version >= 3 && m.key) keys.add(m.key) }
     }
-    return json({ ok: true, version: 2, sent, failed: results.length - sent, remaining: quota, results })
+    return json({ ok: true, version, sent, failed: results.length - sent - duplicates, ...(version >= 3 ? { duplicates } : {}), remaining: quota, results })
   }
   return { fetchImpl, calls, delivered }
 }
@@ -44,8 +45,26 @@ test('25 messages go out as 3 calls, not 25', async () => {
 
 test('nothing to send makes no calls', async () => {
   const s = fakeScript()
-  assert.deepEqual(await run(s, []), { sent: 0, failed: [], remaining: null, problem: null })
+  assert.deepEqual(await run(s, []), { sent: 0, duplicates: 0, failed: [], remaining: null, problem: null })
   assert.equal(s.calls.length, 0)
+})
+
+test('a key travels with its message, and "already sent" counts as accepted but is reported', async () => {
+  const s = fakeScript()
+  const m = key => ({ ...msgs(1)[0], key })
+  const first = await run(s, [m('welcome:abc'), m('welcome:def')])
+  assert.deepEqual([first.sent, first.duplicates, first.failed], [2, 0, []])
+  assert.deepEqual(s.calls[0].messages.map(x => x.key), ['welcome:abc', 'welcome:def'])
+  const again = await run(s, [m('welcome:abc'), m('welcome:new')])
+  assert.deepEqual([again.sent, again.duplicates, again.failed, again.problem], [2, 1, [], null])
+  assert.equal(s.delivered.length, 3, 'the repeat was not delivered again')
+})
+
+test('an older script ignores keys, and nothing breaks', async () => {
+  const s = fakeScript({ version: 2 })
+  const m = { ...msgs(1)[0], key: 'welcome:abc' }
+  const r = await run(s, [m, m])
+  assert.deepEqual([r.sent, r.duplicates, r.failed], [2, 0, []])
 })
 
 test('one message also carries the fields the original script reads', async () => {

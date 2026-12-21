@@ -34,16 +34,19 @@ async function post(fetchImpl, url, payload) {
 }
 
 /**
- * messages: [{ to, subject, html, text?, name?, replyTo? }]
+ * messages: [{ to, subject, html, text?, name?, replyTo?, key? }]
+ *   key  an optional short label such as "welcome:<student id>". A script from version 3 on does not send the same key twice
+ *        within three days (it answers "already sent"), so a job that runs twice cannot email anyone twice. Older scripts ignore it.
  * Resolves (never throws) with
- *   sent       how many were accepted
+ *   sent       how many were accepted, including any the script said it had already sent
+ *   duplicates how many of those were already sent earlier (only a version 3 script can say)
  *   failed     positions in `messages` that were not sent
  *   remaining  emails Google will still let the account send today, or null if the script did not say
  *   problem    null, or 'unauthorized' | 'not_set_up' | 'quota' | 'unreachable' (see PROBLEM_TEXT)
  */
 export async function sendMail({ url, secret, messages, fetchImpl = (...a) => globalThis.fetch(...a) }) {
   const done = new Array(messages.length).fill(false)
-  const state = { remaining: null, problem: null, legacy: false }
+  const state = { remaining: null, problem: null, legacy: false, duplicates: 0 }
   const note = p => { if (!state.problem || (STOPPING.has(p) && !STOPPING.has(state.problem))) state.problem = p }
   const noteRemaining = n => { if (typeof n === 'number' && Number.isFinite(n)) state.remaining = state.remaining == null ? n : Math.min(state.remaining, n) }
 
@@ -69,7 +72,7 @@ export async function sendMail({ url, secret, messages, fetchImpl = (...a) => gl
       noteRemaining(out.remaining)
       items.forEach((_, k) => {
         const x = out.results[k]
-        if (x && x.ok === true) done[at + k] = true
+        if (x && x.ok === true) { done[at + k] = true; if (x.duplicate === true) state.duplicates++ }
         else if (x && x.error === 'quota') note('quota')
       })
       return
@@ -93,5 +96,5 @@ export async function sendMail({ url, secret, messages, fetchImpl = (...a) => gl
   }))
 
   const failed = done.flatMap((ok, i) => (ok ? [] : [i]))
-  return { sent: messages.length - failed.length, failed, remaining: state.remaining, problem: failed.length ? state.problem : null }
+  return { sent: messages.length - failed.length, duplicates: state.duplicates, failed, remaining: state.remaining, problem: failed.length ? state.problem : null }
 }

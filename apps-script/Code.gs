@@ -1,9 +1,9 @@
 /**
- * ELLTPulse mailer, version 2.
+ * ELLTPulse mailer, version 3.
  *
- * A tiny web app that sends the emails ELLTPulse asks it to send (mentor messages and daily
- * reminders) from the Google account that deployed it. See README.md in this folder for the
- * step-by-step set-up.
+ * A tiny web app that sends the emails ELLTPulse asks it to send (mentor messages, daily
+ * reminders, welcome and progress emails) from the Google account that deployed it. See
+ * README.md in this folder for the step-by-step set-up.
  *
  * What it will and will not do:
  *  - It only sends when the request carries the shared secret stored in this script's Script
@@ -12,19 +12,24 @@
  *    nothing that can read your inbox.
  *  - One recipient per message, at most 20 messages per request, checked against Google's
  *    daily sending limit before anything is sent.
+ *  - A message may carry a short "key" (for example "welcome:<student id>"). A key that was
+ *    already used in the last 3 days is not sent a second time, so a job that runs twice, or
+ *    two browser tabs asking at once, can never email a student twice.
  *
- * Request (POST, JSON):   { "secret": "...", "messages": [ { "to", "subject", "html", "text", "name", "replyTo" } ] }
+ * Request (POST, JSON):   { "secret": "...", "messages": [ { "to", "subject", "html", "text", "name", "replyTo", "key" } ] }
  * The first version of this script took { "secret", "to": ["a@b.c"], "subject", "html" }; that
  * shape still works.
- * Reply: { ok, version, sent, failed, remaining, results: [ { ok } | { ok: false, error } ] }
+ * Reply: { ok, version, sent, failed, duplicates, remaining, results: [ { ok } | { ok: true, duplicate: true } | { ok: false, error } ] }
  */
 
-var VERSION = 2;
+var VERSION = 3;
 var MAX_MESSAGES = 20;      // per request
 var MAX_SUBJECT = 200;
 var MAX_HTML = 200000;      // characters
 var MAX_TEXT = 60000;
 var DEFAULT_SENDER_NAME = 'ELLTPulse';
+var KEY_PREFIX = 'sent:';   // Script Properties that remember which keys were used
+var KEY_DAYS = 3;           // how long a key is remembered
 
 // ── Run these from the editor (the Run button), once ─────────────────────────
 
@@ -56,7 +61,7 @@ function sendMeATest() {
   MailApp.sendEmail({
     to: me,
     subject: 'ELLTPulse mailer test',
-    body: 'If you can read this, the ELLTPulse mailer can send email from this account.',
+    body: 'If you can read this, the ELLTPulse mailer (version ' + VERSION + ') can send email from this account.',
     name: senderName_()
   });
   Logger.log('Sent a test email to ' + me + '. Emails you can still send today: ' + MailApp.getRemainingDailyQuota());
@@ -87,14 +92,18 @@ function doPost(e) {
   if (list.length > MAX_MESSAGES) return json_({ ok: false, error: 'too_many' });
 
   var remaining = MailApp.getRemainingDailyQuota();
+  var claims = claimKeys_(list);     // '' (no key), a claimed key, or 'duplicate'
   var results = [];
   var sent = 0;
+  var duplicates = 0;
+  var failed = 0;
   var stop = false;
 
   for (var i = 0; i < list.length; i++) {
+    if (claims[i] === 'duplicate') { results.push({ ok: true, duplicate: true }); duplicates++; continue; }
     var m = clean_(list[i]);
-    if (m.error) { results.push({ ok: false, error: m.error }); continue; }
-    if (stop || remaining < 1) { results.push({ ok: false, error: 'quota' }); continue; }
+    if (m.error) { results.push({ ok: false, error: m.error }); failed++; continue; }
+    if (stop || remaining < 1) { results.push({ ok: false, error: 'quota' }); failed++; continue; }
     try {
       MailApp.sendEmail({
         to: m.to,
@@ -111,12 +120,17 @@ function doPost(e) {
       var quota = /too many times|limit exceeded|quota/i.test(String(err && err.message));
       if (quota) stop = true;
       results.push({ ok: false, error: quota ? 'quota' : 'send_failed' });
+      failed++;
     }
   }
 
-  var failed = results.length - sent;
-  console.log('mailer: sent ' + sent + ', failed ' + failed + ', remaining quota ' + remaining);
-  return json_({ ok: true, version: VERSION, sent: sent, failed: failed, remaining: remaining, results: results });
+  // A key is only kept for an email that really went out, so a failed one can be tried again later.
+  var unsent = [];
+  for (var j = 0; j < list.length; j++) if (claims[j] && claims[j] !== 'duplicate' && !results[j].ok) unsent.push(claims[j]);
+  releaseKeys_(unsent);
+
+  console.log('mailer: sent ' + sent + ', failed ' + failed + ', already sent ' + duplicates + ', remaining quota ' + remaining);
+  return json_({ ok: true, version: VERSION, sent: sent, failed: failed, duplicates: duplicates, remaining: remaining, results: results });
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -147,6 +161,61 @@ function oneLine_(v, max) {
 
 function senderName_() {
   return oneLine_(PropertiesService.getScriptProperties().getProperty('SENDER_NAME'), 60) || DEFAULT_SENDER_NAME;
+}
+
+/** A message's key, if it has a usable one: short, and only letters, digits and : _ . - */
+function keyOf_(raw) {
+  return raw && typeof raw.key === 'string' && /^[A-Za-z0-9:_.\-]{1,100}$/.test(raw.key) ? raw.key : '';
+}
+
+/**
+ * For every message that has a key: says 'duplicate' if the key was used in the last few days, otherwise
+ * remembers it (before sending, so two requests at the same moment cannot both pass) and returns it.
+ * Messages without a key give ''. The check runs under a lock, and only the check, so sending stays fast.
+ */
+function claimKeys_(list) {
+  var out = [];
+  var wanted = false;
+  for (var i = 0; i < list.length; i++) if (keyOf_(list[i])) wanted = true;
+  if (!wanted) { for (var k = 0; k < list.length; k++) out.push(''); return out; }
+
+  var lock = LockService.getScriptLock();
+  var locked = false;
+  try { lock.waitLock(8000); locked = true; } catch (err) { /* could not wait: carry on, a rare repeat is better than a lost email */ }
+  try {
+    var props = PropertiesService.getScriptProperties();
+    forgetOldKeys_(props);
+    var now = Date.now();
+    var span = KEY_DAYS * 86400000;
+    for (var j = 0; j < list.length; j++) {
+      var key = keyOf_(list[j]);
+      if (!key) { out.push(''); continue; }
+      var before = Number(props.getProperty(KEY_PREFIX + key));
+      if (before && now - before < span) { out.push('duplicate'); continue; }
+      props.setProperty(KEY_PREFIX + key, String(now));
+      out.push(key);
+    }
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+  return out;
+}
+
+function releaseKeys_(keys) {
+  if (!keys.length) return;
+  var props = PropertiesService.getScriptProperties();
+  for (var i = 0; i < keys.length; i++) props.deleteProperty(KEY_PREFIX + keys[i]);
+}
+
+/** Once a day, removes keys older than KEY_DAYS so the script's small storage never fills up. */
+function forgetOldKeys_(props) {
+  var now = Date.now();
+  if (now - Number(props.getProperty('KEYS_CLEANED_AT') || 0) < 86400000) return;
+  var all = props.getProperties();
+  for (var name in all) {
+    if (name.indexOf(KEY_PREFIX) === 0 && now - Number(all[name]) > KEY_DAYS * 86400000) props.deleteProperty(name);
+  }
+  props.setProperty('KEYS_CLEANED_AT', String(now));
 }
 
 /** Checks one message and returns it in a safe shape, or { error }. */

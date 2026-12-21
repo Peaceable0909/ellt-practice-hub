@@ -1,6 +1,6 @@
 # ELLTPulse mailer (Google Apps Script)
 
-`Code.gs` is the small web app that sends ELLTPulse's emails (mentor messages and daily reminders) from a Gmail account.
+`Code.gs` (version 3) is the small web app that sends ELLTPulse's emails (mentor messages, daily reminders and the welcome and progress emails) from a Gmail account. It never sends the same keyed email twice within three days.
 
 Set-up, changing the sender, limits and troubleshooting are in [`docs/EMAIL.md`](../docs/EMAIL.md). In short:
 
