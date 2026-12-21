@@ -23,8 +23,9 @@ export const BRAND = {
 // Email apps do not load web fonts reliably, so use what the reader's device already has.
 export const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"
 
-// Used only when nothing else says where the site lives. Set SITE_URL once you have your own domain.
-export const FALLBACK_SITE = 'https://ellt-practice-hub.vercel.app'
+// Used only when nothing else says where the site lives (a scheduled job has no visitor). It is the real address, the same one the search
+// engine code assumes (a test keeps the two equal). SITE_URL replaces it, for example to try the site on another domain.
+export const FALLBACK_SITE = 'https://elltpulse.com'
 
 /** Makes any text safe to put inside HTML, including inside a quoted attribute. */
 export const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')

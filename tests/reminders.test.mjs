@@ -110,12 +110,13 @@ test('names are first names only and are escaped; links use SITE_URL', async () 
   assert.equal(backend.mail[0].replyTo, 'hello@example.org')
 })
 
-test('without SITE_URL the morning job links to the original address, not to wherever it was called from or to an unconnected domain', async () => {
+test('without SITE_URL the morning job links to the real address (elltpulse.com), not to wherever it was called from or to an unconnected domain', async () => {
   boot({ SITE_URL: undefined, VERCEL_PROJECT_PRODUCTION_URL: 'www.parked.example' })
   await run()   // the request says app.test
   const amina = backend.mail.find(m => m.to[0] === 'amina@example.com')
-  assert.match(amina.html, /src="https:\/\/ellt-practice-hub\.vercel\.app\/brand\/mascot-email\.png"/)
-  assert.match(amina.html, /href="https:\/\/ellt-practice-hub\.vercel\.app\/today"/)
+  assert.match(amina.html, /src="https:\/\/elltpulse\.com\/brand\/mascot-email\.png"/)
+  assert.match(amina.html, /href="https:\/\/elltpulse\.com\/today"/)
+  assert.ok(!amina.html.includes('vercel.app'), 'nothing in the email points at the old preview address')
   assert.ok(!amina.html.includes('parked.example') && !amina.html.includes('app.test'))
 })
 
