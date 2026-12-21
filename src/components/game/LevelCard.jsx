@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Zap, Target, Check } from 'lucide-react'
 import Avatar from '../Avatar'
 import XpGuide from './XpGuide'
+import WeekGoal from './WeekGoal'
 import { GOAL_CHOICES, GOAL_LABELS, DEFAULT_GOAL, gameSummary, xpToReach } from '../../lib/game'
 import { nextUnlock } from '../../lib/avatar'
 import { quietCard } from '../PlanBits'
@@ -82,7 +83,7 @@ export default function LevelCard({ results = [], todayKey, showGoal = true, ava
                 const on = n === goal
                 return (
                   <button key={n} type="button" onClick={() => pick(n)} aria-pressed={on} title={`${GOAL_LABELS[n]}: ${n} XP a day`}
-                    style={{ minHeight: 34, padding: '0 10px', borderRadius: 99, fontFamily: 'Nunito, sans-serif', fontSize: 12, fontWeight: 800, cursor: 'pointer',
+                    style={{ minHeight: 40, padding: '0 10px', borderRadius: 99, fontFamily: 'Nunito, sans-serif', fontSize: 12, fontWeight: 800, cursor: 'pointer',
                       border: `2px solid ${on ? 'var(--green)' : 'var(--border)'}`, background: on ? 'var(--greenBg)' : 'var(--bg2)', color: on ? 'var(--greenT)' : 'var(--textM)' }}>
                     {GOAL_LABELS[n]} {n}
                   </button>
@@ -98,6 +99,8 @@ export default function LevelCard({ results = [], todayKey, showGoal = true, ava
           </div>
         </div>
       )}
+
+      {showGoal && <WeekGoal results={results} todayKey={todayKey} />}
 
       <XpGuide level={g.level} avatar={avatar} />
     </section>

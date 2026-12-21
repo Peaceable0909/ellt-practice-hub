@@ -246,3 +246,107 @@ test('a day is named the way a student would say it, on their own clock', () => 
   assert.equal(dayLabel('not a time', '2026-03-10'), '')
   assert.equal(dayLabel(undefined, '2026-03-10'), '')
 })
+
+// ── the weekly goal ─────────────────────────────────────────────────────────────
+
+import { weekStart, weekGoal, WEEK_GOAL_CHOICES, DEFAULT_WEEK_GOAL, WEEK_GOAL_LABELS } from '../src/lib/game.js'
+
+// December 2026: Monday the 14th, Sunday the 20th, Monday the 21st
+const dec = (day, hh = 12) => `2026-12-${String(day).padStart(2, '0')}T${String(hh).padStart(2, '0')}:00:00Z`
+const done = (day, over = {}) => ({ skill: 'reading', test_id: `W${day}`, score: 5, total: 10, completed_at: dec(day), ...over })
+
+test('a week runs Monday to Sunday: every day belongs to the Monday before it', () => {
+  for (let day = 14; day <= 20; day++) assert.equal(weekStart(`2026-12-${day}`), '2026-12-14', `Dec ${day}`)
+  assert.equal(weekStart('2026-12-21'), '2026-12-21', 'the next Monday starts the next week')
+  assert.equal(weekStart('2027-01-01'), '2026-12-28', 'a week can cross a year')
+  assert.equal(weekStart('2024-02-29'), '2024-02-26', 'and a leap day')
+})
+
+test('something that is not a day has no week', () => {
+  for (const bad of [null, undefined, '', 'today', '2026-13-40', '2026-12-1', 20261214, {}]) assert.equal(weekStart(bad), null, String(bad))
+  assert.equal(weekGoal([done(14)], 'nope'), null)
+})
+
+test('the week lists seven days, Monday first, and marks the ones with practice', () => {
+  const w = weekGoal([done(14), done(16), done(17)], '2026-12-17', 0, 5)
+  assert.deepEqual(w.days.map(d => d.letter), ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+  assert.deepEqual(w.days.map(d => d.name), ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
+  assert.deepEqual(w.days.map(d => d.key), ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'])
+  assert.deepEqual(w.days.map(d => d.active), [true, false, true, true, false, false, false])
+  assert.deepEqual(w.days.map(d => d.today), [false, false, false, true, false, false, false])
+  assert.deepEqual(w.days.map(d => d.future), [false, false, false, false, true, true, true])
+  assert.equal(w.start, '2026-12-14')
+  assert.equal(w.end, '2026-12-20')
+  assert.equal(w.active, 3)
+})
+
+test('the goal is about showing up: a day counts however the practice went, and more than one result in a day is still one day', () => {
+  const w = weekGoal([done(14, { score: 0 }), done(14, { test_id: 'other', score: 10 }), done(15, { score: 0, total: 0 })], '2026-12-16', 0, 3)
+  assert.equal(w.active, 2)
+  assert.equal(w.need, 1)
+})
+
+test('practice that only lives in the browser does not count, the same as for the streak', () => {
+  const w = weekGoal([{ skill: 'listening', test_id: 'daily_challenge', score: 5, total: 5, completed_at: dec(14) }, { skill: 'vocab', test_id: 'vocab_daily', score: 5, total: 5, completed_at: dec(15) }], '2026-12-16', 0, 5)
+  assert.equal(w.active, 0)
+})
+
+test('a result dated ahead of the device clock counts for nothing yet', () => {
+  const w = weekGoal([done(14), done(19)], '2026-12-16', 0, 5)
+  assert.equal(w.active, 1)
+  assert.equal(w.days[5].active, false)
+})
+
+test('the days follow the student\'s own clock, not UTC', () => {
+  // 23:30 UTC on Monday is already Tuesday for someone one hour ahead, and still Monday for someone one hour behind
+  const late = [done(14, { completed_at: '2026-12-14T23:30:00Z' })]
+  assert.deepEqual(weekGoal(late, '2026-12-16', 60).days.map(d => d.active).slice(0, 3), [false, true, false])
+  assert.deepEqual(weekGoal(late, '2026-12-16', -60).days.map(d => d.active).slice(0, 3), [true, false, false])
+  // and a Sunday-night result for someone ahead of UTC belongs to the next week
+  const sunday = [done(20, { completed_at: '2026-12-20T23:30:00Z' })]
+  assert.equal(weekGoal(sunday, '2026-12-21', 60).active, 1)
+  assert.equal(weekGoal(sunday, '2026-12-20', 0).active, 1)
+})
+
+test('how many days are missing, how many are left, and whether the goal can still be reached', () => {
+  const rows = [done(14), done(15)]
+  let w = weekGoal(rows, '2026-12-16', 0, 5)          // Wednesday, nothing today yet: Wed to Sun can all still count
+  assert.equal(w.active, 2); assert.equal(w.need, 3); assert.equal(w.left, 5); assert.equal(w.reachable, true); assert.equal(w.done, false)
+  w = weekGoal([...rows, done(16)], '2026-12-16', 0, 5)   // practised today: only Thu to Sun are left
+  assert.equal(w.active, 3); assert.equal(w.need, 2); assert.equal(w.left, 4)
+  w = weekGoal(rows, '2026-12-19', 0, 5)              // Saturday: Sat and Sun are left but three are missing
+  assert.equal(w.left, 2); assert.equal(w.need, 3); assert.equal(w.reachable, false)
+  w = weekGoal(rows, '2026-12-20', 0, 3)              // Sunday, one missing, today still open
+  assert.equal(w.left, 1); assert.equal(w.need, 1); assert.equal(w.reachable, true)
+})
+
+test('reaching the goal is done, and extra days are a bonus', () => {
+  const rows = [done(14), done(15), done(16), done(17), done(18)]
+  const w = weekGoal(rows, '2026-12-18', 0, 5)
+  assert.equal(w.done, true); assert.equal(w.need, 0); assert.equal(w.reachable, true)
+  assert.equal(weekGoal([...rows, done(19)], '2026-12-19', 0, 5).active, 6)
+})
+
+test('only the offered goal sizes are used, and the default is one of them', () => {
+  assert.deepEqual(WEEK_GOAL_CHOICES, [3, 5, 7])
+  assert.ok(WEEK_GOAL_CHOICES.includes(DEFAULT_WEEK_GOAL))
+  for (const n of WEEK_GOAL_CHOICES) assert.ok(WEEK_GOAL_LABELS[n], `label for ${n}`)
+  for (const bad of [0, 1, 4, 8, 99, -3, '5', null, undefined, NaN]) assert.equal(weekGoal([], '2026-12-16', 0, bad).goal, DEFAULT_WEEK_GOAL, String(bad))
+  for (const n of WEEK_GOAL_CHOICES) assert.equal(weekGoal([], '2026-12-16', 0, n).goal, n)
+})
+
+test('a new week starts again from nothing, and the old week is not touched', () => {
+  const rows = [done(14), done(15), done(16), done(17), done(18)]
+  assert.equal(weekGoal(rows, '2026-12-20', 0, 5).done, true)
+  const monday = weekGoal(rows, '2026-12-21', 0, 5)
+  assert.equal(monday.active, 0)
+  assert.equal(monday.start, '2026-12-21')
+  assert.equal(monday.left, 7)
+})
+
+test('the weekly goal never changes the rows it is given', () => {
+  const rows = [done(14), done(15)]
+  const copy = JSON.parse(JSON.stringify(rows))
+  weekGoal(rows, '2026-12-16', 0, 5)
+  assert.deepEqual(rows, copy)
+})

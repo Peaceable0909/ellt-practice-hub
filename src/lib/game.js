@@ -4,7 +4,7 @@
 // from the database at any time and nothing extra has to be stored. Pure functions: no network, no
 // browser, no clock (callers pass `todayKey` and `tz`, the minutes east of UTC).
 
-import { dayKey, shiftDay, isLocalOnly } from './mentorInsights.js'
+import { dayKey, shiftDay, isLocalOnly, activityDays } from './mentorInsights.js'
 
 /** What earns XP. Change a number here and every screen, email and test follows. */
 export const XP_RULES = Object.freeze({
@@ -163,6 +163,52 @@ export function dailyGoal(rows = [], todayKey, tz = 0, goal = DEFAULT_GOAL) {
   const g = GOAL_CHOICES.includes(goal) ? goal : DEFAULT_GOAL
   const xp = xpOnDay(rows, todayKey, tz)
   return { xp, goal: g, pct: Math.min(100, Math.round((xp / g) * 100)), done: xp >= g }
+}
+
+// ── the weekly goal ──────────────────────────────────────────────────────────
+//
+// "Practise on N days this week." A day counts when anything was saved on it (the same days the streak counts), so the goal is about
+// showing up, not about scoring. Weeks run Monday to Sunday on the student's own clock. The size is the student's choice and lives on
+// their device, like the daily goal; the days themselves are worked out from the saved results.
+
+export const WEEK_GOAL_CHOICES = [3, 5, 7]
+export const DEFAULT_WEEK_GOAL = 5
+export const WEEK_GOAL_LABELS = { 3: 'Light', 5: 'Steady', 7: 'Every day' }
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const isDayKey = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isFinite(Date.parse(`${k}T00:00:00Z`))
+
+/** The Monday of the week that holds this day ('YYYY-MM-DD'), or null when it is not a day. */
+export function weekStart(key) {
+  if (!isDayKey(key)) return null
+  const sundayFirst = new Date(`${key}T00:00:00Z`).getUTCDay()     // 0 is Sunday
+  return shiftDay(key, -((sundayFirst + 6) % 7))
+}
+
+/**
+ * This week at a glance: the seven days, which of them had practice, and how far that is from the goal.
+ *   days      [{ key, name, letter, active, today, future }] Monday first
+ *   active    days with practice so far
+ *   need      days still missing to reach the goal (0 once it is reached)
+ *   left      days that can still add one (today counts while it has no practice yet)
+ *   reachable false when there are not enough days left in the week
+ * null when `todayKey` is not a day.
+ */
+export function weekGoal(rows = [], todayKey, tz = 0, target = DEFAULT_WEEK_GOAL) {
+  const start = weekStart(todayKey)
+  if (!start) return null
+  const goal = WEEK_GOAL_CHOICES.includes(target) ? target : DEFAULT_WEEK_GOAL
+  const practised = activityDays((Array.isArray(rows) ? rows : []).filter(r => r && typeof r === 'object'), null, tz)
+  const days = WEEKDAYS.map((name, i) => {
+    const key = shiftDay(start, i)
+    const future = key > todayKey
+    return { key, name, letter: name[0], active: !future && practised.has(key), today: key === todayKey, future }     // a result dated ahead of this device's clock counts for nothing yet
+  })
+  const active = days.filter(d => d.active).length
+  const today = days.find(d => d.today)
+  const left = days.filter(d => d.future).length + (today && !today.active ? 1 : 0)
+  const need = Math.max(0, goal - active)
+  return { start, end: days[6].key, days, active, goal, need, left, done: active >= goal, reachable: need <= left }
 }
 
 /** Everything a screen needs in one go. */

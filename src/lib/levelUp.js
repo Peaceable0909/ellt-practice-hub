@@ -1,4 +1,4 @@
-// The level-up moment: when a student's level goes up, the app says so once and names what their buddy got (src/components/game/LevelUp.jsx).
+// The level-up moment: when a student's level goes up, the app says so once and names what their buddy got (src/components/game/Celebrate.jsx).
 //
 // The highest level a device has already congratulated is kept on that device, one number per account. The privacy page lists it
 // (src/lib/trustData.js): if the key or what is stored changes, change the page in the same pull request.
