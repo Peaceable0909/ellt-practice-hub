@@ -60,10 +60,29 @@ Levels 2 to 10 each open at least one buddy part (`level` on the part in `src/li
 | 9 | Master | 3,600 | Wizard hat |
 | 10 | Legend | 4,500 | Golden halo |
 
-- **The level-up message** (`src/components/game/LevelUp.jsx`, `LevelUpDialog.jsx`, rules in `src/lib/levelUp.js`) comes up once when the level goes up: the student's own buddy wearing what the level gave, "Level 3 · Climber", "New for your buddy: Graduation cap.", with confetti (not when the device asks for less motion), **Try it on** (opens the buddy editor with the part already on; Save keeps it) and **Keep going**. A jump of several levels is one message that names everything gained.
+- **The level-up message** (`src/components/game/Celebrate.jsx` decides, `LevelUpDialog.jsx` draws it, rules in `src/lib/levelUp.js`) comes up once when the level goes up: the student's own buddy wearing what the level gave, "Level 3 · Climber", "New for your buddy: Graduation cap.", with confetti (not when the device asks for less motion), **Try it on** (opens the buddy editor with the part already on; Save keeps it) and **Keep going**. A jump of several levels is one message that names everything gained.
 - **It is said once per device.** The highest level a device has celebrated is kept on that device, one number per account (`ellt-level-seen:<account>`, listed on the Cookies and storage page). The first time a device sees an account it only remembers the level and says nothing, so a student who signs in on a new phone at level 6 is not congratulated for levels 2 to 6. XP can fall (a weaker retake replaces a better attempt) but the remembered level never does, so winning a level back is no news. The message waits for the first load of results to finish, so a half-loaded list can never look like level 1 or a level-up.
 - **The level card** has a "Next unlock" line (the student's buddy wearing the next part, its name and its level).
 - **Adding a level reward** means adding a part with a `level` in `src/lib/avatar.js`, drawing it in `src/components/Avatar.jsx`, and updating `BUDDY_UNLOCKS` in `src/lib/landing.js` (a test keeps the home page's list equal to the parts). See `docs/PROFILE.md`.
+
+## Achievements and the weekly goal
+
+Two more things to work towards. Like XP and levels they are **derived, never stored**: nothing is written to the database, and they can be worked out again from the same result rows on any device. Neither unlocks anything of real value (no lesson, test or answer is ever kept behind them); they are a pat on the back, and the Help page says so.
+
+- **Achievements** (`src/lib/achievements.js`): 19 badges in four groups, shown on Progress under "Achievements" (`src/components/game/Achievements.jsx`) as an "Earned" list and a "Still to earn" list (closest first, six at a time, "Show all" for the rest) with a small meter ("3 of 7") on the ones that count something.
+  - *Getting started* (green): First step, First lesson, Daily 5 player, All four skills, Mock test taker, DET explorer.
+  - *Habit* (amber): 3, 7, 14 and 30 days in a row (the **longest** run ever, so a broken streak never takes a badge back) and Five-day week (practice on 5 days in one Monday-to-Sunday week, any week).
+  - *Mastery* (purple): Flawless lesson, Perfect Daily 5, Unit finished, Unit mastered (a unit challenge passed at 80% or more), Section mastered (the Checkpoint test of Unit 7).
+  - *Volume* (blue): 10, 50 and 100 practices.
+  - Every badge has `title`, `text` (what to do), `done` (the same thing in the past tense, for the message), and a `need` / `have` pair for the meter. `achievements(rows, { tz })` returns the list with `earned` set; `ALL_ACHIEVEMENTS` is the same list without a student, used by the Help page for the count.
+  - **"Ever" rules:** a perfect lesson or a passed challenge counts even if a later retake is weaker, because the rows only keep the latest attempt per test but the badges are about what the student has done. Rows are filtered first: anything that is not an object with a `test_id`, and local-only rows, never count.
+  - **Adding a badge** means one entry in `CATALOG` (pick one of `BADGE_ICONS`, and add the icon to the `ICONS` map in `Badge.jsx`; a test checks both), and the tests in `tests/achievements.test.mjs` should get a case for it.
+- **The weekly goal** (`weekGoal` in `src/lib/game.js`): practise on **3, 5 or 7 days** a week (labels Light, Steady and Every day; the default is 5). A week runs **Monday to Sunday** on the device's clock, and a day counts when it has any saved result (`activityDays`, the same days the streak uses). Days after today never count. "Today" (in the level card, next to the daily goal) shows the seven days as circles, the chosen size as three buttons, and one plain sentence ("2 days so far. 3 more days to reach your goal."). When too few days are left it says so ("A new week starts on Monday.") and never shames anyone.
+  - The chosen size is the only thing kept: on the device, key `ellt-week-goal` (listed on the Cookies and storage page), read and written by `src/lib/weekGoalChoice.js` through the same injected `deviceStorage()` as the daily goal.
+- **The cheers** (`src/components/game/Celebrate.jsx`, which replaced `LevelUp.jsx`): one component watches the results and, a moment (900 ms) after whatever earned it, shows **one message at a time**, in this order: the level-up message, then new achievements (`BadgeDialog.jsx`, their round pictures, "Achievement unlocked!", and **See my achievements** which opens Progress), then the weekly goal (`WeekDialog.jsx`, the seven days of the week with the practised ones ticked, with confetti unless the device asks for less motion). The three dialogs share one behaviour hook, `useModal.js` (focus moves in and is kept inside, Escape or a tap outside closes, the page behind does not scroll, focus returns afterwards), and are loaded only when needed.
+  - **Level cheers** keep their device memory (`ellt-level-seen:<account>`, above).
+  - **Badge and weekly goal cheers use no storage at all.** `cheerSnapshot` (what the student has now) is compared with the snapshot taken a moment ago in this visit (`cheersBetween` in `src/lib/cheers.js`). The **first** snapshot after results finish loading is the baseline and says nothing, so signing in on a new phone never replays old badges, and a half-loaded list is never mistaken for news. Reaching the weekly goal is said once, at the moment the active days cross the goal; days after that in the same week are a bonus and say nothing. Changing the size of the goal, or the week turning over on Sunday night, is not a day of practice, so neither is cheered.
+  - One known, accepted edge: if the very first load of results fails (the app then holds an empty list) and a later load succeeds, the badges the student already had look new and are cheered once. Nothing is stored, so it fixes itself on the next visit.
 
 ## The Daily 5
 
@@ -133,10 +152,13 @@ Keep the slot off pages that are built from other people's exam material. The Da
 | Rules, levels, goal, "up to N XP", recent XP | `src/lib/game.js` |
 | The words that explain XP and the levels | `src/lib/xpGuide.js` |
 | The level-up rules (once per device, jumps, first visit) | `src/lib/levelUp.js` |
+| Achievements (the catalog, "ever" rules, the words for new badges) | `src/lib/achievements.js` |
+| What is new since a moment ago (badge and weekly goal cheers), the weekly goal's words | `src/lib/cheers.js` |
+| The weekly goal size kept on the device | `src/lib/weekGoalChoice.js` |
 | Daily 5 questions and logic | `src/data/daily5.js`, `src/lib/daily5.js` |
 | Dates, streak, share text, copy kept on the device | `src/lib/daily5Days.js` (no questions in it, so the app loads without the bank) |
 | Screens | `src/components/game/` |
 | Sponsor, contact and SEO helpers | `src/lib/sponsor.js`, `src/lib/contact.js`, `src/lib/seo.js` |
-| Tests | `tests/game.test.mjs`, `tests/xpGuide.test.mjs`, `tests/levelUp.test.mjs`, `tests/daily5.test.mjs`, `tests/sponsor.test.mjs` (also the robots.txt and sitemap tests) |
+| Tests | `tests/game.test.mjs` (also the weekly goal), `tests/xpGuide.test.mjs`, `tests/levelUp.test.mjs`, `tests/achievements.test.mjs`, `tests/cheers.test.mjs`, `tests/daily5.test.mjs`, `tests/sponsor.test.mjs` (also the robots.txt and sitemap tests) |
 
 The question bank (about 11 KB compressed) loads only when someone starts a Daily 5 or opens `/play`, so Today and the rest of the app are no heavier.

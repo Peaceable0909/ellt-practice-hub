@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Avatar from '../Avatar'
 import Confetti from '../Confetti'
 import { levelUpWords } from '../../lib/levelUp'
 import { prefersReducedMotion } from './parts'
+import useModal from './useModal'
 
 /**
  * The level-up message: the student's buddy wearing what the new level gave, the level's name, and two buttons.
@@ -17,29 +18,7 @@ export default function LevelUpDialog({ from, to, avatar, onClose }) {
   const [confetti, setConfetti] = useState(() => !prefersReducedMotion())
   const wearing = words.wear ? { ...avatar, [words.wear.key]: words.wear.id } : avatar
 
-  useEffect(() => {
-    const before = document.activeElement
-    const box = root.current
-    box?.querySelector('[data-autofocus]')?.focus()
-    function onKey(e) {
-      if (e.key === 'Escape') { e.preventDefault(); onClose(); return }
-      if (e.key !== 'Tab' || !box) return
-      const items = [...box.querySelectorAll('button, a[href]')].filter(el => !el.disabled)
-      if (!items.length) return
-      const first = items[0], last = items[items.length - 1]
-      if (!box.contains(document.activeElement)) { e.preventDefault(); first.focus() }
-      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
-    }
-    document.addEventListener('keydown', onKey)
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = overflow
-      before?.focus?.()
-    }
-  }, [onClose])
+  useModal(root, onClose)
 
   function tryOn() {
     onClose()

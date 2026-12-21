@@ -70,6 +70,10 @@ export const STORAGE_ITEMS = [
     what: 'The daily XP goal you chose.',
     kept: 'Until you clear your browser data.',
     file: 'src/components/game/LevelCard.jsx', proof: "'ellt-goal'" },
+  { title: 'Your weekly goal', key: 'ellt-week-goal', kind: 'local',
+    what: 'The weekly goal you chose: 3, 5 or 7 days of practice a week.',
+    kept: 'Until you clear your browser data.',
+    file: 'src/lib/weekGoalChoice.js', proof: "'ellt-week-goal'" },
   { title: 'The last level we cheered for', key: 'ellt-level-seen:<account>', kind: 'local',
     what: 'The highest level you have reached on this device, so the level-up message shows once and not on every visit.',
     kept: 'Until you clear your browser data.',
@@ -131,6 +135,7 @@ export const STORAGE_ITEMS = [
  * When you ship something a student would notice, add a line at the top. Leave out work behind the scenes.
  */
 export const WHATS_NEW = [
+  { date: '2026-12-21', title: 'Achievements and a weekly goal. Earn badges for your first lesson, your streaks, flawless lessons, finished units and more (see them on Progress), and pick a weekly goal of 3, 5 or 7 practice days on Today. You get a message when you earn a badge or reach your goal.' },
   { date: '2026-12-20', title: 'Every level now gives your buddy something new: an explorer hat, a super learner cape, a laurel wreath, a starry night background, a wizard hat and a golden halo join the cap, the gold fur and the crown. You see a level-up message when you reach a new level.' },
   { date: '2026-12-20', title: 'XP is explained: tap "What is XP for?" on Today or Progress to see how XP is earned and what each level gives. Today shows how much XP a lesson or the Daily 5 is worth, and Progress lists your recent XP.' },
   { date: '2026-12-20', title: 'Unit 7 on the Learn path: the Checkpoint. Three lessons that mix what you learned in units 1 to 6, then a 20-question test of the whole section.' },

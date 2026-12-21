@@ -12,6 +12,7 @@ import { detStats } from '../lib/det/stats'
 import { todayOnDevice } from '../lib/daily5Days'
 import LevelCard from './game/LevelCard'
 import RecentXp from './game/RecentXp'
+import Achievements from './game/Achievements'
 
 const ALL_L = [...LISTENING, ...(LISTENING_IELTS||[]), ...(LISTENING_CAM17_T1||[]),
   ...(LISTENING_CAM17_T2||[]), ...(LISTENING_CAM17_T3||[]), ...(LISTENING_CAM17_T4||[]),
@@ -540,7 +541,7 @@ export default function Progress({ results = [], loading, streak = 0, avatar }) 
       </div>
 
       {/* Tab content */}
-      {tab === 'overview' && <OverviewTab results={tests} streak={streak} top={<><LevelCard results={results} todayKey={todayOnDevice()} avatar={avatar} /><RecentXp results={results} todayKey={todayOnDevice()} /></>} />}
+      {tab === 'overview' && <OverviewTab results={tests} streak={streak} top={<><LevelCard results={results} todayKey={todayOnDevice()} avatar={avatar} /><RecentXp results={results} todayKey={todayOnDevice()} /><Achievements results={results} /></>} />}
       {tab === 'listening' && <ListeningReadingTab results={bySkill.listening} skill="listening" />}
       {tab === 'reading'   && <ListeningReadingTab results={bySkill.reading}   skill="reading"   />}
       {tab === 'writing'   && <WritingSpeakingTab  results={bySkill.writing}   skill="writing"   />}

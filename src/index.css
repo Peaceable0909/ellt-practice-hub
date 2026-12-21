@@ -457,3 +457,54 @@ details.det-more[open] > summary .det-chev { transform: rotate(180deg); }
 @keyframes lvlup-in { from { opacity: 0; transform: scale(.86) translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes lvlup-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 @media (prefers-reduced-motion: reduce) { .lvlup, .lvlup-art svg, .lvlup-backdrop { animation: none; } }
+
+/* ─── WEEKLY GOAL inside the level card (src/components/game/WeekGoal.jsx) ─── */
+.week-goal { margin-top: 14px; padding-top: 12px; border-top: 2px solid var(--border); }
+.week-goal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.week-goal-title { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 900; color: var(--text); }
+.week-goal-choices { display: flex; gap: 5px; }
+.week-goal-chip { min-height: 40px; padding: 0 10px; border-radius: 99px; border: 2px solid var(--border); background: var(--bg2); color: var(--textM); font-family: Nunito, sans-serif; font-size: 12px; font-weight: 800; cursor: pointer; }
+.week-goal-chip.on { border-color: var(--green); background: var(--greenBg); color: var(--greenT); }
+.week-days { list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin: 0; padding: 0; }
+.week-days li { width: 100%; max-width: 42px; aspect-ratio: 1 / 1; justify-self: center; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--border); background: var(--bg2); color: var(--textM); font-size: 12px; font-weight: 900; }
+.week-days li.future { border-style: dashed; }
+.week-days li.today { border-color: var(--amber); box-shadow: 0 0 0 3px var(--amberBg); color: var(--amberT); }
+.week-days li.on { border-color: var(--greenD); border-bottom-width: 4px; background: var(--green); color: #fff; }
+.week-goal-text { margin-top: 8px; font-size: 12px; font-weight: 700; line-height: 1.45; color: var(--textM); }
+
+/* ─── ACHIEVEMENTS (src/components/game/Achievements.jsx, Badge.jsx, BadgeDialog.jsx) ─── */
+.badge-disc { position: relative; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; border: 2px solid transparent; border-bottom-width: 4px; }
+.badge-green  { background: var(--green);   border-color: var(--greenD); }
+.badge-amber  { background: var(--amber);   border-color: #cc7700; }
+.badge-purple { background: var(--purpleD); border-color: #8236C4; }
+.badge-blue   { background: var(--blueD);   border-color: #116D99; }
+.badge-locked { background: var(--bg3); border-color: var(--border); border-bottom-color: var(--borderB); color: var(--textM); }
+.badge-lock { position: absolute; right: -3px; bottom: -3px; padding: 2px; border-radius: 50%; background: var(--bg2); border: 2px solid var(--border); color: var(--textM); box-sizing: content-box; }
+.ach-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ach-count { font-size: 13px; font-weight: 900; color: var(--text); }
+.ach-bar { height: 8px; margin: 8px 0 4px; }
+.ach-sub { margin: 14px 0 2px; font-size: 12px; font-weight: 900; letter-spacing: .6px; text-transform: uppercase; color: var(--textM); }
+.ach-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 8px 14px; }
+.ach-list li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 2px solid var(--border); min-width: 0; }
+.ach-text { flex: 1; min-width: 0; }
+.ach-text b { display: block; font-size: 14px; font-weight: 900; line-height: 1.3; color: var(--text); }
+.ach-text span { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 700; line-height: 1.4; color: var(--textM); }
+.ach-text .ach-state { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 99px; background: var(--greenBg); color: var(--greenT); font-size: 11px; font-weight: 900; letter-spacing: .3px; text-transform: uppercase; }
+.ach-meter { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+.ach-meter .xp-bar { flex: 1; height: 7px; }
+.ach-meter small { flex-shrink: 0; font-size: 11.5px; font-weight: 900; color: var(--textM); }
+.ach-more { margin-top: 8px; min-height: 44px; padding: 0 14px; border-radius: 14px; border: 2px solid var(--border); border-bottom-width: 4px; background: var(--bg2); color: var(--textM); font-family: Nunito, sans-serif; font-size: 13px; font-weight: 900; cursor: pointer; }
+.lvlup-badges { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 16px 0 12px; }
+.lvlup-badges .badge-disc { animation: badge-pop .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+.lvlup-badges .badge-disc:nth-child(2) { animation-delay: .12s; }
+.lvlup-badges .badge-disc:nth-child(3) { animation-delay: .24s; }
+.lvlup-badges .badge-disc:nth-child(n+4) { animation-delay: .36s; }
+.lvlup-kicker-gold { background: #965800; border-bottom-color: #6b3f00; }
+.lvlup-kicker-green { background: #337601; border-bottom-color: #245300; }
+.lvlup-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; list-style: none; margin: 16px 0 12px; padding: 0; }
+.lvlup-week li { aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--border); background: var(--bg2); color: var(--textM); font-size: 13px; font-weight: 900; }
+.lvlup-week li.on { border-color: var(--greenD); border-bottom-width: 4px; background: var(--green); color: #fff; animation: badge-pop .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+.lvlup-week li.on:nth-child(2) { animation-delay: .06s; } .lvlup-week li.on:nth-child(3) { animation-delay: .12s; } .lvlup-week li.on:nth-child(4) { animation-delay: .18s; }
+.lvlup-week li.on:nth-child(5) { animation-delay: .24s; } .lvlup-week li.on:nth-child(6) { animation-delay: .3s; }  .lvlup-week li.on:nth-child(7) { animation-delay: .36s; }
+@keyframes badge-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lvlup-badges .badge-disc, .lvlup-week li.on { animation: none; } }
