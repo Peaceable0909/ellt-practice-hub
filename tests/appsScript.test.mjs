@@ -7,12 +7,23 @@ import { randomUUID } from 'node:crypto'
 // Runs apps-script/Code.gs exactly as written, against stand-ins for the Google services it calls.
 const SOURCE = readFileSync(new URL('../apps-script/Code.gs', import.meta.url), 'utf8')
 
-function load({ secret = 'S3CRET-value', props = {}, quota = 100, failWith = null } = {}) {
+function load({ secret = 'S3CRET-value', props = {}, quota = 100, failWith = null, lockFails = false } = {}) {
   const sent = [], logs = []
   const store = { ...props }
   if (secret) store.SHARED_SECRET = secret
+  const lock = { held: 0, waits: 0 }
+  const properties = {
+    getProperty: k => (k in store ? store[k] : null),
+    setProperty: (k, v) => { store[k] = String(v) },
+    deleteProperty: k => { delete store[k] },
+    getProperties: () => ({ ...store }),
+  }
   const ctx = {
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in store ? store[k] : null), setProperty: (k, v) => { store[k] = v } }) },
+    PropertiesService: { getScriptProperties: () => properties },
+    LockService: { getScriptLock: () => ({
+      waitLock() { lock.waits++; if (lockFails) throw new Error('Could not obtain lock'); lock.held++ },
+      releaseLock() { lock.held-- },
+    }) },
     ContentService: { MimeType: { JSON: 'JSON' }, createTextOutput(text) { return { text, mime: null, setMimeType(m) { this.mime = m; return this } } } },
     MailApp: {
       sendEmail(msg) { if (failWith) failWith(msg); sent.push(JSON.parse(JSON.stringify(msg))); quota-- },   // copied into this realm so deepEqual compares plain objects
@@ -26,7 +37,7 @@ function load({ secret = 'S3CRET-value', props = {}, quota = 100, failWith = nul
   vm.createContext(ctx)
   vm.runInContext(SOURCE, ctx, { filename: 'Code.gs' })
   const post = body => JSON.parse(ctx.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).text)
-  return { ctx, post, sent, store, logs, quotaLeft: () => quota }
+  return { ctx, post, sent, store, logs, lock, quotaLeft: () => quota }
 }
 
 const msg = (to, extra = {}) => ({ to, subject: 'Day 6 of 30', html: '<p>Hello <b>there</b></p>', text: 'Hello there', ...extra })
@@ -35,7 +46,7 @@ test('opening the web address shows only that the script is alive', () => {
   const { ctx } = load()
   const out = ctx.doGet()
   assert.equal(out.mime, 'JSON')
-  assert.deepEqual(JSON.parse(out.text), { ok: true, service: 'ellt-pulse-mailer', version: 2 })
+  assert.deepEqual(JSON.parse(out.text), { ok: true, service: 'ellt-pulse-mailer', version: 3 })
   assert.ok(!out.text.includes('S3CRET'))
 })
 
@@ -70,7 +81,7 @@ test('a batch is sent one message per person, with the name, reply address and p
     msg('amina@example.com', { name: 'Coach Ada via ELLTPulse', replyTo: 'ada@example.com' }),
     msg('kofi@example.com'),
   ] })
-  assert.deepEqual([out.ok, out.version, out.sent, out.failed, out.remaining], [true, 2, 2, 0, 98])
+  assert.deepEqual([out.ok, out.version, out.sent, out.failed, out.duplicates, out.remaining], [true, 3, 2, 0, 0, 98])
   assert.deepEqual(out.results, [{ ok: true }, { ok: true }])
   assert.equal(t.sent.length, 2)
   assert.deepEqual(t.sent[0], { to: 'amina@example.com', subject: 'Day 6 of 30', body: 'Hello there', htmlBody: '<p>Hello <b>there</b></p>', name: 'Coach Ada via ELLTPulse', replyTo: 'ada@example.com' })
@@ -148,11 +159,113 @@ test('setup() makes a secret once, rotateSecret() replaces it, and the log says 
   assert.equal(t.post({ secret: first, messages: [msg('a@example.com')] }).error, 'unauthorized', 'the old secret stops working')
 })
 
-test('sendMeATest() emails the account that owns the script', () => {
+test('sendMeATest() emails the account that owns the script, and says which version it is', () => {
   const t = load()
   t.ctx.sendMeATest()
   assert.equal(t.sent[0].to, 'owner@example.com')
+  assert.match(t.sent[0].body, /version 3/)
   assert.match(t.logs[0], /owner@example\.com/)
+})
+
+// ── a key stops the same email going out twice ───────────────────────────────
+
+const keyed = (to, key, extra = {}) => msg(to, { key, ...extra })
+
+test('a message with a key is sent once: the same key again is skipped, even in another request, and costs no quota', () => {
+  const t = load()
+  const first = t.post({ secret: 'S3CRET-value', messages: [keyed('amina@example.com', 'welcome:u1')] })
+  assert.deepEqual([first.sent, first.duplicates, first.failed], [1, 0, 0])
+  assert.deepEqual(first.results, [{ ok: true }])
+  const second = t.post({ secret: 'S3CRET-value', messages: [keyed('amina@example.com', 'welcome:u1'), keyed('kofi@example.com', 'welcome:u2')] })
+  assert.deepEqual(second.results, [{ ok: true, duplicate: true }, { ok: true }])
+  assert.deepEqual([second.sent, second.duplicates, second.failed], [1, 1, 0])
+  assert.deepEqual(t.sent.map(s => s.to), ['amina@example.com', 'kofi@example.com'], 'Amina was emailed once')
+  assert.equal(t.quotaLeft(), 98, 'a skipped repeat uses none of the day\'s quota')
+  assert.equal(second.remaining, 98)
+})
+
+test('the same key twice inside one request sends only the first', () => {
+  const t = load()
+  const out = t.post({ secret: 'S3CRET-value', messages: [keyed('a@example.com', 'k1'), keyed('b@example.com', 'k1'), keyed('c@example.com', 'k2')] })
+  assert.deepEqual(out.results.map(r => (r.duplicate ? 'dup' : r.ok ? 'sent' : r.error)), ['sent', 'dup', 'sent'])
+  assert.deepEqual(t.sent.map(s => s.to), ['a@example.com', 'c@example.com'])
+})
+
+test('messages without a key are never held back', () => {
+  const t = load()
+  t.post({ secret: 'S3CRET-value', messages: [msg('a@example.com'), msg('a@example.com')] })
+  t.post({ secret: 'S3CRET-value', messages: [msg('a@example.com')] })
+  assert.equal(t.sent.length, 3)
+  assert.ok(!Object.keys(t.store).some(k => k.startsWith('sent:')), 'nothing is remembered for them')
+})
+
+test('an email that did not go out gives its key back, so it can be tried again', () => {
+  let failFor = 'b@example.com'
+  const t = load({ failWith: m => { if (m.to === failFor) throw new Error('Invalid recipient: detail') } })
+  const out = t.post({ secret: 'S3CRET-value', messages: [keyed('a@example.com', 'k-a'), keyed('b@example.com', 'k-b'), keyed('not-an-address', 'k-c'), { to: 'd@example.com', subject: '', html: '<p>x</p>', key: 'k-d' }] })
+  assert.deepEqual(out.results.map(r => r.ok || r.error), [true, 'send_failed', 'invalid_email', 'invalid_message'])
+  assert.deepEqual(Object.keys(t.store).filter(k => k.startsWith('sent:')), ['sent:k-a'], 'only the one that went out is remembered')
+  failFor = ''
+  const retry = t.post({ secret: 'S3CRET-value', messages: [keyed('a@example.com', 'k-a'), keyed('b@example.com', 'k-b')] })
+  assert.deepEqual(retry.results.map(r => (r.duplicate ? 'dup' : r.ok ? 'sent' : r.error)), ['dup', 'sent'])
+})
+
+test('when the day\'s limit is reached the unsent keys are released', () => {
+  const t = load({ quota: 1 })
+  const out = t.post({ secret: 'S3CRET-value', messages: [keyed('a@example.com', 'k1'), keyed('b@example.com', 'k2')] })
+  assert.deepEqual(out.results.map(r => r.ok || r.error), [true, 'quota'])
+  assert.deepEqual(Object.keys(t.store).filter(k => k.startsWith('sent:')), ['sent:k1'])
+})
+
+test('a key is only remembered for three days, and old ones are cleared out once a day', () => {
+  const day = 86400000
+  const t = load({ props: {
+    'sent:old': String(Date.now() - 4 * day),
+    'sent:recent': String(Date.now() - 2 * day),
+    KEYS_CLEANED_AT: String(Date.now() - 2 * day),
+    SENDER_NAME: 'ELLTPulse Team',
+  } })
+  const out = t.post({ secret: 'S3CRET-value', messages: [keyed('a@example.com', 'old'), keyed('b@example.com', 'recent')] })
+  assert.deepEqual(out.results.map(r => (r.duplicate ? 'dup' : r.ok ? 'sent' : r.error)), ['sent', 'dup'], 'four days old is forgotten, two days old still counts')
+  assert.ok(Number(t.store.KEYS_CLEANED_AT) > Date.now() - 60000, 'the clean-up was recorded')
+  assert.equal(t.store.SHARED_SECRET, 'S3CRET-value', 'the secret is never touched by the clean-up')
+  assert.equal(t.store.SENDER_NAME, 'ELLTPulse Team')
+  // a stale key that nobody asks about is removed by the clean-up
+  const u = load({ props: { 'sent:stale': String(Date.now() - 10 * day), KEYS_CLEANED_AT: String(Date.now() - 2 * day) } })
+  u.post({ secret: 'S3CRET-value', messages: [keyed('a@example.com', 'fresh')] })
+  assert.equal('sent:stale' in u.store, false)
+  assert.ok('sent:fresh' in u.store)
+  // and it does not run again the same day
+  u.store['sent:stale2'] = String(Date.now() - 10 * day)
+  u.post({ secret: 'S3CRET-value', messages: [keyed('b@example.com', 'fresh2')] })
+  assert.ok('sent:stale2' in u.store, 'cleaned at most once a day')
+})
+
+test('keys that are not short plain labels are ignored, and the email is still sent', () => {
+  const t = load()
+  const bad = ['has space', 'x'.repeat(101), 'semi;colon', '', 42, { a: 1 }, null]
+  const out = t.post({ secret: 'S3CRET-value', messages: bad.map((k, i) => msg(`s${i}@example.com`, { key: k })) })
+  assert.equal(out.sent, bad.length)
+  assert.ok(!Object.keys(t.store).some(k => k.startsWith('sent:')))
+})
+
+test('the lock is always released, and a lock that cannot be had does not stop the email', () => {
+  const t = load()
+  t.post({ secret: 'S3CRET-value', messages: [keyed('a@example.com', 'k1')] })
+  assert.deepEqual([t.lock.waits, t.lock.held], [1, 0])
+  const noKeys = load()
+  noKeys.post({ secret: 'S3CRET-value', messages: [msg('a@example.com')] })
+  assert.equal(noKeys.lock.waits, 0, 'no keys, no lock')
+  const stuck = load({ lockFails: true })
+  const out = stuck.post({ secret: 'S3CRET-value', messages: [keyed('a@example.com', 'k1')] })
+  assert.equal(out.sent, 1, 'a repeat is better than a lost email')
+})
+
+test('what the script remembers about a key is a time stamp, never an address or any email text', () => {
+  const t = load()
+  t.post({ secret: 'S3CRET-value', messages: [keyed('private.person@example.com', 'welcome:u1', { subject: 'Welcome Private Person' })] })
+  const kept = JSON.stringify(Object.entries(t.store).filter(([k]) => k.startsWith('sent:')))
+  assert.ok(!/private|Welcome Private|example\.com/.test(kept.replace('welcome:u1', '')))
 })
 
 test('the script only uses the narrow MailApp service (no permission to read the inbox)', () => {
