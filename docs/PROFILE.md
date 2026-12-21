@@ -11,12 +11,30 @@ Students **cannot upload a photo**. That is on purpose. A buddy is made only fro
 | Buddy | Husky, Cat, Bear, Bunny |
 | Fur | Blue, Green, Purple, Coral, Orange, Grey, Pink, Teal, and **Gold (level 5)** |
 | Face | Wink, Smile, Big grin, Happy eyes |
-| Extra | Nothing, Glasses, Sunglasses, Headphones, Cap, Headband, **Graduation cap (level 3)**, **Crown (level 6)** |
-| Background | Lime, Sky, Sun, Coral, Violet, Mint, Cloud, Midnight |
+| Extra | Nothing, Glasses, Sunglasses, Headphones, Cap, Headband, and **Explorer hat (level 2)**, **Graduation cap (level 3)**, **Super learner cape (level 4)**, **Crown (level 6)**, **Laurel wreath (level 7)**, **Wizard hat (level 9)**, **Golden halo (level 10)** |
+| Background | Lime, Sky, Sun, Coral, Violet, Mint, Cloud, Midnight, and **Starry night (level 8)** |
 
-The three bold parts unlock at that level (levels come from XP, see `docs/GAME.md`). The editor shows a lock and says which level opens it, and **Surprise me** only picks from what is open. Nothing here costs money, and a buddy never depends on the full course.
+The bold parts unlock at that level (levels come from XP, see `docs/GAME.md`). **Every level from 2 to 10 opens something**, and a test fails if one is ever left empty. The editor shows a lock and says which level opens it, and **Surprise me** only picks from what is open. Nothing here costs money, and a buddy never depends on the full course.
 
-Unlocking is a friendly rule kept by the editor, not a security boundary: anyone can write to their own account data, so a determined student could give themselves the crown. Nothing is harmed by that, so it is not defended.
+| Level | Opens |
+| --- | --- |
+| 2 | Explorer hat |
+| 3 | Graduation cap |
+| 4 | Super learner cape |
+| 5 | Gold fur |
+| 6 | Crown |
+| 7 | Laurel wreath |
+| 8 | Starry night background |
+| 9 | Wizard hat |
+| 10 | Golden halo |
+
+Unlocking is a friendly rule kept by the editor, not a security boundary: anyone can write to their own account data, so a determined student could give themselves the crown. Nothing is harmed by that, so it is not defended. For the same reason **XP must never unlock anything of real value** (a skipped ad, a paid unit, a mentor's decision): only buddy parts.
+
+## When a level opens something
+
+- **The level card** says what comes next ("Next unlock: Crown at level 6", with the buddy wearing it) and how much XP is left. At level 10 it says every part is open.
+- **The level-up message** shows the student's own buddy wearing the new part, with **Try it on** (opens `/profile` with the part already on and a note "You are trying on: Crown. Tap Save to keep it."; nothing is saved until the student taps Save, and a part that is still locked is ignored) and **Keep going**. How it decides when to speak is in `docs/GAME.md`.
+- **The home page** lists the same nine unlocks (`BUDDY_UNLOCKS` in `src/lib/landing.js`); a test keeps that list equal to the parts, so a new reward cannot be forgotten there.
 
 ## How it is kept
 
@@ -31,9 +49,10 @@ The student, and every mentor (roster, board, a student's page, the message wind
 
 ## Adding a part
 
-1. Add it to the right list in `src/lib/avatar.js`. Give it a `level` if it should unlock later, and a `phrase` for gear (what a screen reader says).
-2. Draw it in `src/components/Avatar.jsx`.
-3. Run `npm test`. `tests/avatar.test.mjs` checks that every part has a unique id and a label, that unlock levels are real levels, that hostile saved values are cleaned, and that the random choice never picks a locked part.
+1. Add it to the right list in `src/lib/avatar.js`. Give it a `level` if it should unlock later, and a `phrase` for gear (what a screen reader says). Keep the free parts first and the unlockable ones in level order.
+2. Draw it in `src/components/Avatar.jsx`. The picture is one inline SVG, flat colours only: **no `id`, no gradients, no filters** (a test fails on them, because several buddies can sit on one page and ids would collide). Layers, from the back: background colour, `Backdrop` (a scene behind the buddy, like the starry night), `Back` (what sits behind the head: the cape, the halo's ring), ears, head, face, `Gear` (what is worn on top).
+3. If it opens a level, add it to `BUDDY_UNLOCKS` in `src/lib/landing.js` (the home page list). The level card, the XP guide and the level-up message read the list from `src/lib/avatar.js` (`UNLOCKABLE`) by themselves.
+4. Run `npm test`. `tests/avatar.test.mjs` checks that every part has a unique id and a label, that unlock levels are real levels, that every level from 2 to 10 opens something, that every part draws something different, that hostile saved values are cleaned, and that the random choice never picks a locked part. Then look at it on all four buddies at the small sizes (28 and 44 px), not only the big editor picture.
 
 ## Where things are in the code
 
@@ -41,11 +60,12 @@ The student, and every mentor (roster, board, a student's page, the message wind
 | --- | --- |
 | The parts, reading a saved choice safely, the unlock rules, the screen-reader description | `src/lib/avatar.js` |
 | Drawing the picture (one small inline SVG, no images to load) | `src/components/Avatar.jsx` |
-| The editor page (`/profile`) | `src/components/Profile.jsx` |
+| The editor page (`/profile`), including "Try it on" | `src/components/Profile.jsx` |
+| What each level opens, in words (level card, XP guide, level-up message) | `src/lib/avatar.js` (`UNLOCKABLE`, `nextUnlock`), `src/lib/xpGuide.js`, `src/lib/levelUp.js` |
 | Where it shows: top bar, level card, mentor screens | `src/components/Nav.jsx`, `src/components/game/LevelCard.jsx`, `src/components/Mentor/ui.jsx` |
 | What the mentor API sends | `src/lib/mentorInsights.js` (the `avatar` field is cleaned on the server too) |
-| Tests | `tests/avatar.test.mjs`, `tests/mentorInsights.test.mjs`, `tests/mentorApi.test.mjs` |
+| Tests | `tests/avatar.test.mjs`, `tests/levelUp.test.mjs`, `tests/xpGuide.test.mjs`, `tests/mentorInsights.test.mjs`, `tests/mentorApi.test.mjs` |
 
 ## Not built
 
-More parts and seasonal ones, buddies that react to a streak, a buddy on the Daily 5 share card, and any kind of upload. The first three are small and safe. The last should only come with a plan for moderation and for children's data.
+Parts for levels beyond 10, seasonal parts, buddies that react to a streak, a buddy on the Daily 5 share card, and any kind of upload. The first three are small and safe. The last should only come with a plan for moderation and for children's data.

@@ -4,7 +4,7 @@ Everything students see that feels like a game comes from three plain ideas. Not
 
 | Idea | What it does | Where it lives |
 | --- | --- | --- |
-| **XP and levels** | Every finished practice earns XP. XP builds levels. | `src/lib/game.js` |
+| **XP and levels** | Every finished practice earns XP. XP builds levels. Every level from 2 to 10 gives the buddy a new part. | `src/lib/game.js`, `src/lib/avatar.js` |
 | **Daily goal** | A small XP target for the day (20, 40 or 80), chosen by the student. | `src/lib/game.js`, `src/components/game/LevelCard.jsx` |
 | **Daily 5** | Five questions a day, the same for everyone, with a share card. | `src/lib/daily5.js`, `src/data/daily5.js`, `src/components/game/` |
 
@@ -33,6 +33,37 @@ One row can give at most 300 XP, so a damaged row can never hand out a level.
 - **Known limit:** the app loads a student's newest 500 results, and XP is counted over those. A student with more than 500 saved results would see their oldest XP drop off. At normal use that is years of practice. (Learn rows are fetched by their own query and merged in, so lessons never fall out of that window.)
 
 To change a number, change `XP_RULES` (or `xpToReach`) and the tests in `tests/game.test.mjs`. The level card, the nav, the Progress page and the daily reminder email all follow.
+
+## What XP is for, said to the student
+
+XP is **effort, not English level**: a beginner who practises every day reaches a high level, and a strong student who practises rarely does not. The app says so, and says what XP will never be:
+
+- **It never costs anything and never unlocks real value.** XP opens buddy parts and nothing else. It must never skip an ad, open a paid unit or a lesson, or change anything a mentor decides. The reason is the trust model: the browser writes the result rows (`src/lib/supabase.js`), so a determined student could fake XP, and XP is "a friendly rule, not a security boundary" (`docs/PROFILE.md`, and the Terms forbid faking it). Keep it that way: no public leaderboards, nothing of value behind a level.
+- **"What is XP for?"** is a panel inside the level card (Today and Progress): why XP exists, every way to earn it, the ten levels with what each one gives the buddy ("You are here" marks the student's own), and the promise above. The words are in `src/lib/xpGuide.js` and are built from `XP_RULES`, `LEVEL_NAMES`, `xpToReach` and the buddy parts, so they cannot disagree with the app. `tests/xpGuide.test.mjs` fails when a rule is added to `XP_RULES` without being explained, and the Help page's XP answer uses the same three sentences.
+- **"Up to N XP" before starting.** The next-lesson card on Today ("up to 38 XP"), the Daily 5 card ("Up to 30 XP"), and the rule screen of a lesson ("Worth up to 38 XP when every answer is right the first time") quote `perfectXp(kind, questions)` in `src/lib/game.js`, which asks `xpForRow` itself, so the number is the real best case. The lesson card cannot open the lesson text, so it uses `MOST_LESSON_QUESTIONS` (`src/lib/learn/engine.js`); a content test fails if the biggest lesson asks more or fewer questions than that. A replay of a finished lesson saves nothing, so it makes no XP promise.
+- **Recent XP** on the Progress overview lists the latest results that earned XP (`recentXp`): newest first, one line per test, the same rows and rules as the total, so the lines add up to the XP number.
+
+## Every level gives something
+
+Levels 2 to 10 each open at least one buddy part (`level` on the part in `src/lib/avatar.js`; `UNLOCKABLE`, `unlocksAt`, `unlocksBetween` and `nextUnlock` read them). A test fails if a level from 2 to the last opens nothing.
+
+| Level | Name | XP to reach | New for the buddy |
+| --- | --- | --- | --- |
+| 1 | Starter | 0 | the first buddy |
+| 2 | Explorer | 100 | Explorer hat |
+| 3 | Climber | 300 | Graduation cap |
+| 4 | Challenger | 600 | Super learner cape |
+| 5 | Achiever | 1,000 | Gold fur |
+| 6 | Strategist | 1,500 | Crown |
+| 7 | Scholar | 2,100 | Laurel wreath |
+| 8 | Expert | 2,800 | Starry night background |
+| 9 | Master | 3,600 | Wizard hat |
+| 10 | Legend | 4,500 | Golden halo |
+
+- **The level-up message** (`src/components/game/LevelUp.jsx`, `LevelUpDialog.jsx`, rules in `src/lib/levelUp.js`) comes up once when the level goes up: the student's own buddy wearing what the level gave, "Level 3 · Climber", "New for your buddy: Graduation cap.", with confetti (not when the device asks for less motion), **Try it on** (opens the buddy editor with the part already on; Save keeps it) and **Keep going**. A jump of several levels is one message that names everything gained.
+- **It is said once per device.** The highest level a device has celebrated is kept on that device, one number per account (`ellt-level-seen:<account>`, listed on the Cookies and storage page). The first time a device sees an account it only remembers the level and says nothing, so a student who signs in on a new phone at level 6 is not congratulated for levels 2 to 6. XP can fall (a weaker retake replaces a better attempt) but the remembered level never does, so winning a level back is no news. The message waits for the first load of results to finish, so a half-loaded list can never look like level 1 or a level-up.
+- **The level card** has a "Next unlock" line (the student's buddy wearing the next part, its name and its level).
+- **Adding a level reward** means adding a part with a `level` in `src/lib/avatar.js`, drawing it in `src/components/Avatar.jsx`, and updating `BUDDY_UNLOCKS` in `src/lib/landing.js` (a test keeps the home page's list equal to the parts). See `docs/PROFILE.md`.
 
 ## The Daily 5
 
@@ -99,11 +130,13 @@ Keep the slot off pages that are built from other people's exam material. The Da
 
 | | |
 | --- | --- |
-| Rules, levels, goal | `src/lib/game.js` |
+| Rules, levels, goal, "up to N XP", recent XP | `src/lib/game.js` |
+| The words that explain XP and the levels | `src/lib/xpGuide.js` |
+| The level-up rules (once per device, jumps, first visit) | `src/lib/levelUp.js` |
 | Daily 5 questions and logic | `src/data/daily5.js`, `src/lib/daily5.js` |
 | Dates, streak, share text, copy kept on the device | `src/lib/daily5Days.js` (no questions in it, so the app loads without the bank) |
 | Screens | `src/components/game/` |
 | Sponsor, contact and SEO helpers | `src/lib/sponsor.js`, `src/lib/contact.js`, `src/lib/seo.js` |
-| Tests | `tests/game.test.mjs`, `tests/daily5.test.mjs`, `tests/sponsor.test.mjs` (also the robots.txt and sitemap tests) |
+| Tests | `tests/game.test.mjs`, `tests/xpGuide.test.mjs`, `tests/levelUp.test.mjs`, `tests/daily5.test.mjs`, `tests/sponsor.test.mjs` (also the robots.txt and sitemap tests) |
 
 The question bank (about 11 KB compressed) loads only when someone starts a Daily 5 or opens `/play`, so Today and the rest of the app are no heavier.

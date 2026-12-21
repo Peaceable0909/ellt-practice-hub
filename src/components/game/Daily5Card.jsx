@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Zap } from 'lucide-react'
 import { saveResult } from '../../lib/supabase'
-import { DAILY5_PREFIX, xpForRow } from '../../lib/game'
+import { DAILY5_PREFIX, xpForRow, perfectXp } from '../../lib/game'
 import { PER_DAY, dailyStreak, playedDays, prettyDate } from '../../lib/daily5Days'
 import { quietCard } from '../PlanBits'
 import Daily5Result from './Daily5Result'
@@ -81,13 +81,13 @@ export default function Daily5Card({ todayKey, results = [], addResult }) {
   }
 
   return (
-    <button type="button" onClick={() => setPlaying(true)} aria-label={`Play the Daily 5 for ${prettyDate(todayKey)}`}
+    <button type="button" onClick={() => setPlaying(true)} aria-label={`Play the Daily 5 for ${prettyDate(todayKey)}. Up to ${perfectXp('daily5')} XP`}
       style={{ display: 'flex', alignItems: 'center', gap: 14, width: '100%', textAlign: 'left', fontFamily: 'inherit', color: '#fff', cursor: 'pointer', padding: '16px 18px', borderRadius: 18,
         background: 'linear-gradient(135deg, #a15f00 0%, #8a5100 100%)', border: '2px solid #7a4800', borderBottom: '5px solid #5e3700', boxShadow: 'var(--shadow)' }}>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: 11, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.9px', marginBottom: 4 }}>Daily 5 · {prettyDate(todayKey)}</span>
         <span style={{ display: 'block', fontSize: 18, fontWeight: 900, lineHeight: 1.25 }}>Five quick questions, about two minutes</span>
-        <span style={{ display: 'block', fontSize: 13, fontWeight: 700, marginTop: 4, opacity: 0.95 }}>Same five for every student today. Earns XP and keeps your streak.</span>
+        <span style={{ display: 'block', fontSize: 13, fontWeight: 700, marginTop: 4, opacity: 0.95 }}>Same five for every student today. Up to {perfectXp('daily5')} XP, and it keeps your streak.</span>
       </span>
       <span aria-hidden="true" style={{ width: 48, height: 48, borderRadius: '50%', background: 'rgba(255,255,255,0.22)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
         <Zap size={24} fill="#fff" color="#fff" />

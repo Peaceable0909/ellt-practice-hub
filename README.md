@@ -27,7 +27,7 @@ Visitors who are not signed in see a home page at the bare address (`/`). It scr
 
 ## Game layer: XP, levels and the Daily 5
 
-Every finished practice earns XP, XP builds levels, and a small daily goal keeps students coming back. The **Daily 5** is five original questions a day, the same for everyone, with a share card; `/play` lets anyone try it without an account, and `/privacy` explains in plain words what the app keeps. An optional, clearly labelled sponsor slot is off until you set `VITE_SPONSOR_URL` and `VITE_SPONSOR_TITLE`. XP rules, how to add questions, the sponsor and privacy notes, and the search-engine files are in [docs/GAME.md](docs/GAME.md).
+Every finished practice earns XP, XP builds levels, and a small daily goal keeps students coming back. XP is effort, not English level, and it never unlocks anything of real value: the app says so in a "What is XP for?" panel, shows "up to N XP" before a lesson or the Daily 5, lists recent XP on Progress, and every level from 2 to 10 gives the buddy a new part, announced once with a level-up message. The **Daily 5** is five original questions a day, the same for everyone, with a share card; `/play` lets anyone try it without an account, and `/privacy` explains in plain words what the app keeps. An optional, clearly labelled sponsor slot is off until you set `VITE_SPONSOR_URL` and `VITE_SPONSOR_TITLE`. XP rules, how to add questions, the sponsor and privacy notes, and the search-engine files are in [docs/GAME.md](docs/GAME.md).
 
 ## Information pages
 
@@ -59,7 +59,7 @@ The site is connected to AdSense: `public/ads.txt`, the account meta tag and Goo
 
 ## Profile pictures
 
-Each student builds a **buddy** at `/profile` (husky, cat, bear or bunny, with fur, face, extras and a background; a few parts unlock at higher levels). It shows in the top bar, on the level card and to mentors. There are no uploads, so nothing needs moderating, and the choice is saved in the student's own account with no new table. See [docs/PROFILE.md](docs/PROFILE.md).
+Each student builds a **buddy** at `/profile` (husky, cat, bear or bunny, with fur, face, extras and a background; a new part unlocks at every level from 2 to 10, from an explorer hat to a golden halo). It shows in the top bar, on the level card and to mentors. There are no uploads, so nothing needs moderating, and the choice is saved in the student's own account with no new table. See [docs/PROFILE.md](docs/PROFILE.md).
 
 ## Duolingo English Test (DET) practice
 

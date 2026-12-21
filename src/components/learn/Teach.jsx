@@ -30,7 +30,7 @@ export function TeachBody({ teach }) {
 }
 
 /** The first thing in a lesson: a short rule to read before any question. */
-export default function Teach({ label, title, minutes, teach, onStart }) {
+export default function Teach({ label, title, minutes, teach, onStart, xp = null }) {
   return (
     <section aria-label="The rule" style={{ ...quietCard, padding: 18 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
@@ -45,6 +45,7 @@ export default function Teach({ label, title, minutes, teach, onStart }) {
         Start practice <ArrowRight size={18} aria-hidden="true" />
       </button>
       <div style={{ marginTop: 10, textAlign: 'center', fontSize: 12, fontWeight: 700, color: 'var(--textM)' }}>
+        {xp > 0 && <div data-testid="lesson-xp" style={{ marginBottom: 3, fontWeight: 900, color: 'var(--purpleT)' }}>Worth up to {xp} XP when every answer is right the first time.</div>}
         Anything you miss comes back at the end until you get it right.
       </div>
     </section>

@@ -65,6 +65,54 @@ export function scoredRows(rows = []) {
 
 export const totalXp = (rows = []) => scoredRows(rows).reduce((s, r) => s + xpForRow(r), 0)
 
+// ── what an activity is worth, and what was just earned ─────────────────────────────────────────────────────
+
+// A made-up but valid address for each kind, so "what is the most this can give" is answered by xpForRow itself and cannot drift from it
+const SAMPLE_ID = { lesson: `${LEARN_PREFIX}f1-l1`, challenge: `${LEARN_PREFIX}f1-c`, daily5: `${DAILY5_PREFIX}2026-01-01` }
+
+/**
+ * The most XP one finished activity can give: every question right the first time. `kind` is 'lesson', 'challenge' or 'daily5';
+ * `questions` is how many it asks (the Daily 5 always asks five). Used to say "up to N XP" before a student starts.
+ */
+export function perfectXp(kind, questions = 5) {
+  const id = SAMPLE_ID[kind]
+  if (!id) return 0
+  const n = kind === 'daily5' ? 5 : Math.max(0, Math.floor(num(questions)))
+  return xpForRow({ skill: 'reading', test_id: id, score: n, total: n })
+}
+
+/** What one saved result is called in a list: the title it was saved with, or something plain when there is none. */
+export function rowTitle(r) {
+  const t = String(r?.test_title || '').trim()
+  if (t) return t
+  if (isDaily5(r)) return 'Daily 5'
+  if (isLearn(r)) return 'Learn path'
+  const skill = String(r?.skill || '')
+  return skill ? `${skill[0].toUpperCase()}${skill.slice(1)} practice` : 'Practice'
+}
+
+/** The latest results that earned XP, newest first: [{ key, title, xp, at }]. The same rows and the same rules as totalXp. */
+export function recentXp(rows = [], limit = 8) {
+  return scoredRows(rows)
+    .map(r => ({ key: attemptKey(r), title: rowTitle(r), xp: xpForRow(r), at: r.completed_at, t: stamp(r) }))
+    .filter(e => e.xp > 0)
+    .sort((a, b) => b.t - a.t)
+    .slice(0, Math.max(0, limit))
+    .map(({ t, ...e }) => e)
+}
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** When something was earned, in a few words on the student's own clock: 'Today', 'Yesterday' or '12 Dec' ('' when the time is not a time). */
+export function dayLabel(when, todayKey, tz = 0) {
+  const key = dayKey(when, tz)
+  if (!key) return ''
+  if (key === todayKey) return 'Today'
+  if (todayKey && key === shiftDay(todayKey, -1)) return 'Yesterday'
+  const [, m, d] = key.split('-').map(Number)
+  return `${d} ${MONTH_NAMES[m - 1]}`
+}
+
 /** XP earned on one local day. */
 export function xpOnDay(rows = [], key, tz = 0) {
   let xp = 0

@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { GraduationCap, ChevronRight, Repeat, LockKeyhole } from 'lucide-react'
-import { INDEX, learnSummary } from '../../lib/learn/engine'
+import { INDEX, learnSummary, MOST_LESSON_QUESTIONS } from '../../lib/learn/engine'
+import { perfectXp } from '../../lib/game'
 import { unitAccess } from '../../lib/learn/access'
 import { quietCard } from '../PlanBits'
 
@@ -23,6 +24,7 @@ export default function LearnCard({ rows = [], ready = true, todayKey, gate, pri
   const gated = !!next && unitAccess(gate, next.unit) === 'locked'
   const adFirst = !!next && unitAccess(gate, next.unit) === 'ad'          // the next lesson is in a unit that starts with a short ad
   const label = price?.label || ''
+  const best = perfectXp('lesson', MOST_LESSON_QUESTIONS)         // what a lesson with no mistake earns, worked out by the real XP rules
 
   const title = gated ? 'Unlock the full course' : !next ? 'You have finished every lesson that is ready' : doneCount === 0 ? 'Learn English step by step' : `Next: ${next.title}`
   const sub = gated
@@ -30,14 +32,15 @@ export default function LearnCard({ rows = [], ready = true, todayKey, gate, pri
     : !next
       ? 'Revise what you learned, or wait for the next unit.'
       : doneCount === 0
-        ? `Start with Lesson 1: ${next.title} · ${next.minutes} min`
+        ? `Start with Lesson 1: ${next.title} · ${next.minutes} min · up to ${best} XP`
         : adFirst
           ? `Unit ${unit.n} · Lesson ${next.n} · starts with a short ad`
-          : `Unit ${unit.n} · Lesson ${next.n} · ${next.minutes} min`
+          : `Unit ${unit.n} · Lesson ${next.n} · ${next.minutes} min · up to ${best} XP`
 
   const spoken = [
     `Learn. ${title}.`,
     gated || adFirst ? `${sub}.` : '',
+    !gated && !adFirst && next ? `Worth up to ${best} XP.` : '',
     `${doneCount} of ${lessonCount} lessons done.`,
     waiting ? `${waiting} ${waiting === 1 ? 'review' : 'reviews'} waiting.` : '',
   ].filter(Boolean).join(' ')

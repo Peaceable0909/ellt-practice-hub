@@ -2,6 +2,7 @@ import { Page, H2, P, A, WriteToUs, h2, p } from './Doc'
 import { REVIEW_DAYS_SHOWN, CHALLENGE_QUESTIONS, DAILY5_KINDS } from '../../lib/landing'
 import { quietCard } from '../PlanBits'
 import { ADS_LIVE } from '../../lib/adsense'
+import { XP_EFFORT, XP_ONCE, XP_PROMISE } from '../../lib/xpGuide'
 
 // Answers to the questions people ask most. Every answer describes what the app really does (the numbers come from the
 // same constants the home page uses, and a test holds those to the app). Add a question when people keep asking it.
@@ -28,7 +29,7 @@ const GROUPS = [
   { title: 'Practising', items: [
     { q: 'How do the lessons work?', a: <>Every lesson on the Learn path opens with one short rule and some examples. Then you answer questions on that idea and see the reason after every answer. A question you miss is asked again before the lesson ends. A finished lesson comes back for a short review {days} days later, and each unit ends with a {CHALLENGE_QUESTIONS}-question challenge.</> },
     { q: 'What is the Daily 5?', a: <>Five questions a day, the same for everyone, one from each of five kinds: {DAILY5_KINDS.join(', ')}. You can play without an account. If you do, your days and streak are kept on your device. With an account, the Daily 5 earns XP.</> },
-    { q: 'How do XP, levels and streaks work?', a: <>Finishing a practice earns XP, and every right answer earns more. Writing and speaking earn a bonus. XP builds levels. Your streak is the number of days in a row on which you practised, and a day that has not finished yet does not break it. A retake replaces your earlier attempt of the same test, so XP counts the latest attempt, not both.</> },
+    { q: 'How do XP, levels and streaks work?', a: <>Finishing a lesson or a practice earns XP, and every right answer earns more. Writing and speaking earn a bonus. {XP_EFFORT} XP builds levels, and every level from 2 to 10 gives your buddy something new to wear. {XP_PROMISE} Your streak is the number of days in a row on which you practised, and a day that has not finished yet does not break it. {XP_ONCE} The full list of what earns XP is under "What is XP for?" on your Today and Progress screens.</> },
     { q: 'Can I trust the band scores and the AI feedback?', a: <>Treat them as estimates and a second opinion. They are not official results. Read the <A to="/disclaimer">exam disclaimer</A> and <A to="/ai">how we use AI</A>.</> },
     { q: 'Speaking practice does not work.', a: <>Allow microphone access when your browser asks. If you blocked it by mistake, tap the lock icon next to the address, allow the microphone, and reload. Chrome, Edge and Safari can turn speech into text. If yours cannot, the page shows a box where you can type your answer.</> },
     { q: 'I finished a lesson with no connection. Is it lost?', a: <>No. A finished lesson waits on your device and is sent when it can be. Keep using the same account on the same device, and do not clear your browser data before it has been sent.</> },

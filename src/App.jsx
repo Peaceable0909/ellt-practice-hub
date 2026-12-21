@@ -10,6 +10,7 @@ import Practice from './components/Practice'
 import MockTests from './components/MockTests'
 import Progress from './components/Progress'
 import SessionReminder from './components/SessionReminder'
+import LevelUp from './components/game/LevelUp'
 import { useScheduleStore, ScheduleProvider } from './lib/useSchedule'
 import { useMentorAccess } from './lib/mentorApi'
 import { useUnlock } from './lib/unlockApi'
@@ -227,6 +228,7 @@ export default function App() {
       )}
 
       <ScrollToTop />
+      <LevelUp userId={session.user.id} results={results} ready={resultsReady} avatar={avatar} />
       <ScheduleProvider value={scheduleStore}>
         <SessionReminder />
         <Routes>

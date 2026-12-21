@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import {
   BUDDIES, FURS, FACES, GEARS, BACKGROUNDS, PARTS, PART_KEYS, DEFAULT_AVATAR, AVATAR_VERSION,
   readAvatar, avatarOrDefault, sameAvatar, randomAvatar, lockedParts, describeAvatar, resolveAvatar, isUnlocked, levelNeeded,
+  UNLOCKABLE, unlocksAt, unlocksBetween, nextUnlock,
 } from '../src/lib/avatar.js'
 import { LEVEL_NAMES } from '../src/lib/game.js'
+import { renderPage } from './helpers/render.mjs'
 
 // ── the lists ────────────────────────────────────────────────────────────────
 
@@ -151,4 +153,84 @@ test('resolving a buddy looks colours up in the lists, whatever the saved value 
   assert.equal(r.bgColor, BACKGROUNDS.find(b => b.id === 'sky').color)
   assert.equal(resolveAvatar(undefined).buddy, DEFAULT_AVATAR.buddy)
   assert.ok(BUDDIES.some(b => b.id === r.buddy) && FACES.some(f => f.id === r.face))
+})
+
+// ── every level gives something ──────────────────────────────────────────────
+
+test('every level from 2 up to the last one opens something for the buddy, and level 1 opens nothing', () => {
+  assert.equal(unlocksAt(1).length, 0, 'level 1 is where everyone starts')
+  for (let level = 2; level <= LEVEL_NAMES.length; level++) {
+    assert.ok(unlocksAt(level).length >= 1, `level ${level} (${LEVEL_NAMES[level - 1]}) opens nothing yet`)
+  }
+  assert.equal(unlocksAt(LEVEL_NAMES.length + 1).length, 0, 'there is no level past the last')
+})
+
+test('the unlock list holds exactly the parts that need a level, in level order, with words for each', () => {
+  const real = []
+  for (const key of PART_KEYS) for (const p of PARTS[key]) if (levelNeeded(p) > 1) real.push(`${key}:${p.id}:${levelNeeded(p)}`)
+  assert.deepEqual(UNLOCKABLE.map(u => `${u.key}:${u.id}:${u.level}`).sort(), real.sort())
+  for (let i = 1; i < UNLOCKABLE.length; i++) assert.ok(UNLOCKABLE[i - 1].level <= UNLOCKABLE[i].level, 'lowest level first')
+  for (const u of UNLOCKABLE) {
+    assert.ok(u.label.length > 2 && u.name.length > 2, `${u.key}.${u.id}`)
+    assert.ok(PARTS[u.key].some(p => p.id === u.id))
+  }
+})
+
+test('what a level opens, what a jump opens, and what is next', () => {
+  assert.deepEqual(unlocksAt(4).map(u => u.id), ['cape'])
+  assert.deepEqual(unlocksBetween(1, 3).map(u => u.id), ['explorer', 'gradcap'])
+  assert.deepEqual(unlocksBetween(3, 3), [], 'no jump, nothing new')
+  assert.deepEqual(unlocksBetween(5, 3), [], 'going down opens nothing')
+  assert.equal(unlocksBetween(1, 99).length, UNLOCKABLE.length)
+  assert.equal(nextUnlock(1).level, 2)
+  assert.equal(nextUnlock(5).id, 'crown')
+  assert.equal(nextUnlock(LEVEL_NAMES.length), null, 'everything is open at the top')
+  assert.equal(nextUnlock(NaN).level, 2, 'a broken level counts as level 1')
+  assert.equal(nextUnlock(2).level > 2, true)
+})
+
+test('every unlock has a name a student can use in a sentence', () => {
+  const byId = Object.fromEntries(UNLOCKABLE.map(u => [u.id, u.name]))
+  assert.equal(byId.gold, 'Gold fur', 'a fur says it is fur')
+  assert.equal(byId.galaxy, 'Starry night background', 'a background says it is a background')
+  assert.equal(byId.cape, 'Super learner cape')
+  assert.equal(byId.halo, 'Golden halo')
+})
+
+test('gear that needs a level can be described for a screen reader', () => {
+  assert.equal(describeAvatar({ buddy: 'cat', fur: 'slate', gear: 'cape' }), 'grey cat wearing a super learner cape')
+  assert.equal(describeAvatar({ buddy: 'husky', fur: 'blue', gear: 'halo' }), 'blue husky wearing a golden halo')
+  for (const g of GEARS.slice(1)) assert.ok(g.phrase.length > 2, g.id)
+})
+
+test('a new part is on the list but is not handed out before its level', () => {
+  for (const u of UNLOCKABLE) {
+    const part = PARTS[u.key].find(p => p.id === u.id)
+    assert.equal(isUnlocked(part, u.level - 1), false, `${u.id} one level early`)
+    assert.equal(isUnlocked(part, u.level), true, `${u.id} on its level`)
+    const wearing = { ...DEFAULT_AVATAR, [u.key]: u.id }
+    assert.deepEqual(lockedParts(wearing, u.level - 1).map(p => p.id), [u.id])
+    assert.deepEqual(lockedParts(wearing, u.level), [])
+  }
+})
+
+// ── every part really is drawn ───────────────────────────────────────────────
+
+const draw = async avatar => renderPage('src/components/Avatar.jsx', { props: { avatar, size: 64 } })
+
+test('every gear and every background changes the picture, so a part cannot be listed without a drawing', async () => {
+  const plain = await draw({ ...DEFAULT_AVATAR })
+  for (const buddy of BUDDIES) {
+    const bare = await draw({ ...DEFAULT_AVATAR, buddy: buddy.id })
+    for (const g of GEARS.slice(1)) assert.notEqual(await draw({ ...DEFAULT_AVATAR, buddy: buddy.id, gear: g.id }), bare, `${buddy.id} + ${g.id}`)
+  }
+  for (const b of BACKGROUNDS.filter(b => b.id !== DEFAULT_AVATAR.bg)) assert.notEqual(await draw({ ...DEFAULT_AVATAR, bg: b.id }), plain, b.id)
+  assert.notEqual(await draw({ ...DEFAULT_AVATAR, bg: 'galaxy' }), await draw({ ...DEFAULT_AVATAR, bg: 'midnight' }), 'the starry night is more than a colour')
+})
+
+test('drawings use no ids, gradients, filters or images, so any number of buddies can share a page', async () => {
+  for (const g of GEARS) for (const bg of ['lime', 'galaxy']) {
+    const svg = await draw({ ...DEFAULT_AVATAR, buddy: 'bunny', gear: g.id, bg })
+    assert.doesNotMatch(svg, /\sid=|url\(|<(linearGradient|radialGradient|filter|image|mask|clipPath|use|foreignObject|script)\b/i, `${g.id} on ${bg}`)
+  }
 })

@@ -1,7 +1,7 @@
 // "Your buddy": the student's profile picture. They pick a character and its look from a fixed set of parts; the choice is saved in
 // their account (user_metadata.avatar, see src/lib/avatar.js) and shows in the header, on Today and Progress, and to their mentor.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Check, Dices, Lock, RotateCcw } from 'lucide-react'
 import Avatar from './Avatar'
 import { supabase } from '../lib/supabase'
@@ -21,6 +21,11 @@ const GROUPS = [
   { key: 'bg',    title: 'Background',    show: 'swatch', color: p => p.color },
 ]
 
+// A flat colour cannot say "starry", so the Starry night swatch gets a few stars
+const SWATCH_STARS = {
+  galaxy: 'radial-gradient(circle at 26% 30%, #fff 0 1.6px, transparent 2.2px), radial-gradient(circle at 68% 24%, #ffe9a8 0 1.3px, transparent 2px), radial-gradient(circle at 58% 70%, #fff 0 1.6px, transparent 2.2px), radial-gradient(circle at 24% 72%, #ffe9a8 0 1.1px, transparent 1.8px)',
+}
+
 const lockText = (part, level) => `${part.label} unlocks at level ${levelNeeded(part)} (${LEVEL_NAMES[levelNeeded(part) - 1]}). You are level ${level}.`
 
 function Option({ group, part, draft, level, selected, onPick }) {
@@ -30,7 +35,7 @@ function Option({ group, part, draft, level, selected, onPick }) {
   if (group.show === 'swatch') {
     return (
       <button type="button" onClick={() => onPick(group.key, part)} aria-pressed={selected} aria-label={name} title={name} aria-disabled={locked || undefined} data-part={`${group.key}:${part.id}`}
-        style={{ position: 'relative', width: 44, height: 44, borderRadius: '50%', cursor: 'pointer', padding: 0, background: group.color(part), border: `3px solid ${ring}`, boxShadow: selected ? '0 0 0 3px var(--greenBg)' : 'none', opacity: locked ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
+        style={{ position: 'relative', width: 44, height: 44, borderRadius: '50%', cursor: 'pointer', padding: 0, background: group.color(part), backgroundImage: SWATCH_STARS[part.id], border: `3px solid ${ring}`, boxShadow: selected ? '0 0 0 3px var(--greenBg)' : 'none', opacity: locked ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
         {selected && <Check size={20} strokeWidth={4} aria-hidden="true" style={{ filter: 'drop-shadow(0 1px 1px rgba(0,0,0,.5))' }} />}
         {locked && <Lock size={16} aria-hidden="true" style={{ filter: 'drop-shadow(0 1px 1px rgba(0,0,0,.6))' }} />}
       </button>
@@ -74,6 +79,20 @@ export default function Profile({ user: sessionUser, results = [], profile }) {
       if (!touched.current) setDraft(saved)
     }
   }, [fresh, wasFresh, saved])
+
+  // "Try it on" from the level-up message arrives here with the new part named in the address state: put it on, once
+  const location = useLocation()
+  const navigate = useNavigate()
+  const tryOn = location.state?.tryOn
+  useEffect(() => {
+    if (!tryOn) return
+    const part = PARTS[tryOn.key]?.find(p => p.id === tryOn.id)
+    navigate(location.pathname, { replace: true, state: null })          // used once: a refresh or the back button must not put it on again
+    if (!part || !isUnlocked(part, level)) return
+    touched.current = true
+    setDraft(d => ({ ...d, [tryOn.key]: part.id }))
+    setNote({ kind: 'hint', text: `You are trying on: ${part.label}. Tap Save to keep it.` })
+  }, [tryOn, level, navigate, location.pathname])
 
   const dirty = !sameAvatar(draft, base)
   const stuck = lockedParts(draft, level)           // a look that uses parts the student has not unlocked cannot be saved

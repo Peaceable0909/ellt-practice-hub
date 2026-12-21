@@ -70,6 +70,10 @@ export const STORAGE_ITEMS = [
     what: 'The daily XP goal you chose.',
     kept: 'Until you clear your browser data.',
     file: 'src/components/game/LevelCard.jsx', proof: "'ellt-goal'" },
+  { title: 'The last level we cheered for', key: 'ellt-level-seen:<account>', kind: 'local',
+    what: 'The highest level you have reached on this device, so the level-up message shows once and not on every visit.',
+    kept: 'Until you clear your browser data.',
+    file: 'src/lib/levelUp.js', proof: "'ellt-level-seen:'" },
   { title: 'Daily 5 without an account', key: 'ellt-daily5:<date>', kind: 'local',
     what: 'Which days you played the Daily 5 and how you did, so the page can show your result and your streak. Only used if you play without an account.',
     kept: 'Until you clear your browser data.',
@@ -127,6 +131,8 @@ export const STORAGE_ITEMS = [
  * When you ship something a student would notice, add a line at the top. Leave out work behind the scenes.
  */
 export const WHATS_NEW = [
+  { date: '2026-12-20', title: 'Every level now gives your buddy something new: an explorer hat, a super learner cape, a laurel wreath, a starry night background, a wizard hat and a golden halo join the cap, the gold fur and the crown. You see a level-up message when you reach a new level.' },
+  { date: '2026-12-20', title: 'XP is explained: tap "What is XP for?" on Today or Progress to see how XP is earned and what each level gives. Today shows how much XP a lesson or the Daily 5 is worth, and Progress lists your recent XP.' },
   { date: '2026-12-20', title: 'Unit 7 on the Learn path: the Checkpoint. Three lessons that mix what you learned in units 1 to 6, then a 20-question test of the whole section.' },
   { date: '2026-12-20', title: 'Nine free study guides, with exercises: learning English on your own, grammar, vocabulary, reading, listening, writing, speaking, the Duolingo English Test and the Oxford ELLT. They are in the footer of every page.' },
   { date: '2026-12-19', title: 'Handwriting photos now work with big phone pictures. They are made smaller before they are sent, and you can add up to 3 pages.' },

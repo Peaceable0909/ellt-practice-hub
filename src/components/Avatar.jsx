@@ -115,9 +115,118 @@ function Face({ buddy, face }) {
   )
 }
 
+// ── the Starry night backdrop (level 8): flat shapes only, drawn on top of the plain background colour ────────────────────
+// A four-pointed sparkle with curved sides, centred on x y, r wide
+const sparkle = (x, y, r) => `M${x} ${y - r} Q${x} ${y} ${x + r} ${y} Q${x} ${y} ${x} ${y + r} Q${x} ${y} ${x - r} ${y} Q${x} ${y} ${x} ${y - r} Z`
+const SPARKLES = [[14, 31, 4.6], [30, 11, 3.2], [88, 41, 3.8], [72, 9, 3], [8, 56, 2.8], [91, 66, 3.4], [58, 94, 3]]
+const SPECKS = [[8, 49], [93, 53], [19, 85], [79, 89], [61, 4.5], [41, 4], [93, 24], [5, 40], [34, 95], [66, 96], [23, 21]]
+
+function Backdrop({ bg }) {
+  if (bg !== 'galaxy') return null
+  return (
+    <g>
+      <circle cx="20" cy="88" r="30" fill="#7c4dff" opacity=".38" />
+      <circle cx="90" cy="20" r="27" fill="#ff6ec7" opacity=".2" />
+      <circle cx="84" cy="84" r="25" fill="#3ec6ff" opacity=".2" />
+      {SPECKS.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i % 3 === 0 ? 1.5 : 1} fill="#fff" opacity={i % 2 ? 0.8 : 0.95} />)}
+      {SPARKLES.map(([x, y, r], i) => <path key={i} d={sparkle(x, y, r)} fill={i % 3 === 1 ? '#ffe9a8' : '#fff'} />)}
+      <path d="M18 68 A9 9 0 1 0 27 80 A7.2 7.2 0 1 1 18 68 Z" fill="#ffe9a8" />
+    </g>
+  )
+}
+
+// ── the parts that sit behind the buddy: the cape (level 4) and the halo (level 10) ──────────────────────────────────────
+function Back({ gear }) {
+  if (gear === 'cape') {
+    return (
+      <g strokeLinejoin="round" strokeLinecap="round">
+        <path d="M23 62 C13 70 4 86 1 103 L99 103 C96 86 87 70 77 62 Z" fill="#e5383b" stroke="#7d1620" strokeWidth={SW} />
+        <path d="M13 92 Q16 80 23 71 M87 92 Q84 80 77 71 M30 99 Q31 92 34 86 M70 99 Q69 92 66 86" fill="none" stroke="#a61e2b" strokeWidth="2.2" opacity=".7" />
+      </g>
+    )
+  }
+  if (gear === 'halo') {
+    return (
+      <g fill="none">
+        <ellipse cx="50" cy="13" rx="20" ry="5.6" stroke="#b87400" strokeWidth="8" />
+        <ellipse cx="50" cy="13" rx="20" ry="5.6" stroke={GOLD} strokeWidth="4.6" />
+        <path d="M33.5 11.2 Q40 8 47 7.9" stroke="#fff" strokeWidth="1.6" opacity=".75" strokeLinecap="round" />
+      </g>
+    )
+  }
+  return null
+}
+
+// Laurel: two small branches follow the head's outline up from the cheeks. The leaves are worked out once, on the left side, and the right side mirrors them.
+const LAUREL = (() => {
+  const RX = 31.5, RY = 28.8, CX = 50, CY = 58
+  const at = a => [CX - RX * Math.cos(a), CY - RY * Math.sin(a)]
+  const r1 = n => Math.round(n * 10) / 10
+  const leaves = []
+  const steps = 9
+  for (let i = 0; i < steps; i++) {
+    const a = -0.3 + (i / (steps - 1)) * 1.62
+    const [x, y] = at(a)
+    const travel = Math.atan2(-RY * Math.cos(a), RX * Math.sin(a)) * 180 / Math.PI
+    leaves.push({ x: r1(x), y: r1(y), deg: r1(travel - 42), tone: i % 2 })
+    if (i < steps - 1) {
+      const [x2, y2] = at(a + 0.81 / (steps - 1))
+      leaves.push({ x: r1(x2), y: r1(y2), deg: r1(travel + 46), tone: (i + 1) % 2, small: true })
+    }
+  }
+  const stem = Array.from({ length: 14 }, (_, i) => at(-0.3 + (i / 13) * 1.62)).map(([x, y], i) => `${i ? 'L' : 'M'}${r1(x)} ${r1(y)}`).join(' ')
+  const [bx, by] = at(-0.32)
+  return { leaves, stem, berries: [[r1(bx + 1.4), r1(by + 3)], [r1(bx + 5.4), r1(by + 6.2)]] }
+})()
+const LEAF = 'M0 0 C2.8 -3.7 8 -3.7 11.5 0 C8 3.7 2.8 3.7 0 0 Z'
+const LEAF_SMALL = 'M0 0 C2.2 -2.9 6.2 -2.9 9 0 C6.2 2.9 2.2 2.9 0 0 Z'
+
+function Laurel() {
+  const branch = (
+    <g strokeLinejoin="round" strokeLinecap="round">
+      <path d={LAUREL.stem} fill="none" stroke="#2f6a16" strokeWidth="2.2" />
+      {LAUREL.leaves.map((l, i) => (
+        <path key={i} d={l.small ? LEAF_SMALL : LEAF} transform={`translate(${l.x} ${l.y}) rotate(${l.deg})`}
+          fill={l.tone ? '#6cc331' : '#4aa11f'} stroke="#2f6a16" strokeWidth="1.3" />
+      ))}
+      {LAUREL.berries.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.1" fill={GOLD} stroke="#9a6a00" strokeWidth="1.1" />)}
+    </g>
+  )
+  return <g>{branch}<g transform="translate(100 0) scale(-1 1)">{branch}</g></g>
+}
+
 // ── gear ────────────────────────────────────────────────────────────────────
 function Gear({ gear }) {
   switch (gear) {
+    case 'explorer':
+      return (
+        <g strokeLinejoin="round">
+          <ellipse cx="50" cy="40.5" rx="38" ry="8" fill="#e8c987" stroke="#7a5a1e" strokeWidth="2.4" />
+          <path d="M29 39 C28 22 36 13.5 50 13.5 C64 13.5 72 22 71 39 Q50 46.5 29 39 Z" fill="#d8b46a" stroke="#7a5a1e" strokeWidth="2.4" />
+          <path d="M28.7 33.4 Q50 41.2 71.2 33.4 L71 39 Q50 46.5 29 39 Z" fill="#8a5a2b" stroke="#4a2c0e" strokeWidth="1.8" />
+          <path d="M40 20 Q45 16.5 51 16.2" fill="none" stroke="#fff" strokeWidth="2" opacity=".5" strokeLinecap="round" />
+          <circle cx="50" cy="39.4" r="2.5" fill={GOLD} stroke="#9a6a00" strokeWidth="1.2" />
+        </g>
+      )
+    case 'cape':
+      return (
+        <g strokeLinejoin="round">
+          <path d="M24 79.5 Q50 98 76 79.5 L79.5 87 Q50 106 20.5 87 Z" fill="#c1121f" stroke="#7d1620" strokeWidth="2.4" />
+          <circle cx="50" cy="92.6" r="4.4" fill={GOLD} stroke="#9a6a00" strokeWidth="1.6" />
+          <circle cx="48.8" cy="91.4" r="1.2" fill="#fff" opacity=".7" />
+        </g>
+      )
+    case 'laurel':
+      return <Laurel />
+    case 'wizard':
+      return (
+        <g strokeLinejoin="round">
+          <ellipse cx="50" cy="40.5" rx="38" ry="8" fill="#5a2ca0" stroke="#2d1166" strokeWidth="2.4" />
+          <path d="M29 39 C33 27 40 14 50 7.5 Q56.5 3.6 64 7.6 Q58.6 8.6 57.6 14.5 C60 24 66 32 71 39 Q50 46.5 29 39 Z" fill="#7c4dd6" stroke="#2d1166" strokeWidth="2.4" />
+          <path d="M30.2 33.8 Q50.5 41.4 68 34.3 L71 39 Q50 46.5 29 39 Z" fill={GOLD} stroke="#9a6a00" strokeWidth="1.8" />
+          <path d={sparkle(44, 24, 3.6)} fill="#ffe9a8" /><circle cx="53" cy="31" r="1.3" fill="#ffe9a8" /><circle cx="39" cy="31.5" r="1" fill="#ffe9a8" />
+        </g>
+      )
     case 'glasses':
       return (
         <g fill="#fff" fillOpacity=".3" stroke={INK} strokeWidth="2.6" {...line}>
@@ -195,6 +304,8 @@ export default function Avatar({ avatar, size = 40, shape = 'circle', title, sty
       data-avatar={`${a.buddy}-${a.fur}-${a.face}-${a.gear}-${a.bg}`} data-testid={testId}
     >
       <rect width="100" height="100" fill={a.bgColor} />
+      <Backdrop bg={a.bg} />
+      <Back gear={a.gear} />
       <Ears buddy={a.buddy} main={main} dark={dark} />
       <Head buddy={a.buddy} main={main} dark={dark} />
       <Face buddy={a.buddy} face={a.face} />
