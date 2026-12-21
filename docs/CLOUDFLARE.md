@@ -90,7 +90,7 @@ Open your domain and repeat the checks in step 3. Then look at **Worker → Obse
 
 ## 6. Hand the daily reminders over (important)
 
-Vercel runs the daily reminder emails at 06:00 UTC. The Worker has the same job, but it stays off until you switch it on, so connecting the Worker cannot send everyone two emails. To move it:
+Vercel runs the daily emails: the plan reminders at 06:00 UTC and the come-back notes and weekly summaries (see docs/EMAIL.md) in the 07:00 hour. The Worker has the same jobs, run one after the other from its single 06:00 UTC schedule, but they stay off until you switch them on, so connecting the Worker cannot send everyone two emails. To move them:
 
 1. Turn the Vercel one off: Vercel → your project → **Settings → Cron Jobs → Disable**.
 2. In Cloudflare add the variable `CRON_ENABLED` = `true` and deploy.
@@ -129,6 +129,7 @@ Waiting for another service, such as Gemini or Supabase, does not count as proce
 - **The daily reminder job** is one run a day, and the free plan gives that whole run 10 ms of processing time, however many students it emails. Each student costs about a quarter of a millisecond (building their email and working out their streak and XP). In a test against a simulated database on an ordinary computer, 40 students took about 9 ms and 80 took about 18 ms. So **about 30 to 40 students is the most the free plan can email each morning**. Cloudflare's machines will differ a little, so treat that as an estimate. The 50 outgoing requests allow far more (about 150 students), so processing time is the limit to watch.
   - Past that point the morning log shows an error about exceeding the CPU time limit, and some or all of the emails are not sent.
   - Two ways out: switch on the $5 plan, or keep the Vercel project only for the morning job. For the second one, leave Vercel's cron switched on, set `CRON_ENABLED` to `false` here, and keep `APPS_SCRIPT_URL`, `APPS_SCRIPT_SECRET`, `CRON_SECRET`, `SITE_URL` and the Supabase variables on Vercel. Vercel's free plan does not have this limit.
+- **The come-back and weekly emails** (`/api/send-lifecycle`, see [docs/EMAIL.md](EMAIL.md)) run in the same morning run, straight after the reminders, so they share its 10 ms of processing time and its 50 outgoing requests. The reminders always go first, so a run that is too long for the free plan loses the come-back emails, not the reminders. The job reads the last two weeks of results and each student's account, costs a fraction of a millisecond per student, and uses about 3 outgoing requests plus one for every 10 emails. It suits a small site on the free plan, and a bigger one on the $5 plan or on Vercel. The morning log shows a line for each job (`Daily reminders: 200 ...` and `Come-back and weekly emails: 200 ...`); to check it without sending anything, call `/api/send-lifecycle?dry=1` with your `CRON_SECRET`. Switch it off with `LIFECYCLE_EMAILS` = `off`.
 - **Files:** each file can be up to 25 MiB and a site can have 20,000 files. This one has about 320 files, the largest under 5 MB. The Worker's own code is about 55 KiB zipped (the free limit is 3 MB).
 
 ## For developers

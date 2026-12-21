@@ -26,6 +26,7 @@ const GROUPS = [
     { q: 'I did not get the confirmation email.', a: <>Look in your spam or junk folder and wait a few minutes. Check that you typed your address correctly. If it still does not arrive, <WriteToUs /> and tell us the address you used.</> },
     { q: 'I forgot my password.', a: <>On the Log In screen choose "Forgot password?" and enter your email address. We send you a link to set a new one. If you signed up with Google, choose "Continue with Google" instead.</> },
     { q: 'How do I stop the reminder emails or change my plan?', a: <>Open the account menu (your picture, top right) and choose "Edit My Plan". You can change your plan and switch the reminder emails off there.</> },
+    { q: 'How do I stop the welcome, come-back and weekly emails?', a: <>Open any of them and tap "Unsubscribe from progress emails" at the bottom. A page opens with an Unsubscribe button; press it and they stop. The same page lets you turn them back on. Sign-in and password emails, and the daily plan reminders you chose in Edit My Plan, are separate.</> },
     { q: 'How do I delete my account or my information?', a: <>Ask us, and we will delete it. <WriteToUs /> from the email address on your account, so that we know it is you. The <A to="/privacy">privacy page</A> says what is removed.</> },
     { q: 'Who can see my progress?', a: <>You can. If you have a mentor, they can also see your practice progress, written answers and feedback, so that they can help you. The <A to="/privacy">privacy page</A> has the full list.</> },
   ] },

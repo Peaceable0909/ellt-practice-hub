@@ -8,11 +8,12 @@ export const GAS_URL = 'https://script.test/exec'
 export const SERVICE = 'service-key-secret'
 export const ANON = 'anon-key'
 
-export function makeBackend({ tokens = {}, users = [], schedules = [], results = [], profiles = [], adminPolicy = null, gasFails = [], gasVersion = 2, gasSecret = 'gas-secret-xyz', gasQuota = 1000, adminWriteFails = false } = {}) {
+export function makeBackend({ tokens = {}, users = [], schedules = [], results = [], profiles = [], adminPolicy = null, gasFails = [], gasVersion = 3, gasSecret = 'gas-secret-xyz', gasQuota = 1000, adminWriteFails = false } = {}) {
   const calls = []        // every request, for assertions
   const mail = []         // emails the "Apps Script" accepted, one entry per recipient
   const gasCalls = []     // every request body the "Apps Script" received (one per call, however many emails it carried)
   const state = { users: users.map(u => ({ ...u, app_metadata: { ...(u.app_metadata || {}) } })) }
+  const keys = new Set()  // message keys the version 3 script has already sent (it remembers them for three days)
 
   const pick = (rows, params) => {
     let out = rows
@@ -48,15 +49,18 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
         mail.push({ secret: b.secret, to: b.to, subject: b.subject, html: b.html })
         return reply(200, { success: true })
       }
-      // version 2: a list of messages, one result each
+      // version 2: a list of messages, one result each. Version 3 also refuses to send the same `key` twice.
       const results = b.messages.map(m => {
+        if (gasVersion >= 3 && m.key && keys.has(m.key)) return { ok: true, duplicate: true }
         if (gasFails.includes(m.to)) return { ok: false, error: 'send_failed' }
         if (gasQuota - mail.length < 1) return { ok: false, error: 'quota' }
-        mail.push({ secret: b.secret, to: [m.to], subject: m.subject, html: m.html, text: m.text, name: m.name, replyTo: m.replyTo })
+        mail.push({ secret: b.secret, to: [m.to], subject: m.subject, html: m.html, text: m.text, name: m.name, replyTo: m.replyTo, key: m.key })
+        if (gasVersion >= 3 && m.key) keys.add(m.key)
         return { ok: true }
       })
-      const okCount = results.filter(r => r.ok).length
-      return reply(200, { ok: true, version: 2, sent: okCount, failed: results.length - okCount, remaining: gasQuota - mail.length, results })
+      const repeats = results.filter(r => r.duplicate).length
+      const okCount = results.filter(r => r.ok && !r.duplicate).length
+      return reply(200, { ok: true, version: gasVersion, sent: okCount, failed: results.length - okCount - repeats, ...(gasVersion >= 3 ? { duplicates: repeats } : {}), remaining: gasQuota - mail.length, results })
     }
 
     if (url.pathname === '/auth/v1/user') {
@@ -101,7 +105,7 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
     return reply(404, { message: 'unknown route' })
   }
 
-  return { fetch: fetchImpl, calls, mail, gasCalls, state }
+  return { fetch: fetchImpl, calls, mail, gasCalls, state, keys }
 }
 
 export const iso = (daysAgo, hour = 10) => new Date(Date.parse(new Date().toISOString().slice(0, 10) + 'T00:00:00Z') - daysAgo * 86400000 + hour * 3600000).toISOString()

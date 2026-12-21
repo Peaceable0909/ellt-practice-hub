@@ -19,10 +19,20 @@ const SEGMENTS = [
 ]
 
 const STARTERS = [
-  { label: 'Encouragement', subject: 'You are doing great', body: 'Hi {name}, a quick note to say well done for staying with your English practice. Small steps every day add up. See you on ELLTPulse today!' },
+  { label: 'Encouragement', subject: 'You are doing great', body: 'Hi {name}, a quick note to say well done for staying with your English practice. Small steps every day add up. See you on ELLTPulse today.' },
   { label: 'Practice reminder', subject: 'Your practice is waiting', body: 'Hi {name}, a friendly reminder: 10 minutes of practice today keeps your progress going. Open ELLTPulse and do one short session.' },
   { label: 'Exam tips', subject: 'Tips for the final stretch', body: 'Hi {name}, if your exam is coming up: practise a little every day, do one timed practice test, sleep well the night before and arrive early. You have prepared more than you think.' },
   { label: 'Announcement', subject: 'News from your mentor', body: 'Hi {name}, ' },
+]
+
+// The automatic emails a mentor can send themself a sample of (api/mentor.js, test_email). Each goes to the mentor only.
+const COME_BACK_SAMPLES = [
+  { key: 'return-1', label: 'After 3 days without practice', body: { kind: 'nudge', variant: 'return', stage: 1 } },
+  { key: 'return-2', label: 'After a week without practice', body: { kind: 'nudge', variant: 'return', stage: 2 } },
+  { key: 'return-3', label: 'After two weeks without practice', body: { kind: 'nudge', variant: 'return', stage: 3 } },
+  { key: 'start-1', label: 'Joined 3 days ago, not started', body: { kind: 'nudge', variant: 'start', stage: 1 } },
+  { key: 'start-2', label: 'Joined a week ago, not started', body: { kind: 'nudge', variant: 'start', stage: 2 } },
+  { key: 'start-3', label: 'Joined two weeks ago, not started', body: { kind: 'nudge', variant: 'start', stage: 3 } },
 ]
 
 const firstName = n => String(n || '').trim().split(/\s+/)[0] || 'there'
@@ -43,6 +53,7 @@ export default function Broadcast() {
   const [copied, setCopied] = useState(null)
   const [showEmail, setShowEmail] = useState(false)      // the real-email preview is only built while it is open
   const [test, setTest] = useState({ busy: false, note: null })   // note: { tone: 'ok' | 'bad', text }
+  const [comeBack, setComeBack] = useState('return-1')              // which come-back note the sample button sends
   const busy = useRef(false)
 
   const byId = useMemo(() => new Map(students.map(s => [s.id, s])), [students])
@@ -95,10 +106,11 @@ export default function Broadcast() {
     setResult(out); setPhase('done')
   }
 
-  async function sendTest(kind) {
+  // `automatic` is one of the ready-made samples (a body with a kind); anything else sends the message being written, as a test.
+  async function sendTest(kind, automatic) {
     if (test.busy) return
     setTest({ busy: true, note: null })
-    const res = await callMentor('test_email', kind === 'reminder' ? { kind } : { kind, subject: subject.trim(), message: message.trim() })
+    const res = await callMentor('test_email', automatic || { kind, subject: subject.trim(), message: message.trim() })
     if (res.ok && res.sent) setTest({ busy: false, note: { tone: 'ok', text: `Sent to ${res.to}. It can take a minute to arrive, and the first one may land in spam.` } })
     else setTest({ busy: false, note: { tone: 'bad', text: res.problemMessage || res.message || 'The test email could not be sent.' } })
   }
@@ -238,8 +250,25 @@ export default function Broadcast() {
         <div style={{ marginTop: 14 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <Btn small disabled={!subject.trim() || !message.trim() || test.busy} onClick={() => sendTest('message')}><Mail size={14} aria-hidden="true" /> {test.busy ? 'Sending...' : 'Send myself a test'}</Btn>
-            <Btn small tone="quiet" disabled={test.busy} onClick={() => sendTest('reminder')}>Send myself a sample daily reminder</Btn>
           </div>
+          <details style={{ marginTop: 10 }}>
+            <summary style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 800, color: 'var(--textM)' }}>Samples of the automatic emails (sent only to you)</summary>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
+              <Btn small tone="quiet" disabled={test.busy} onClick={() => sendTest('reminder', { kind: 'reminder' })}>Daily plan reminder</Btn>
+              <Btn small tone="quiet" disabled={test.busy} onClick={() => sendTest('welcome', { kind: 'welcome' })}>Welcome</Btn>
+              <Btn small tone="quiet" disabled={test.busy} onClick={() => sendTest('weekly', { kind: 'weekly' })}>Weekly summary</Btn>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
+              <label htmlFor="bc-comeback" style={{ fontSize: 12, fontWeight: 800, color: 'var(--textM)' }}>Come-back note:</label>
+              <select id="bc-comeback" value={comeBack} onChange={e => setComeBack(e.target.value)} style={{ ...fieldStyle, width: 'auto', padding: '7px 10px', fontSize: 12.5 }}>
+                {COME_BACK_SAMPLES.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+              </select>
+              <Btn small tone="quiet" disabled={test.busy} onClick={() => sendTest('nudge', COME_BACK_SAMPLES.find(c => c.key === comeBack).body)}>Send sample</Btn>
+            </div>
+            <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--textM)', marginTop: 8, lineHeight: 1.5 }}>
+              Made-up details, marked as a sample, and always sent only to your own address. Students get these automatically: the welcome once, come-back notes after a pause in practice, and a summary on Mondays.
+            </div>
+          </details>
           {test.note && <div role="status" style={{ fontSize: 12, fontWeight: 700, marginTop: 8, lineHeight: 1.5, color: test.note.tone === 'ok' ? 'var(--greenT)' : 'var(--coralT)' }}>{test.note.text}</div>}
         </div>
       )}

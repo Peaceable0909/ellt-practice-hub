@@ -6,9 +6,44 @@
 | --- | --- | --- |
 | Messages from a mentor (Mentor → Email, or the email button on a student) | Your Google Apps Script, from a Gmail account | Shown as "Coach Ada via ELLTPulse". Replies go to the mentor. |
 | Daily study reminders | The same script, started every morning at 06:00 UTC | Shows today's real sessions and times from the student's plan, and their real practice streak. |
+| Welcome | The same script, the moment a new student opens the app | Once per student. See "Automatic emails to students" below. |
+| Come-back notes | The same script, every morning right after the reminders | After 3, 7 and 14 days without practice. Never more than three. |
+| Weekly summary | The same script, on Monday mornings | Only for students who practised the week before. |
 | Sign-up confirmation, password reset | Supabase, not the script | See section 5. |
 
 All of these use one design: the mascot header, the green button and a plain-text version for apps that cannot show HTML. The code for it is in `src/lib/email/`.
+
+## Automatic emails to students
+
+Three emails go out without a mentor doing anything. They are plain and professional, with no emojis, and each one ends with a one-tap way to stop them. The wording is in `src/lib/email/lifecycleTemplates.js`; send yourself a sample of each from **Mentor, Email, Samples of the automatic emails**.
+
+| Email | Who gets it, and when |
+| --- | --- |
+| **Welcome** | A new student, the first time they open the app after confirming their email, if they joined in the last 7 days and have not practised yet. Once per student, never to mentors. |
+| **Come-back note** | A student who practised before and has now paused for exactly 3, 7 or 14 days, or one who joined and never started, 3, 7 and 14 days after joining. Three notes at most, then nothing more until they practise again. |
+| **Weekly summary** | Monday mornings, to students who practised the week before (Monday to Sunday): days practised, lessons and tests, XP, streak, and one next step. |
+
+The rules that keep this polite (all checked by tests):
+
+- **One study email a day.** The daily plan reminder comes first. A student who gets it that morning gets no come-back note, and a come-back note beats the weekly summary.
+- **Nobody is emailed** who has not confirmed their address, who unsubscribed, who is a mentor, or who switched their plan emails off in Edit My Plan.
+- **No bursts.** Each rule fires on one exact day, so switching the feature on never sends a pile of old emails: only students who reach day 3, 7 or 14 today are written to, and only accounts from the last 7 days are welcomed.
+- **No guessing.** A number that is not known is left out of an email. If there are more practice results than the job can read in one go, it sends nothing that day.
+- **Priority for the day's allowance.** The reminders go first. The come-back job then stops while about 25 emails of Google's daily allowance are left, so welcomes and mentor messages still go out. What it did not try is skipped, not saved for later.
+
+**Unsubscribing.** The link at the bottom of each email opens a page with an *Unsubscribe* button. Opening the link changes nothing, because mail scanners open every link; only the button saves the choice, and the same page offers a way back. The choice is stored as `email_off` on the student's account. It stops come-back notes and weekly summaries. Sign-in emails stay, and daily plan reminders are controlled separately in Edit My Plan. Links are signed so nobody can unsubscribe someone else, with `EMAIL_LINK_SECRET` (any long random value, 16 characters or more) or, if you do not set one, with your Supabase service key. If you set `EMAIL_LINK_SECRET`, links in old emails keep working when you change the service key; without it they stop working at that point.
+
+**Switches** (hosting settings, all optional):
+
+| Setting | What it does |
+| --- | --- |
+| `LIFECYCLE_EMAILS` | Empty or `on`: all three emails. `off`: none. Or a list such as `welcome,weekly` (the words are `welcome`, `nudge` and `weekly`). |
+| `EMAIL_LINK_SECRET` | Signs the unsubscribe links (see above). |
+| `EMAIL_REPLY_TO` | If set, the emails say "Questions? Just reply to this email" and replies go there. |
+
+The morning job needs what the daily reminders need (`CRON_ENABLED` on Cloudflare, `CRON_SECRET`, the Supabase service key and the mailer settings) and nothing more. To see what it would send before it does, open `/api/send-lifecycle?dry=1` with the header `Authorization: Bearer <CRON_SECRET>`: the answer holds counts only, no addresses.
+
+For the best protection against double sends, use mailer script version 3 (see below): it remembers each email's key for three days, so even a job that runs twice cannot email anyone twice.
 
 ## 1. Set up the sender (about 10 minutes)
 
@@ -46,7 +81,8 @@ To change the secret later, run `rotateSecret` in the script and update `APPS_SC
 ## 3. Limits to know
 
 - Google caps how many recipients a script can email each day: 100 for a regular Gmail account and 1,500 for Google Workspace, at the time of writing ([Google's quota page](https://developers.google.com/apps-script/guides/services/quotas)). Every reminder and every message counts as one. Fifty students with reminders on use half of a Gmail day. After each send the mentor screen tells you how many are left.
-- ELLTPulse adds its own brakes: 25 students per request and 150 emails a day per mentor.
+- ELLTPulse adds its own brakes: 25 students per request and 150 emails a day per mentor. The automatic emails above share the same Google allowance, which is why the come-back job leaves about 25 of it unused.
+- On Cloudflare's free plan the whole morning run (reminders first, then the come-back and weekly emails) gets 10 ms of processing time and 50 outgoing requests, so it suits a small group of students. The reminders go first, so a run that is too long loses the come-back emails, not the reminders. For a bigger group use Cloudflare's $5 plan or keep the morning job on Vercel. The numbers are in [docs/CLOUDFLARE.md](CLOUDFLARE.md).
 - Emails from a brand-new Gmail account sometimes land in spam at first. Ask students to mark the first one "Not spam" and add the sender to their contacts.
 
 ## 4. Receive mail at your own domain (free)
@@ -93,6 +129,8 @@ If you edit `Code.gs` after deploying, use **Deploy → Manage deployments → E
 
 - `apps-script/Code.gs` is the script. It accepts `{ secret, messages: [{ to, subject, html, text, name, replyTo, key }] }` (up to 20 per request) and still understands the original `{ secret, to: [address], subject, html }`. It uses only `MailApp`, so Google asks for the narrow "send email as you" permission and nothing that reads your inbox (the duplicate check uses Script Properties and a lock, which need no extra permission). A `key` is a short label such as `welcome:<student id>`: the script remembers it for 3 days, answers `{ ok: true, duplicate: true }` for a repeat and sends nothing, and gives the key back if the email did not go out.
 - `src/lib/mailer.js` sends in groups of 10 with 3 requests at a time, so 25 emails are 3 outgoing calls. It also copes with the earlier scripts (versions 1 and 2) until you replace them; they simply ignore keys.
-- `src/lib/email/` has the layout (`layout.js`), the messages (`templates.js`) and the Supabase emails (`authTemplates.js`). They are pure functions: data in, `{ subject, html, text }` out.
+- `src/lib/email/` has the layout (`layout.js`), the messages (`templates.js`), the automatic emails (`lifecycleTemplates.js`), the rules for who gets what today (`lifecycle.js`) and the Supabase emails (`authTemplates.js`). They are pure functions: data in, `{ subject, html, text }` or a list of people out. `unsubscribe.js` makes and checks the signed links and draws the unsubscribe pages.
+- `api/email.js` sends the welcome (a signed-in student asks, the server decides) and serves the unsubscribe page. `api/send-lifecycle.js` is the morning job. `src/lib/mailer.js` has `sendMailBudgeted` (stops before the allowance runs low) and `allowanceHint` (what the script last said it had left, kept for 30 minutes). On Cloudflare one schedule runs the reminders and then the come-back job (`worker/router.js`); Vercel has a second schedule at 07:00 UTC, an hour later, because its free plan runs a job at any time within its hour.
+- A student's account holds two small facts, written only by the server: `welcomed` (the day the welcome was claimed, cleared again if nothing could be sent) and `email_off` (the day they unsubscribed).
 - Links and the logo use `SITE_URL` when it is set. Without it, an email a mentor sends uses the address that mentor is on, and the daily reminder uses the real address, `https://elltpulse.com` (`FALLBACK_SITE` in `src/lib/email/brand.js`, which a test keeps equal to the address the search engine pages use), because a scheduled job has no visitor. Vercel's own "production domain" setting is ignored on purpose: it also lists a domain that was added to the project but is not connected yet, and the logo and buttons would then go nowhere. Set `SITE_URL` only if the site moves to another address.
-- Tests: `tests/appsScript.test.mjs` (the script itself, run in a sandbox with stand-ins for Google's services), `tests/mailer.test.mjs`, `tests/reminders.test.mjs`, `tests/authEmails.test.mjs` and the email cases in `tests/mentorApi.test.mjs`.
+- Tests: `tests/appsScript.test.mjs` (the script itself, run in a sandbox with stand-ins for Google's services), `tests/mailer.test.mjs`, `tests/reminders.test.mjs`, `tests/authEmails.test.mjs` and the email cases in `tests/mentorApi.test.mjs`. For the automatic emails: `tests/lifecycle.test.mjs` (the rules), `tests/lifecycleEmails.test.mjs` (the wording), `tests/emailStyle.test.mjs` (no emojis anywhere in any email), `tests/unsubscribe.test.mjs`, `tests/email.test.mjs` (welcome and unsubscribe page), `tests/lifecycleJob.test.mjs` (the morning job) and `tests/welcomeAsk.test.mjs` (the app's side).

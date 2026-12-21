@@ -78,9 +78,8 @@ function headlineFor({ first, dayNum, totalDays, daysLeft, pct, period }) {
   return { h: `Hi ${first}, day ${dayNum} is ready`, sub: `Day ${dayNum} of your ${PERIOD_LABEL[period] || ''} plan.`.replace('your  plan', 'your plan') }
 }
 
-const tile = (emoji, value, label, bg, color) =>
-  `<td width="33%" align="center" valign="top" style="width:33%;background:${bg};border-radius:14px;padding:14px 6px 12px;">
-<div style="font-size:20px;line-height:24px;">${emoji}</div>
+const tile = (value, label, bg, color) =>
+  `<td width="33%" align="center" valign="top" style="width:33%;background:${bg};border-radius:14px;padding:16px 6px 14px;">
 <div style="font-family:${FONT};font-size:24px;line-height:30px;font-weight:800;color:${color};">${esc(value)}</div>
 <div style="font-family:${FONT};font-size:11px;line-height:14px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;color:${BRAND.muted};">${esc(label)}</div>
 </td>`
@@ -130,11 +129,11 @@ ${bar(pct)}
 ${slots.length ? `<div style="font-family:${FONT};font-size:12px;line-height:16px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;color:${BRAND.muted};margin:0 0 10px;">Today's sessions</div>
 ${sessionRows}` : ''}
 ${hasStats ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:12px 0 6px;"><tr>
-${tile('🔥', streak, 'Day streak', '#FFF1E6', '#C2410C')}<td width="10" style="width:10px;">&nbsp;</td>
-${tile('📅', daysPracticed, 'Days practised', BRAND.blueSoft, BRAND.blue)}<td width="10" style="width:10px;">&nbsp;</td>
-${tile('✅', sessionsDone, 'Sessions done', BRAND.greenSoft, BRAND.greenText)}
+${tile(streak, 'Day streak', '#FFF1E6', '#C2410C')}<td width="10" style="width:10px;">&nbsp;</td>
+${tile(daysPracticed, 'Days practised', BRAND.blueSoft, BRAND.blue)}<td width="10" style="width:10px;">&nbsp;</td>
+${tile(sessionsDone, 'Sessions done', BRAND.greenSoft, BRAND.greenText)}
 </tr></table>
-<div style="font-family:${FONT};font-size:13px;line-height:19px;color:${BRAND.muted};text-align:center;margin:0 0 20px;">${esc(streakLine)}${xpLine ? `<br>⚡ ${esc(xpLine)}` : ''}</div>` : '<div style="height:8px;line-height:8px;font-size:0;">&nbsp;</div>'}
+<div style="font-family:${FONT};font-size:13px;line-height:19px;color:${BRAND.muted};text-align:center;margin:0 0 20px;">${esc(streakLine)}${xpLine ? `<br>${esc(xpLine)}` : ''}</div>` : '<div style="height:8px;line-height:8px;font-size:0;">&nbsp;</div>'}
 ${callout('Study tip', esc(tipFor(dayNum)))}
 ${link ? `<div style="margin-top:22px;">${button(link, "Start today's practice")}</div>` : ''}`
 

@@ -14,6 +14,7 @@ import Celebrate from './components/game/Celebrate'
 import AudioUnlock from './components/game/AudioUnlock'
 import { useScheduleStore, ScheduleProvider } from './lib/useSchedule'
 import { useMentorAccess } from './lib/mentorApi'
+import { useWelcomeEmail } from './lib/useWelcomeEmail'
 import { useUnlock } from './lib/unlockApi'
 import { mergeLearnRows } from './lib/learn/engine'
 import { avatarOrDefault } from './lib/avatar'
@@ -99,6 +100,8 @@ export default function App() {
   const scheduleStore = useScheduleStore(session?.user?.id, session?.user?.email, !isPasswordRecovery)
   // Asked once per sign-in. Everyone gets a quiet answer; only mentors see the tools.
   const mentorAccess = useMentorAccess(isPasswordRecovery ? null : session?.user?.id)
+  // A student who has just joined and not started is sent one welcome email (the server decides; this only mentions them once per page load).
+  useWelcomeEmail(isPasswordRecovery ? null : session?.user)
 
   // The title, description, canonical link, share tags and "noindex" follow the address (the pages came with theirs; this keeps
   // them right when the app moves from one page to another without loading a new document)

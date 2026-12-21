@@ -14,7 +14,8 @@
 //   note       set the focus / note a student sees on their Today screen (needs the service key)
 //   unlock     give a student the full Learn course as a gift, or take a gift back (needs the service key)
 //   broadcast  email up to 25 students per call through your Apps Script (needs APPS_SCRIPT_*)
-//   test_email send the mentor themself a test of a message (or a sample daily reminder); never anyone else
+//   test_email send the mentor themself a test of a message, or a sample of any automatic email (daily reminder, welcome,
+//              come-back note, weekly summary); never anyone else
 //
 // Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (already used by the app),
 //      SUPABASE_SERVICE_ROLE_KEY (recommended), MENTOR_EMAILS (comma separated),
@@ -26,6 +27,8 @@ import { summarizeStudent, attentionScore, dayKey, shiftDay, cleanMentorNote, is
 import { detStats } from '../src/lib/det/stats.js'
 import { sendMail, PROBLEM_TEXT } from '../src/lib/mailer.js'
 import { mentorMessage, sampleReminder } from '../src/lib/email/templates.js'
+import { sampleWelcome, sampleComeBack, sampleWeekly } from '../src/lib/email/lifecycleTemplates.js'
+import { unsubscribeUrl } from '../src/lib/email/unsubscribe.js'
 import { siteOrigin, cleanOrigin, displayName, firstName } from '../src/lib/email/brand.js'
 import { mentorEmails as listedMentors, isMentorUser } from '../src/lib/mentorList.js'
 import { paymentConfig } from '../src/lib/payments/config.js'
@@ -39,6 +42,7 @@ const WINDOW_DAYS = 120          // how far back the roster looks
 const PAGE = 1000                // Supabase returns at most 1000 rows per request
 const MAX_RESULT_PAGES = 30      // 30,000 result rows: more than that and the edge function's CPU budget gets tight
 const MAX_BROADCAST = 25
+const SAMPLE_KINDS = ['reminder', 'welcome', 'nudge', 'weekly']   // the automatic emails a mentor can send themself a sample of
 const DAILY_EMAIL_CAP = 150
 
 const sent = new Map()           // mentorId -> { day, count }. A brake, not a ledger.
@@ -446,9 +450,19 @@ async function testEmail(e, who, body, req) {
 
   const origin = siteOrigin(process.env, req.url)
   const me = firstName(who.name)
-  let mail
-  if (body.kind === 'reminder') {
-    mail = sampleReminder({ name: me, origin })
+  let mail, from = senderName(who), replyTo = replyAddress(who)
+  if (SAMPLE_KINDS.includes(body.kind)) {
+    // The automatic emails come from "ELLTPulse" and replies go only to EMAIL_REPLY_TO, exactly as students get them.
+    from = 'ELLTPulse'
+    replyTo = validEmail((process.env.EMAIL_REPLY_TO || '').trim()) ? process.env.EMAIL_REPLY_TO.trim() : undefined
+    const common = { name: me, origin, replyable: !!replyTo, unsubscribeUrl: await unsubscribeUrl(process.env, origin, who.id) }
+    if (body.kind === 'reminder') mail = sampleReminder({ name: me, origin })
+    else if (body.kind === 'welcome') mail = sampleWelcome(common)
+    else if (body.kind === 'weekly') mail = sampleWeekly(common)
+    else {
+      const stage = [1, 2, 3].includes(Number(body.stage)) ? Number(body.stage) : 1
+      mail = sampleComeBack({ ...common, variant: body.variant === 'start' ? 'start' : 'return', stage })
+    }
   } else {
     const subject = typeof body.subject === 'string' ? body.subject.trim().slice(0, 120) : ''
     const message = typeof body.message === 'string' ? body.message.trim().slice(0, 3000) : ''
@@ -457,7 +471,7 @@ async function testEmail(e, who, body, req) {
   }
   const out = await sendMail({
     url: e.gas, secret: e.gasSecret,
-    messages: [{ to: who.email, subject: mail.subject, html: mail.html, text: mail.text, name: body.kind === 'reminder' ? 'ELLTPulse' : senderName(who), replyTo: replyAddress(who) }],
+    messages: [{ to: who.email, subject: mail.subject, html: mail.html, text: mail.text, name: from, replyTo }],
   })
   sent.set(who.id, { day: today, count: used + out.sent })
   return json(200, { ok: true, sent: out.sent, to: who.email, remaining: out.remaining, ...mailNotice(out) })

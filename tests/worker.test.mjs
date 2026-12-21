@@ -182,16 +182,43 @@ test('the daily job does nothing, and calls nothing, until CRON_ENABLED is "true
   assert.match(out.lines[0], /off/i)
 })
 
-test('when switched on it runs the reminder handler with the secret from the environment', async () => {
+test('when switched on it runs the reminder handler, then the come-back job, each with the secret from the environment', async () => {
   const calls = []
-  const vars = { CRON_SECRET: 'cron-secret', VITE_SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'svc', APPS_SCRIPT_URL: 'https://script.test/exec', APPS_SCRIPT_SECRET: 'gas' }
+  const vars = { CRON_SECRET: 'cron-secret', VITE_SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service-key-for-the-test-0123', APPS_SCRIPT_URL: 'https://script.test/exec', APPS_SCRIPT_SECRET: 'gas' }
   const out = quiet()
   const res = await withEnv(vars, async url => { calls.push(String(url)); return new Response('[]', { headers: { 'Content-Type': 'application/json' } }) },
     () => runScheduled({ CRON_ENABLED: 'TRUE', CRON_SECRET: 'cron-secret' }, out))
   assert.equal(res.status, 200)
   assert.deepEqual(JSON.parse(res.body), { sent: 0, reason: 'no active schedules' })
-  assert.ok(calls.some(u => u.startsWith('https://db.test/rest/v1/student_schedules')))
-  assert.match(out.lines.at(-1), /Daily reminders: 200/)
+  assert.deepEqual([res.lifecycle.status, JSON.parse(res.lifecycle.body)], [200, { sent: 0, reason: 'nobody is due today' }])
+  assert.ok(calls.some(u => u.startsWith('https://db.test/rest/v1/student_schedules?email_reminders=eq.true')), 'the reminder job read the reminder schedules')
+  assert.ok(calls.some(u => u.startsWith('https://db.test/auth/v1/admin/users')), 'the come-back job read the accounts')
+  assert.match(out.lines.join('\n'), /Daily reminders: 200/)
+  assert.match(out.lines.at(-1), /Come-back and weekly emails: 200/)
+  assert.ok(calls.findIndex(u => u.includes('email_reminders=eq.true')) < calls.findIndex(u => u.includes('/auth/v1/admin/users')), 'reminders go first, so they always get the day\'s email allowance first')
+})
+
+test('one of the two daily jobs failing does not stop the other', async () => {
+  const vars = { CRON_SECRET: 'cron-secret', VITE_SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service-key-for-the-test-0123', APPS_SCRIPT_URL: 'https://script.test/exec', APPS_SCRIPT_SECRET: 'gas' }
+  const ok = () => new Response('[]', { headers: { 'Content-Type': 'application/json' } })
+  const noReminders = await withEnv(vars, async url => (String(url).includes('email_reminders=eq.true') ? new Response('boom', { status: 500 }) : ok()),
+    () => runScheduled({ CRON_ENABLED: 'true', CRON_SECRET: 'cron-secret' }, quiet()))
+  assert.equal(noReminders.status, 500)
+  assert.equal(noReminders.lifecycle.status, 200, 'the come-back job still ran')
+  const noLifecycle = await withEnv(vars, async url => (String(url).includes('/auth/v1/admin/users') ? new Response('boom', { status: 500 }) : ok()),
+    () => runScheduled({ CRON_ENABLED: 'true', CRON_SECRET: 'cron-secret' }, quiet()))
+  assert.equal(noLifecycle.status, 200, 'the reminders already went')
+  assert.equal(noLifecycle.lifecycle.status, 500)
+})
+
+test('LIFECYCLE_EMAILS=off leaves the reminders alone and stops the come-back job before it reads anything', async () => {
+  const calls = []
+  const vars = { CRON_SECRET: 'cron-secret', VITE_SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service-key-for-the-test-0123', APPS_SCRIPT_URL: 'https://script.test/exec', APPS_SCRIPT_SECRET: 'gas', LIFECYCLE_EMAILS: 'off' }
+  const res = await withEnv(vars, async url => { calls.push(String(url)); return new Response('[]', { headers: { 'Content-Type': 'application/json' } }) },
+    () => runScheduled({ CRON_ENABLED: 'true', CRON_SECRET: 'cron-secret' }, quiet()))
+  assert.equal(res.status, 200)
+  assert.deepEqual(JSON.parse(res.lifecycle.body), { sent: 0, reason: 'switched off' })
+  assert.ok(!calls.some(u => u.includes('/auth/v1/admin/users')))
 })
 
 test('a missing or wrong secret stops the daily job before anything is sent', async () => {
@@ -229,10 +256,17 @@ test('wrangler.jsonc keeps the settings the Worker depends on', () => {
   assert.match(cfg.triggers.crons[0], /^\S+ \S+ \S+ \S+ \S+$/)
 })
 
-test('the daily schedule in wrangler.jsonc matches the one in vercel.json', () => {
+test('the daily schedule in wrangler.jsonc matches the reminder schedule in vercel.json', () => {
   const cfg = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''))
   const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
-  assert.deepEqual(cfg.triggers.crons, vercel.crons.map(c => c.schedule))
+  assert.deepEqual(cfg.triggers.crons, vercel.crons.filter(c => c.path === '/api/send-reminder').map(c => c.schedule), 'one schedule on Cloudflare: it runs both daily jobs, one after the other')
+})
+
+test('Vercel runs the come-back job in a later hour than the reminders, so the reminders get the day\'s email allowance first', () => {
+  const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
+  const hour = path => Number(vercel.crons.find(c => c.path === path).schedule.split(' ')[1])
+  assert.ok(hour('/api/send-lifecycle') > hour('/api/send-reminder'), 'Vercel\'s free plan runs a job at any time within its hour')
+  for (const c of vercel.crons) assert.ok(existsSync(new URL(`..${c.path}.js`, import.meta.url)), `${c.path} is a real function`)
 })
 
 test('vercel.json and _headers agree with the Worker about the app\'s addresses and about noindex', () => {

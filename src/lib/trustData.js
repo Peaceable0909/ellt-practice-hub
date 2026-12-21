@@ -143,6 +143,7 @@ export const STORAGE_ITEMS = [
  * When you ship something a student would notice, add a line at the top. Leave out work behind the scenes.
  */
 export const WHATS_NEW = [
+  { date: '2026-12-21', title: 'Progress emails: a welcome when you join, a short note if you stop practising for a few days, and a weekly summary on Mondays. They are plain and professional, never more than one study email a day, and each one has a link to unsubscribe in two taps.' },
   { date: '2026-12-21', title: 'Sounds and vibration: a chime for a right answer, a soft low note for a wrong one, and a little fanfare with confetti when you finish, level up, earn an achievement or reach your weekly goal. Your phone buzzes too. Turn them off with the speaker button in a lesson or the Daily 5, or in the account menu.' },
   { date: '2026-12-21', title: 'Achievements and a weekly goal. Earn badges for your first lesson, your streaks, flawless lessons, finished units and more (see them on Progress), and pick a weekly goal of 3, 5 or 7 practice days on Today. You get a message when you earn a badge or reach your goal.' },
   { date: '2026-12-20', title: 'Every level now gives your buddy something new: an explorer hat, a super learner cape, a laurel wreath, a starry night background, a wizard hat and a golden halo join the cap, the gold fur and the crown. You see a level-up message when you reach a new level.' },
