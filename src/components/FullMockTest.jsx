@@ -6,6 +6,7 @@ import { READING } from '../data/reading'
 import { WRITING } from '../data/writing'
 import { SPEAKING } from '../data/speaking'
 import { Card } from './ui'
+import { sfx } from '../lib/feedback'
 
 // HIGH-01 fix: Rotate mock test content across multiple sets
 const MOCK_SETS = [
@@ -773,6 +774,7 @@ export default function FullMockTest({ userId, addResult, onExit, onFinished, ex
     setSaveFailed(!allSaved)
     if (!allSaved || finishedRef.current) return
     finishedRef.current = true
+    sfx('complete')
     writeMockCount(readMockCount() + 1)   // one more completed mock: the next run uses the next set
     onFinished?.()
   }

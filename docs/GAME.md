@@ -84,6 +84,25 @@ Two more things to work towards. Like XP and levels they are **derived, never st
   - **Badge and weekly goal cheers use no storage at all.** `cheerSnapshot` (what the student has now) is compared with the snapshot taken a moment ago in this visit (`cheersBetween` in `src/lib/cheers.js`). The **first** snapshot after results finish loading is the baseline and says nothing, so signing in on a new phone never replays old badges, and a half-loaded list is never mistaken for news. Reaching the weekly goal is said once, at the moment the active days cross the goal; days after that in the same week are a bonus and say nothing. Changing the size of the goal, or the week turning over on Sunday night, is not a day of practice, so neither is cheered.
   - One known, accepted edge: if the very first load of results fails (the app then holds an empty list) and a later load succeeds, the badges the student already had look new and are cheered once. Nothing is stored, so it fixes itself on the next visit.
 
+## Sounds and vibration
+
+A right answer chimes and gives the phone a tiny tap, a wrong one is a soft low pair of notes (never a buzzer), and finishing, winning, a new level, a badge, the weekly goal and confetti each have their own little tune. Both are **on by default** and each can be turned off.
+
+- **There are no sound files.** Every sound is a recipe written as plain data in `src/lib/sound/recipes.js` (notes, when each starts, how long it rings, how loud) and played by the browser's own sound maker (Web Audio) in `src/lib/sound/engine.js`. Nothing to download, nothing to license, and it works as soon as the page does. `VIBES` in the same file holds the matching buzzes, in milliseconds.
+- **The sounds:** `correct` and `wrong` (about a third of a second), `done`, `complete`, `win`, `levelUp`, `achievement`, `goal` (up to about two seconds) and `pop` (confetti). Each belongs to a **lane** (`answer`, `fanfare` or `fx`): a new sound in the same lane fades the old one out in a few thousandths of a second, so a quick run of answers never smears and two fanfares never pile up. The confetti pop is its own lane, so it sits on top of a fanfare.
+- **Kept soft on purpose.** One note is never louder than 0.34 of full volume, everything goes through a master level (0.55) and a compressor, and two sounds together stay under a limit; `tests/sound.test.mjs` fails if a recipe breaks any of these (and checks pitch range, length, and that every sound is used and every name used exists).
+- **Where each plays** (the call is `sfx('name')` from `src/lib/feedback.js`):
+  - A lesson and the Daily 5, including the public `/play`: `correct` / `wrong` on each answer, then at the end `win`, `complete` or `done` (`src/lib/sound/cues.js` picks: a perfect lesson or a passed challenge wins, any other finish is `complete`, a Daily 5 of 4 or 5 wins, 1 to 3 completes, 0 is `done`).
+  - Practice tests and DET tasks: `win` at a strong score (70% or more, DET 80% or more), otherwise `complete`; DET checks play `correct` / `wrong`. A full mock test plays `complete` once, when all four sections are saved.
+  - `Celebrate` (the cheers above): `levelUp`, `achievement`, `goal`, played as each message opens.
+  - `Confetti` plays `pop`, only when it actually draws (not when the device asks for less motion).
+  - **Silent on purpose:** the home page (its confetti is triggered by scrolling, so it passes `sound={false}`), and the Writing and Speaking practice (nothing there is marked right or wrong on the spot). Reading and Listening tests, which are, play the finish sound.
+- **Waking the sound maker.** Browsers keep sound quiet until the person has touched the page, and iPhones until a tap wakes it. `AudioUnlock` (in `App.jsx` and the public `/play` page) installs one set of listeners on the page (`installUnlock`, shared and removed when the last user leaves) that creates and wakes the sound maker on the first tap or key press (typing into a text box does not count, only Enter does, so a phone is not kept awake for a whole essay). A sound that has to wait more than 0.4 s for it to wake is dropped, never played late. Five seconds after the last sound it is put back to sleep, because an awake sound maker keeps a phone's speaker (and a Bluetooth speaker) switched on for nothing.
+- **Vibration** uses `navigator.vibrate`, only after the person has touched the page (the browser would refuse before), and only where the device has it. Computers and iPhones do not, so the vibration switch is shown only on touch devices that have the feature.
+- **The switches.** A small speaker button in the header of a lesson and of the Daily 5 (`SoundToggle.jsx`), and **Sounds** and **Vibration** rows in the account menu (`FeedbackSwitches`). Turning sound on plays a sample chime and turning vibration on gives a sample buzz, so the student feels what it is. The choices are kept on the device only (keys `ellt-sound` and `ellt-haptics`, listed on the Cookies and storage page, read and written by `src/lib/feedbackChoice.js`); only "off" is stored, so the default needs no key. Turning sound off stops sound and leaves vibration, and the other way round.
+- **Adding or changing a sound:** edit or add one entry in `SOUNDS` (and, if it should buzz, one in `VIBES`), then call `sfx('yourName')` where it should play. The tests fail if a sound is never used, a name is used that does not exist, or a recipe is too loud, too high or too long.
+- **Checking by ear is still needed.** The tests measure loudness, pitch and length but cannot say whether something is annoying. If a sound feels too loud or too busy, change its `gain` or shorten it in `recipes.js`.
+
 ## The Daily 5
 
 Five multiple-choice questions, one from each of five categories (Vocabulary, Word choice, Grammar, Fix the sentence, Reading). The questions come from an **original** bank written for this site (130 questions, 26 per category), so the public page never shows anyone else's exam material.
@@ -155,10 +174,12 @@ Keep the slot off pages that are built from other people's exam material. The Da
 | Achievements (the catalog, "ever" rules, the words for new badges) | `src/lib/achievements.js` |
 | What is new since a moment ago (badge and weekly goal cheers), the weekly goal's words | `src/lib/cheers.js` |
 | The weekly goal size kept on the device | `src/lib/weekGoalChoice.js` |
+| The sounds and buzzes (data), the player, which sound for which result | `src/lib/sound/recipes.js`, `src/lib/sound/engine.js`, `src/lib/sound/cues.js` |
+| `sfx('name')`, the on/off switches, waking on first tap, choices kept on the device | `src/lib/feedback.js`, `src/lib/feedbackChoice.js`, `src/components/game/SoundToggle.jsx`, `AudioUnlock.jsx`, `useFeedback.js` |
 | Daily 5 questions and logic | `src/data/daily5.js`, `src/lib/daily5.js` |
 | Dates, streak, share text, copy kept on the device | `src/lib/daily5Days.js` (no questions in it, so the app loads without the bank) |
 | Screens | `src/components/game/` |
 | Sponsor, contact and SEO helpers | `src/lib/sponsor.js`, `src/lib/contact.js`, `src/lib/seo.js` |
-| Tests | `tests/game.test.mjs` (also the weekly goal), `tests/xpGuide.test.mjs`, `tests/levelUp.test.mjs`, `tests/achievements.test.mjs`, `tests/cheers.test.mjs`, `tests/daily5.test.mjs`, `tests/sponsor.test.mjs` (also the robots.txt and sitemap tests) |
+| Tests | `tests/game.test.mjs` (also the weekly goal), `tests/xpGuide.test.mjs`, `tests/levelUp.test.mjs`, `tests/achievements.test.mjs`, `tests/cheers.test.mjs`, `tests/sound.test.mjs`, `tests/daily5.test.mjs`, `tests/sponsor.test.mjs` (also the robots.txt and sitemap tests) |
 
 The question bank (about 11 KB compressed) loads only when someone starts a Daily 5 or opens `/play`, so Today and the rest of the app are no heavier.

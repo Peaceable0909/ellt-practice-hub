@@ -1,8 +1,9 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Badge from './Badge'
 import useModal from './useModal'
 import { badgeWords } from '../../lib/achievements'
+import { sfx } from '../../lib/feedback'
 
 /**
  * The message for a new achievement (or several earned together): their round pictures, the title and what the student did.
@@ -13,6 +14,7 @@ export default function BadgeDialog({ ids, onClose }) {
   const root = useRef(null)
   const words = badgeWords(ids)
   useModal(root, onClose)
+  useEffect(() => { sfx('achievement') }, [])
   if (!words) return null
   const one = words.badges.length === 1
 

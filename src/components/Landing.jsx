@@ -442,7 +442,7 @@ export default function Landing({ dark, setDark }) {
         </div>
       </footer>
 
-      <Confetti active={party} onDone={() => setParty(false)} />
+      <Confetti active={party} onDone={() => setParty(false)} sound={false} />
     </div>
   )
 }

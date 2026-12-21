@@ -5,6 +5,8 @@ import { quietCard } from '../PlanBits'
 import Exercise from './Exercise'
 import Teach, { TeachBody } from './Teach'
 import { perfectXp } from '../../lib/game'
+import SoundToggle from '../game/SoundToggle'
+import { sfx } from '../../lib/feedback'
 
 /**
  * Plays one run of exercises: the rule first (lessons), then one exercise at a time with a reason after every answer.
@@ -35,7 +37,7 @@ export default function Player({ label, title, minutes, teach, showTeachFirst = 
   useEffect(() => { if (answered) nextRef.current?.focus() }, [answered])
   useEffect(() => { if (started && run.pos > 0) headRef.current?.focus({ preventScroll: true }) }, [run.pos, started])
 
-  const onAnswer = (ok, response) => setRun(r => answerRun(r, ok, response, { requeue }))
+  const onAnswer = (ok, response) => { sfx(ok ? 'correct' : 'wrong'); setRun(r => answerRun(r, ok, response, { requeue })) }
   const next = () => {
     const moved = nextRun(run)
     setRule(false)
@@ -50,6 +52,7 @@ export default function Player({ label, title, minutes, teach, showTeachFirst = 
       <div className="xp-bar" style={{ flex: 1, height: 12 }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={started ? pct : 0} aria-label="Progress through this lesson">
         <div className="xp-bar-fill" style={{ width: `${started ? pct : 0}%`, background: 'var(--green)' }} />
       </div>
+      <SoundToggle />
       <button type="button" onClick={leave} style={{ background: 'none', border: 'none', color: 'var(--textM)', fontFamily: 'Nunito, sans-serif', fontWeight: 800, fontSize: 13, cursor: 'pointer', minHeight: 40, padding: '0 6px' }}>
         Leave
       </button>

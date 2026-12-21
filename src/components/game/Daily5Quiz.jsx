@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, X, ArrowRight } from 'lucide-react'
 import { CATEGORIES, questionsFor, resultRow } from '../../lib/daily5'
 import { BlankStem } from './parts'
+import SoundToggle from './SoundToggle'
+import { sfx } from '../../lib/feedback'
 
 // The five questions, one at a time, with the answer and a short reason straight after each one.
 // Loaded on demand (it carries the question bank), so the rest of the app does not pay for it.
@@ -44,11 +46,14 @@ export default function Daily5Quiz({ dateKey, onFinish, onQuit }) {
             return <div key={i} style={{ flex: 1, height: 8, borderRadius: 99, background: bg, transition: 'background .3s' }} />
           })}
         </div>
-        {onQuit && (
-          <button type="button" onClick={onQuit} style={{ background: 'none', border: 'none', color: 'var(--textM)', fontFamily: 'Nunito, sans-serif', fontWeight: 800, fontSize: 12, cursor: 'pointer', minHeight: 36, padding: '0 4px' }}>
-            Leave
-          </button>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <SoundToggle />
+          {onQuit && (
+            <button type="button" onClick={onQuit} style={{ background: 'none', border: 'none', color: 'var(--textM)', fontFamily: 'Nunito, sans-serif', fontWeight: 800, fontSize: 12, cursor: 'pointer', minHeight: 40, padding: '0 6px' }}>
+              Leave
+            </button>
+          )}
+        </div>
       </div>
 
       <div ref={headRef} tabIndex={-1} style={{ outline: 'none' }}>
@@ -80,7 +85,7 @@ export default function Daily5Quiz({ dateKey, onFinish, onQuit }) {
             ...(answered ? { cursor: 'default' } : {}),
           }
           return (
-            <button key={i} type="button" className="q-option" disabled={answered} onClick={() => setChosen(i)} style={style}
+            <button key={i} type="button" className="q-option" disabled={answered} onClick={() => { setChosen(i); sfx(i === q.answer ? 'correct' : 'wrong') }} style={style}
               aria-label={`${LETTERS[i]}: ${opt}${isRight ? ', correct answer' : isWrong ? ', your answer, not correct' : ''}`}>
               <span aria-hidden="true" style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 900,
                 background: isRight ? 'var(--green)' : isWrong ? 'var(--coral)' : 'var(--bg3)', color: isRight || isWrong ? '#fff' : 'var(--textM)', border: '2px solid transparent' }}>

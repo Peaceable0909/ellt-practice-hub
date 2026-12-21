@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react'
+import { sfx } from '../lib/feedback'
 
 const COLORS = ['#58CC02','#1CB0F6','#FF9600','#CE82FF','#FF4B4B','#FFD700','#00D4AA']
 
-export default function Confetti({ active, onDone }) {
+// `sound` plays the confetti pop with it (src/lib/feedback.js); a screen that must stay silent, like the home page, passes sound={false}.
+export default function Confetti({ active, onDone, sound = true }) {
   const canvasRef = useRef(null)
   const pieces = useRef([])
   const rafRef = useRef(null)
@@ -12,6 +14,7 @@ export default function Confetti({ active, onDone }) {
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
+    if (sound) sfx('pop')
     canvas.width = window.innerWidth
     canvas.height = window.innerHeight
 

@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import Confetti from '../Confetti'
 import useModal from './useModal'
 import { prefersReducedMotion } from './parts'
 import { weekWords } from '../../lib/cheers'
+import { sfx } from '../../lib/feedback'
 
 /**
  * The message for a weekly goal that was just reached: the seven days of the week, the ones practised filled in, and how many.
@@ -14,6 +15,7 @@ export default function WeekDialog({ week, onClose }) {
   const words = weekWords(week)
   const [confetti, setConfetti] = useState(() => !prefersReducedMotion())
   useModal(root, onClose)
+  useEffect(() => { sfx('goal') }, [])
 
   return (
     <div className="lvlup-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }} data-testid="week-up">

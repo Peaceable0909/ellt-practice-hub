@@ -1,8 +1,10 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Flame, Share2, MessageCircle, ChevronDown, AlertTriangle, Zap } from 'lucide-react'
 import Confetti from '../Confetti'
 import { Squares, prefersReducedMotion } from './parts'
 import { prettyDate, shareText } from '../../lib/daily5Days'
+import { sfx } from '../../lib/feedback'
+import { dailyCue } from '../../lib/sound/cues'
 
 // The review pulls in the question bank, so it loads only when someone asks for it
 const Daily5Review = lazy(() => import('./Daily5Review'))
@@ -20,6 +22,8 @@ export default function Daily5Result({ dateKey, ok, ids = [], streak = 0, xp = n
   const [note, setNote] = useState('')
   const [manual, setManual] = useState(false)
   const [review, setReview] = useState(false)
+  // A Daily 5 just finished gets its sound: a win for 4 or 5 right, a plain finish for 1 to 3, a calm one for none. Looking at one again is silent.
+  useEffect(() => { if (celebrate) sfx(dailyCue(score)) }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
   async function copy() {
     try {

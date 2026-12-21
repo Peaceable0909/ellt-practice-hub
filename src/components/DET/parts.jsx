@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Clock, Info, ChevronDown, Loader2, AlertTriangle, Lightbulb } from 'lucide-react'
 import { fmtTime } from '../../lib/det/text'
 import { CEFR_FOR } from '../../lib/det/feedback'
+import { sfx } from '../../lib/feedback'
 
 /**
  * Counts down from `seconds` while `running` and calls onExpire once at zero. Pausing keeps the
@@ -66,6 +67,8 @@ export const bodyText = { fontSize: 17, lineHeight: 2, fontWeight: 600, color: '
  * Sticky bar at the bottom of the screen. With a tone it doubles as the Correct / Not quite banner.
  */
 export function ActionBar({ tone, title, children, text }) {
+  // The banner that says Correct or Not quite also says it with a sound, once, when it appears
+  useEffect(() => { if (tone === 'ok') sfx('correct'); else if (tone === 'bad') sfx('wrong') }, [tone])
   const titleColor = tone === 'ok' ? 'var(--greenT)' : tone === 'bad' ? 'var(--coralT)' : 'var(--text)'
   return (
     <div className="det-bar" data-tone={tone || undefined} role={tone ? 'status' : undefined}>

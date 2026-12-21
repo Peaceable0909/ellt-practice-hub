@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { saveResult } from '../../lib/supabase'
 import { Card, Btn, Chip } from '../ui'
 import Confetti from '../Confetti'
+import { sfx } from '../../lib/feedback'
 import DiagramRenderer from './DiagramRenderer'
 import { activateProps } from './useTestSelection'
 import { ChevronLeft, CheckCircle, XCircle, BookOpen, Headphones } from 'lucide-react'
@@ -59,7 +60,9 @@ export default function TestTaker({ test, skill, prev, addResult, onBack, userId
       addResult(row)
       try { localStorage.removeItem(draftKey) } catch {}
       setSubmitted(true)
-      if (actualScore / test.qs.length >= 0.7) setShowConfetti(true)
+      const strong = actualScore / test.qs.length >= 0.7
+      if (strong) setShowConfetti(true)
+      sfx(strong ? 'win' : 'complete')
     } catch {
       setSaveError(true)
     } finally {

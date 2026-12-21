@@ -5,6 +5,7 @@ import PublicShell from './PublicShell'
 import Daily5Quiz from './Daily5Quiz'
 import Daily5Result from './Daily5Result'
 import AdSlot from './AdSlot'
+import AudioUnlock from './AudioUnlock'
 import { deviceStorage } from './parts'
 import { quietCard } from '../PlanBits'
 import { CATEGORIES } from '../../data/daily5'
@@ -84,6 +85,7 @@ function PlayDay({ today, loggedIn, dark, setDark }) {
 
   return (
     <PublicShell loggedIn={loggedIn} dark={dark} setDark={setDark}>
+      <AudioUnlock />
       {phase === 'intro' && intro}
 
       {phase === 'playing' && (

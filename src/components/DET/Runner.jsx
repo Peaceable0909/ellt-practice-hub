@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, RotateCcw, Check, AlertTriangle } from 'lucide-react'
 import Confetti from '../Confetti'
+import { sfx } from '../../lib/feedback'
 import { saveResult } from '../../lib/supabase'
 import { buildPlaylist, typeById, markSeen, SKILL_META } from '../../lib/det/types'
 import { pct as pctOf } from '../../lib/det/text'
@@ -114,7 +115,9 @@ export default function Runner({ typeId, setIndex, addResult, onExit }) {
     const rows = buildRows(list, tag.current)
     setFinished(true)
     const pctVals = rows.filter(r => r.total).map(r => r.score / r.total)
-    if (pctVals.length && pctVals.reduce((a, b) => a + b, 0) / pctVals.length >= 0.8) setConfetti(true)
+    const strong = pctVals.length > 0 && pctVals.reduce((a, b) => a + b, 0) / pctVals.length >= 0.8
+    if (strong) setConfetti(true)
+    sfx(strong ? 'win' : 'complete')
     persist(rows)
   }, [persist])
 
