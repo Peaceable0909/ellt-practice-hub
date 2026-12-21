@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { XP_RULES, xpForRow, scoredRows, totalXp, xpOnDay, weekXp, levelFor, xpToReach, LEVEL_NAMES, dailyGoal, gameSummary, DEFAULT_GOAL, GOAL_CHOICES, isDaily5, isLearn, isLearnChallenge, LEARN_PASS } from '../src/lib/game.js'
+import { XP_RULES, xpForRow, scoredRows, totalXp, xpOnDay, weekXp, levelFor, xpToReach, LEVEL_NAMES, dailyGoal, gameSummary, DEFAULT_GOAL, GOAL_CHOICES, isDaily5, isLearn, isLearnChallenge, LEARN_PASS, perfectXp, recentXp, rowTitle, dayLabel } from '../src/lib/game.js'
 
 const at = (day, hh = 12) => `2026-03-${String(day).padStart(2, '0')}T${String(hh).padStart(2, '0')}:00:00Z`
 const row = (over = {}) => ({ skill: 'listening', test_id: 'T1', score: 7, total: 10, completed_at: at(10), ...over })
@@ -168,4 +168,81 @@ test('each lesson counts once, by its latest attempt; reviews and weak-spot prac
   const lesson = 38, review = 10 + 8, fix = 10 + 10
   assert.equal(totalXp(rows), lesson + review + 2 * fix)
   assert.equal(xpOnDay(rows, '2026-03-11'), review + fix)
+})
+
+// ── what an activity is worth, and what was just earned ──────────────────────────────────────────────────────
+
+test('"up to N XP" is worked out by the real rules, so it cannot drift from them', () => {
+  assert.equal(perfectXp('lesson', 9), 38, 'a nine-question lesson: 10 + 18 + 10')
+  assert.equal(perfectXp('lesson', 8), 36)
+  assert.equal(perfectXp('challenge', 10), 60, 'a ten-question challenge: 10 + 20 + 10 + 20')
+  assert.equal(perfectXp('challenge', 20), 80, 'the 20-question Checkpoint')
+  assert.equal(perfectXp('daily5'), 30, 'the Daily 5: 10 + 10 + 10')
+  assert.equal(perfectXp('daily5', 99), 30, 'the Daily 5 always asks five questions')
+  // the same sums, written out from the numbers in XP_RULES
+  assert.equal(perfectXp('lesson', 9), XP_RULES.attempt + 9 * XP_RULES.perCorrect + XP_RULES.perfectLesson)
+  assert.equal(perfectXp('challenge', 10), XP_RULES.attempt + 10 * XP_RULES.perCorrect + XP_RULES.perfectLesson + XP_RULES.challengePass)
+  assert.equal(perfectXp('daily5'), XP_RULES.attempt + 5 * XP_RULES.perCorrect + XP_RULES.perfectDaily5)
+})
+
+test('"up to N XP" is sensible for short or odd input', () => {
+  assert.equal(perfectXp('lesson', 4), XP_RULES.attempt + 4 * XP_RULES.perCorrect, 'the no-mistake bonus needs five or more questions')
+  assert.equal(perfectXp('lesson', 0), XP_RULES.attempt)
+  assert.equal(perfectXp('lesson', -3), XP_RULES.attempt)
+  assert.equal(perfectXp('lesson', 'nine'), XP_RULES.attempt)
+  assert.equal(perfectXp('nonsense', 9), 0)
+  assert.equal(perfectXp(undefined), 0)
+})
+
+test('a made-up perfect row earns exactly what perfectXp says, and a real perfect row never earns more', () => {
+  const perfect = { skill: 'reading', test_id: 'game:learn:f2-l3', score: 9, total: 9, completed_at: at(3) }
+  assert.equal(xpForRow(perfect), perfectXp('lesson', 9))
+  assert.equal(xpForRow({ ...perfect, score: 8 }) < perfectXp('lesson', 9), true)
+})
+
+test('the recent list is the latest results that earned XP, newest first, one line per test', () => {
+  const rows = [
+    row({ test_id: 'A', test_title: 'Reading A', score: 5, total: 10, completed_at: at(1) }),
+    row({ test_id: 'B', test_title: 'Reading B', score: 10, total: 10, completed_at: at(3) }),
+    row({ test_id: 'A', test_title: 'Reading A', score: 9, total: 10, completed_at: at(5) }),     // a retake of A: the old A line is replaced
+    { skill: 'listening', test_id: 'daily_challenge', score: 5, total: 5, completed_at: at(6) }, // browser-only: earns nothing, so it is not listed
+  ]
+  const list = recentXp(rows)
+  assert.deepEqual(list.map(e => e.title), ['Reading A', 'Reading B'])
+  assert.deepEqual(list.map(e => e.xp), [XP_RULES.attempt + 9 * XP_RULES.perCorrect, XP_RULES.attempt + 10 * XP_RULES.perCorrect])
+  assert.equal(list[0].at, at(5))
+  assert.equal(list.reduce((s, e) => s + e.xp, 0), totalXp(rows), 'the list adds up to the same XP as the total')
+})
+
+test('the recent list can be cut short, copes with nothing, and never mutates what it is given', () => {
+  const rows = Array.from({ length: 12 }, (_, i) => row({ test_id: `T${i}`, completed_at: at(i + 1) }))
+  const copy = JSON.stringify(rows)
+  assert.equal(recentXp(rows).length, 8)
+  assert.equal(recentXp(rows, 3).length, 3)
+  assert.equal(recentXp(rows, 0).length, 0)
+  assert.equal(recentXp(rows, 3)[0].at, at(12), 'newest first')
+  assert.deepEqual(recentXp([]), [])
+  assert.deepEqual(recentXp(undefined), [])
+  assert.deepEqual(recentXp([null, undefined]), [])
+  assert.equal(JSON.stringify(rows), copy)
+})
+
+test('a result is named by its saved title, or by something plain when it has none', () => {
+  assert.equal(rowTitle({ test_title: '  Weather talk  ', skill: 'listening' }), 'Weather talk')
+  assert.equal(rowTitle({ skill: 'reading', test_id: 'game:daily5:2026-03-10' }), 'Daily 5')
+  assert.equal(rowTitle({ skill: 'reading', test_id: 'game:learn:f1-l1' }), 'Learn path')
+  assert.equal(rowTitle({ skill: 'writing', test_id: 'W1' }), 'Writing practice')
+  assert.equal(rowTitle({}), 'Practice')
+  assert.equal(rowTitle(null), 'Practice')
+})
+
+test('a day is named the way a student would say it, on their own clock', () => {
+  assert.equal(dayLabel('2026-03-10T12:00:00Z', '2026-03-10'), 'Today')
+  assert.equal(dayLabel('2026-03-09T23:30:00Z', '2026-03-10'), 'Yesterday')
+  assert.equal(dayLabel('2026-03-01T08:00:00Z', '2026-03-10'), '1 Mar')
+  assert.equal(dayLabel('2025-12-31T08:00:00Z', '2026-01-02'), '31 Dec')
+  // 23:30 UTC on the 9th is already the 10th for someone one hour east of UTC
+  assert.equal(dayLabel('2026-03-09T23:30:00Z', '2026-03-10', 60), 'Today')
+  assert.equal(dayLabel('not a time', '2026-03-10'), '')
+  assert.equal(dayLabel(undefined, '2026-03-10'), '')
 })

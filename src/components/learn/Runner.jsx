@@ -241,7 +241,7 @@ function Session({ kind, params, rows, addResult, learn, todayKey, gate, price }
         </div>
       )}
       <Player key={attempt} label={plan.label} title={plan.heading} minutes={plan.minutes}
-        teach={teach} showTeachFirst={kind === 'lesson'} exercises={exercises} requeue={kind === 'lesson'}
+        teach={teach} showTeachFirst={kind === 'lesson'} xpHint={!plan.practice} exercises={exercises} requeue={kind === 'lesson'}
         onFinish={finish} onQuit={() => navigate('/learn')} />
     </Page>
   )

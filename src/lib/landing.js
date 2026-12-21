@@ -76,9 +76,15 @@ export const CHALLENGE_QUESTIONS = 10
 
 // Buddy parts that need a level (the `level` of each part in src/lib/avatar.js; a test keeps this list equal to it)
 export const BUDDY_UNLOCKS = [
-  { level: 3, part: 'gear', id: 'gradcap', label: 'Graduation cap' },
-  { level: 5, part: 'fur',  id: 'gold',    label: 'Gold fur' },
-  { level: 6, part: 'gear', id: 'crown',   label: 'Crown' },
+  { level: 2,  part: 'gear', id: 'explorer', label: 'Explorer hat' },
+  { level: 3,  part: 'gear', id: 'gradcap',  label: 'Graduation cap' },
+  { level: 4,  part: 'gear', id: 'cape',     label: 'Super learner cape' },
+  { level: 5,  part: 'fur',  id: 'gold',     label: 'Gold fur' },
+  { level: 6,  part: 'gear', id: 'crown',    label: 'Crown' },
+  { level: 7,  part: 'gear', id: 'laurel',   label: 'Laurel wreath' },
+  { level: 8,  part: 'bg',   id: 'galaxy',   label: 'Starry night' },
+  { level: 9,  part: 'gear', id: 'wizard',   label: 'Wizard hat' },
+  { level: 10, part: 'gear', id: 'halo',     label: 'Golden halo' },
 ]
 
 // The example buddy card. The level and its name come from levelFor() in src/lib/game.js, so they follow the real rules.

@@ -4,13 +4,15 @@ import { newRun, answerRun, nextRun, runProgress, modelAnswer, MAX_TRIES } from 
 import { quietCard } from '../PlanBits'
 import Exercise from './Exercise'
 import Teach, { TeachBody } from './Teach'
+import { perfectXp } from '../../lib/game'
 
 /**
  * Plays one run of exercises: the rule first (lessons), then one exercise at a time with a reason after every answer.
  * `requeue`: a missed exercise comes back at the end (lessons). Challenges, reviews and weak-spot practice ask each question once.
+ * `xpHint`: say on the rule screen what a perfect run is worth (not for a replay of a finished lesson: that saves nothing).
  * `onFinish(run)` is called with the finished run (src/lib/learn/engine.js) when the last answer has been seen.
  */
-export default function Player({ label, title, minutes, teach, showTeachFirst = false, exercises, requeue = true, onFinish, onQuit }) {
+export default function Player({ label, title, minutes, teach, showTeachFirst = false, xpHint = false, exercises, requeue = true, onFinish, onQuit }) {
   const ids = useMemo(() => exercises.map(e => e.id), [exercises])
   const byId = useMemo(() => new Map(exercises.map(e => [e.id, e])), [exercises])
   const [seed] = useState(() => Math.random().toString(36).slice(2, 10))     // shuffles options and tiles differently each visit
@@ -68,7 +70,7 @@ export default function Player({ label, title, minutes, teach, showTeachFirst = 
     return (
       <div>
         {header}{leaveBar}
-        <Teach label={label} title={title} minutes={minutes} teach={teach} onStart={() => setStarted(true)} />
+        <Teach label={label} title={title} minutes={minutes} teach={teach} onStart={() => setStarted(true)} xp={xpHint ? perfectXp('lesson', exercises.length) : null} />
       </div>
     )
   }

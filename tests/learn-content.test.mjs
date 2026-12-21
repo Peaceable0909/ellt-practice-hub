@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadUnit, loadAllUnits, unitOf, UNIT_IDS } from '../src/data/learn/index.js'
 import { SECTIONS, CONCEPTS } from '../src/lib/learn/outline.js'
-import { INDEX, isCorrect, normalizeAnswer, wordBank, optionsFor, challengeSet, reviewSet, fixSet, richParts, challengeSize, challengeUnits } from '../src/lib/learn/engine.js'
+import { INDEX, isCorrect, normalizeAnswer, wordBank, optionsFor, challengeSet, reviewSet, fixSet, richParts, challengeSize, challengeUnits, MOST_LESSON_QUESTIONS } from '../src/lib/learn/engine.js'
+import { perfectXp } from '../src/lib/game.js'
 
 // These tests read every lesson the way a student meets it. They cannot judge whether the English is right (a teacher has to),
 // but they stop the mistakes a machine can see: a missing reason, an answer that is not among the options, a built sentence the
@@ -52,6 +53,12 @@ test('each lesson has a short teach card: an intro, one to three rules with exam
     // highlights have to survive the renderer: no text is lost
     for (const s of all) assert.equal(richParts(s).map(p => p.text).join(''), s.replaceAll('**', ''), s)
   }
+})
+
+test('"up to N XP" on the Today card is true: no lesson asks more than that, and the biggest asks exactly that many', () => {
+  const most = Math.max(...lessons.map(l => l.exercises.length))
+  assert.equal(most, MOST_LESSON_QUESTIONS, 'change MOST_LESSON_QUESTIONS in src/lib/learn/engine.js (the card quotes the XP of a perfect lesson of that size)')
+  assert.equal(perfectXp('lesson', MOST_LESSON_QUESTIONS), 38)
 })
 
 test('each lesson has 8 to 10 exercises, at least 5 in reserve, both a typed and a built-sentence exercise, and ends by producing English', () => {

@@ -37,26 +37,33 @@ export const FACES = [
 ]
 
 // phrase: how the picture is described for people who cannot see it ("a blue husky wearing glasses")
+// The free ones come first, then the ones a level opens, in level order (every level from 2 to 10 opens something: see UNLOCKABLE).
 export const GEARS = [
-  { id: 'none',       label: 'Nothing',          phrase: '' },
-  { id: 'glasses',    label: 'Glasses',          phrase: 'glasses' },
-  { id: 'shades',     label: 'Sunglasses',       phrase: 'sunglasses' },
-  { id: 'headphones', label: 'Headphones',       phrase: 'headphones' },
-  { id: 'cap',        label: 'Cap',              phrase: 'a cap' },
-  { id: 'headband',   label: 'Headband',         phrase: 'a headband' },
-  { id: 'gradcap',    label: 'Graduation cap',   phrase: 'a graduation cap', level: 3 },
-  { id: 'crown',      label: 'Crown',            phrase: 'a crown',          level: 6 },
+  { id: 'none',       label: 'Nothing',            phrase: '' },
+  { id: 'glasses',    label: 'Glasses',            phrase: 'glasses' },
+  { id: 'shades',     label: 'Sunglasses',         phrase: 'sunglasses' },
+  { id: 'headphones', label: 'Headphones',         phrase: 'headphones' },
+  { id: 'cap',        label: 'Cap',                phrase: 'a cap' },
+  { id: 'headband',   label: 'Headband',           phrase: 'a headband' },
+  { id: 'explorer',   label: 'Explorer hat',       phrase: 'an explorer hat',       level: 2 },
+  { id: 'gradcap',    label: 'Graduation cap',     phrase: 'a graduation cap',      level: 3 },
+  { id: 'cape',       label: 'Super learner cape', phrase: 'a super learner cape',  level: 4 },
+  { id: 'crown',      label: 'Crown',              phrase: 'a crown',               level: 6 },
+  { id: 'laurel',     label: 'Laurel wreath',      phrase: 'a laurel wreath',       level: 7 },
+  { id: 'wizard',     label: 'Wizard hat',         phrase: 'a wizard hat',          level: 9 },
+  { id: 'halo',       label: 'Golden halo',        phrase: 'a golden halo',         level: 10 },
 ]
 
 export const BACKGROUNDS = [
-  { id: 'lime',     label: 'Lime',     color: '#58cc02' },
-  { id: 'sky',      label: 'Sky',      color: '#1cb0f6' },
-  { id: 'sun',      label: 'Sun',      color: '#ffc800' },
-  { id: 'coral',    label: 'Coral',    color: '#ff6f61' },
-  { id: 'violet',   label: 'Violet',   color: '#ce82ff' },
-  { id: 'mint',     label: 'Mint',     color: '#4fe0c0' },
-  { id: 'cloud',    label: 'Cloud',    color: '#dfe6ee' },
-  { id: 'midnight', label: 'Midnight', color: '#1f2a4d' },
+  { id: 'lime',     label: 'Lime',        color: '#58cc02' },
+  { id: 'sky',      label: 'Sky',         color: '#1cb0f6' },
+  { id: 'sun',      label: 'Sun',         color: '#ffc800' },
+  { id: 'coral',    label: 'Coral',       color: '#ff6f61' },
+  { id: 'violet',   label: 'Violet',      color: '#ce82ff' },
+  { id: 'mint',     label: 'Mint',        color: '#4fe0c0' },
+  { id: 'cloud',    label: 'Cloud',       color: '#dfe6ee' },
+  { id: 'midnight', label: 'Midnight',    color: '#1f2a4d' },
+  { id: 'galaxy',   label: 'Starry night', color: '#2d1b69', level: 8 },
 ]
 
 export const PARTS = { buddy: BUDDIES, fur: FURS, face: FACES, gear: GEARS, bg: BACKGROUNDS }
@@ -72,6 +79,25 @@ export const levelNeeded = part => (part && Number.isFinite(part.level) ? part.l
 
 /** Can a student at this level pick this part? */
 export const isUnlocked = (part, level = 1) => levelNeeded(part) <= (Number.isFinite(level) ? level : 1)
+
+/**
+ * Everything a level opens, lowest level first: [{ key: 'gear', id: 'cape', label: 'Super learner cape', name: 'Super learner cape', level: 4 }].
+ * `name` is what a student would call it in a sentence: a fur is "Gold fur" and a background is "Starry night background".
+ * The order inside one level follows the lists above. A level-up screen, the level card and the XP guide all read this one list.
+ */
+const unlockName = (key, label) => (key === 'fur' ? `${label} fur` : key === 'bg' ? `${label} background` : label)
+export const UNLOCKABLE = PART_KEYS
+  .flatMap(key => PARTS[key].filter(p => levelNeeded(p) > 1).map(p => ({ key, id: p.id, label: p.label, name: unlockName(key, p.label), level: levelNeeded(p) })))
+  .sort((a, b) => a.level - b.level)
+
+/** What reaching exactly this level opens (an empty list when it opens nothing). */
+export const unlocksAt = level => UNLOCKABLE.filter(u => u.level === level)
+
+/** What a student gains by going from level `from` up to level `to`: everything above `from` and up to `to`. */
+export const unlocksBetween = (from, to) => UNLOCKABLE.filter(u => u.level > from && u.level <= to)
+
+/** The next thing still locked at this level, or null once everything is open. */
+export const nextUnlock = level => UNLOCKABLE.find(u => u.level > (Number.isFinite(level) ? level : 1)) || null
 
 const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v)
 

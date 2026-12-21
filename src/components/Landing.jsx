@@ -364,7 +364,7 @@ export default function Landing({ dark, setDark }) {
             <div className="lp-panel lp-level-panel lp-dark">
               <div>
                 <Head id="lp-level-h" kicker="Levels and your buddy" title="Keep going. Level up."
-                  lead="Practising earns XP and builds a streak. Reach new levels and your buddy unlocks new looks, from a graduation cap to a crown." />
+                  lead="Practising earns XP and builds a streak. Every new level gives your buddy something new to wear, from an explorer hat to a golden halo." />
                 <ul className="lp-ladder" aria-label="What each level unlocks">
                   {LADDER.map((u, i) => (
                     <li key={u.id} data-rv="pop" style={{ '--d': i + 2 }}>

@@ -16,6 +16,7 @@ export const CONCEPT_WINDOW = 10      // a concept score looks at the most recen
 export const WEAK_BELOW = 0.6
 export const WEAK_MIN = 5
 export const MAX_REVIEWS_SHOWN = 2
+export const MOST_LESSON_QUESTIONS = 9  // the most core exercises any lesson asks: the Today card says "up to N XP" from it (a content test holds it to the real lessons)
 
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0)
 

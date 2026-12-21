@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Zap, Target, Check } from 'lucide-react'
 import Avatar from '../Avatar'
-import { GOAL_CHOICES, GOAL_LABELS, DEFAULT_GOAL, gameSummary } from '../../lib/game'
+import XpGuide from './XpGuide'
+import { GOAL_CHOICES, GOAL_LABELS, DEFAULT_GOAL, gameSummary, xpToReach } from '../../lib/game'
+import { nextUnlock } from '../../lib/avatar'
 import { quietCard } from '../PlanBits'
 import { deviceStorage } from './parts'
 
@@ -22,6 +24,7 @@ export default function LevelCard({ results = [], todayKey, showGoal = true, ava
   const tz = -new Date().getTimezoneOffset()      // minutes east of UTC, the same convention the rules use
   const g = useMemo(() => gameSummary(results, { todayKey, tz, goal }), [results, todayKey, tz, goal])
   const toNext = g.next - g.xp
+  const unlock = nextUnlock(g.level)          // what the buddy gets next (every level gives something), or null once it has everything
 
   function pick(n) {
     setGoal(n)
@@ -53,6 +56,20 @@ export default function LevelCard({ results = [], todayKey, showGoal = true, ava
         </div>
       </div>
 
+      <div className="next-unlock" data-testid="next-unlock">
+        {unlock ? (
+          <>
+            <Avatar avatar={{ ...avatar, [unlock.key]: unlock.id }} size={30} />
+            <span><b>Next unlock: {unlock.name}</b> at level {unlock.level}{unlock.level > g.level + 1 ? ` (${xpToReach(unlock.level) - g.xp} XP to go)` : ''}</span>
+          </>
+        ) : (
+          <>
+            <Check size={20} strokeWidth={3} color="var(--greenT)" style={{ margin: '0 5px' }} aria-hidden="true" />
+            <span><b>Every buddy part is unlocked.</b> Keep your streak going.</span>
+          </>
+        )}
+      </div>
+
       {showGoal && g.today && (
         <div style={{ marginTop: 14, paddingTop: 12, borderTop: '2px solid var(--border)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
@@ -81,6 +98,8 @@ export default function LevelCard({ results = [], todayKey, showGoal = true, ava
           </div>
         </div>
       )}
+
+      <XpGuide level={g.level} avatar={avatar} />
     </section>
   )
 }
