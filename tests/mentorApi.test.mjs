@@ -2,6 +2,7 @@ import test, { beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import handler from '../api/mentor.js'
 import { makeBackend, iso, URL_BASE, GAS_URL, SERVICE, ANON } from './helpers/fakeSupabase.mjs'
+import { checkToken } from '../src/lib/email/unsubscribe.js'
 
 // ── people ───────────────────────────────────────────────────────────────────
 const MENTOR = { id: '00000000-0000-4000-8000-000000000001', email: 'coach@example.com', email_confirmed_at: '2026-01-01', user_metadata: { full_name: 'Coach Ada' } }
@@ -555,6 +556,55 @@ test('test_email can send a sample daily reminder, and needs a message only for 
   assert.match(backend.mail[0].subject, /^\[Sample\] Day 6 of 30/)
   assert.match(backend.mail[0].html, /Sample email/)
   assert.equal((await call('test_email', { subject: '', message: '' })).status, 400)
+})
+
+test('test_email can send a sample of each automatic email: welcome, come-back note and weekly summary', async () => {
+  boot()
+  const subjects = {}
+  for (const [name, body] of Object.entries({
+    welcome: { kind: 'welcome' },
+    nudge: { kind: 'nudge' },
+    nudgeStart3: { kind: 'nudge', variant: 'start', stage: 3 },
+    nudgeReturn2: { kind: 'nudge', variant: 'return', stage: 2 },
+    weekly: { kind: 'weekly' },
+  })) {
+    const r = await read(await call('test_email', body))
+    assert.deepEqual([r.status, r.body.ok, r.body.sent, r.body.to], [200, true, 1, 'coach@example.com'], name)
+    subjects[name] = backend.mail.at(-1).subject
+  }
+  assert.deepEqual(subjects, {
+    welcome: '[Sample] Welcome to ELLTPulse, Coach',
+    nudge: '[Sample] A short session today keeps your progress going',
+    nudgeStart3: '[Sample] Your ELLTPulse account is ready when you are',
+    nudgeReturn2: '[Sample] Ready to pick up where you left off?',
+    weekly: '[Sample] Your week on ELLTPulse: 4 days of practice',
+  })
+  assert.deepEqual([...new Set(backend.mail.map(m => m.to[0]))], ['coach@example.com'], 'only ever the mentor')
+  assert.ok(backend.mail.every(m => m.name === 'ELLTPulse' && /Sample email/.test(m.html)))
+})
+
+test('a sample of an automatic email is sent as students get it: from ELLTPulse, with a working unsubscribe link for the mentor\'s own account, and replies only where EMAIL_REPLY_TO says', async () => {
+  boot()
+  await call('test_email', { kind: 'weekly' })
+  const m = backend.mail[0]
+  assert.equal(m.replyTo, undefined, 'no reply address is invented from the mentor\'s own email')
+  const href = /href="([^"]*\/api\/email\?[^"]*)"/.exec(m.html)[1].replace(/&amp;/g, '&')
+  const u = new URL(href)
+  assert.equal(u.searchParams.get('u'), MENTOR.id)
+  assert.equal(await checkToken(SERVICE, MENTOR.id, u.searchParams.get('t')), true)
+  assert.ok(!/reply to this email/i.test(m.text))
+  boot({ EMAIL_REPLY_TO: 'help@example.org' })
+  await call('test_email', { kind: 'welcome' })
+  assert.equal(backend.mail[0].replyTo, 'help@example.org')
+  assert.match(backend.mail[0].text, /Just reply to this email/)
+})
+
+test('a sample email ignores a made-up stage or variant and cannot be aimed at a student', async () => {
+  boot()
+  await call('test_email', { kind: 'nudge', variant: 'bogus', stage: 99, to: ['x@evil.test'], userIds: [AMINA.id] })
+  assert.equal(backend.mail[0].subject, '[Sample] A short session today keeps your progress going')
+  assert.deepEqual(backend.mail.map(m => m.to[0]), ['coach@example.com'])
+  assert.equal((await call('test_email', { kind: 'nonsense' })).status, 400, 'an unknown kind needs a subject and message like any custom test')
 })
 
 test('test_email is for mentors only, needs email set up, and counts toward the daily limit', async () => {

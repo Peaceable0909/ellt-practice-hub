@@ -37,6 +37,28 @@ export const callout = (title, html, { edge = BRAND.blue, bg = BRAND.blueSoft, t
 <div style="font-family:${FONT};font-size:15px;line-height:24px;color:${BRAND.ink};">${html}</div>
 </td></tr></table>`
 
+/** A row of plain number tiles: [{ value, label, bg?, color? }]. Text is escaped here. Two to four tiles fit a phone. */
+export function stats(items) {
+  const n = items.length
+  const width = Math.floor(100 / n)
+  const cells = items.map((it, i) => `<td width="${width}%" align="center" valign="top" style="width:${width}%;background:${it.bg || BRAND.soft};border-radius:14px;padding:16px 6px 14px;">
+<div style="font-family:${FONT};font-size:24px;line-height:30px;font-weight:800;color:${it.color || BRAND.navy};">${esc(it.value)}</div>
+<div style="font-family:${FONT};font-size:11px;line-height:14px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;color:${BRAND.muted};">${esc(it.label)}</div>
+</td>${i < n - 1 ? '<td width="10" style="width:10px;">&nbsp;</td>' : ''}`).join('\n')
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 20px;"><tr>
+${cells}
+</tr></table>`
+}
+
+/** A short numbered list, for things that really are in order: [{ title, text }]. Text is escaped here. */
+export function steps(items) {
+  return items.map((it, i) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px;"><tr>
+<td width="44" valign="top" style="width:44px;padding-top:1px;"><div style="width:32px;height:32px;border-radius:16px;background:${BRAND.greenSoft};color:${BRAND.greenText};font-family:${FONT};font-size:15px;line-height:32px;font-weight:800;text-align:center;">${i + 1}</div></td>
+<td valign="top"><div style="font-family:${FONT};font-size:16px;line-height:22px;font-weight:800;color:${BRAND.navy};">${esc(it.title)}</div>
+<div style="font-family:${FONT};font-size:15px;line-height:23px;color:${BRAND.ink};">${esc(it.text)}</div></td>
+</tr></table>`).join('')
+}
+
 /**
  * The whole email.
  *  title      browser/tab title (also read by some mail apps)

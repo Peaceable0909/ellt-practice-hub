@@ -2,9 +2,11 @@
 // imports so it can be tested with plain Node (tests/worker.test.mjs).
 //
 // The API handlers are the same modules Vercel runs from /api, so there is one copy of the server code.
+import email from '../api/email.js'
 import feedback from '../api/feedback.js'
 import library from '../api/library.js'
 import mentor from '../api/mentor.js'
+import sendLifecycle from '../api/send-lifecycle.js'
 import sendReminder from '../api/send-reminder.js'
 import unlock from '../api/unlock.js'
 import unlockWebhook from '../api/unlock-webhook.js'
@@ -12,9 +14,11 @@ import { handleLibrary, isLibraryAddress } from './library.js'
 import { cleanPath, isAppPath, pageFor } from '../src/lib/seo.js'
 
 const ROUTES = {
+  '/api/email': email,
   '/api/feedback': feedback,
   '/api/library': library,
   '/api/mentor': mentor,
+  '/api/send-lifecycle': sendLifecycle,
   '/api/send-reminder': sendReminder,
   '/api/unlock': unlock,
   '/api/unlock-webhook': unlockWebhook,
@@ -88,20 +92,31 @@ export async function handle(request, env) {
 }
 
 /**
- * The daily reminder email job (what the Vercel cron does at 06:00 UTC). It is switched off until
+ * The daily email jobs (what the Vercel cron does at 06:00 UTC for the reminders). They are switched off until
  * CRON_ENABLED is "true", so connecting this Worker while Vercel still runs the same job cannot
  * send every student two emails.
+ *
+ * Two jobs run one after the other from the single schedule: the daily plan reminders first, then the come-back notes and Monday
+ * summaries (api/send-lifecycle.js), which leave part of the day's email allowance unused. One failing never stops the other.
+ * Resolves with the reminder job's { status, body } (as before) and the second job's answer as `lifecycle`.
  */
 export async function runScheduled(env, log = console) {
   if (String(env.CRON_ENABLED || '').trim().toLowerCase() !== 'true') {
-    log.log('Daily reminders are off. Set CRON_ENABLED to true to switch them on.')
+    log.log('Daily emails are off. Set CRON_ENABLED to true to switch them on.')
     return null
   }
-  const request = new Request('https://cron.invalid/api/send-reminder', {
-    headers: { authorization: `Bearer ${env.CRON_SECRET || ''}` },
-  })
-  const res = await sendReminder(request)
-  const body = await res.text()
-  log.log('Daily reminders:', res.status, body)
-  return { status: res.status, body }
+  const run = async (name, path, handler) => {
+    try {
+      const res = await handler(new Request(`https://cron.invalid${path}`, { headers: { authorization: `Bearer ${env.CRON_SECRET || ''}` } }))
+      const body = await res.text()
+      log.log(`${name}:`, res.status, body)
+      return { status: res.status, body }
+    } catch (err) {
+      log.log(`${name}: failed`, String(err?.message || err))
+      return { status: 500, body: JSON.stringify({ error: 'job_failed' }) }
+    }
+  }
+  const reminders = await run('Daily reminders', '/api/send-reminder', sendReminder)
+  const lifecycle = await run('Come-back and weekly emails', '/api/send-lifecycle', sendLifecycle)
+  return { ...reminders, lifecycle }
 }

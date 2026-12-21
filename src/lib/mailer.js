@@ -20,6 +20,22 @@ export const PROBLEM_TEXT = {
 
 const STOPPING = new Set(['unauthorized', 'not_set_up', 'quota'])
 
+const HINT_MINUTES = 30
+
+/**
+ * What the script last said it could still send today, kept in memory for a short while. It lets an email that can wait (a welcome)
+ * step aside when the day's allowance is nearly gone, so the daily reminders still have room. It is only a hint: it starts empty
+ * when the server restarts and it expires after 30 minutes, so a new day's allowance is never held back by an old answer.
+ */
+export const allowanceHint = {
+  remaining: null,
+  at: 0,
+  note(n) { if (typeof n === 'number' && Number.isFinite(n)) { this.remaining = n; this.at = Date.now() } },
+  /** True when a recent answer said `limit` or fewer emails are left today. */
+  isBelow(limit, now = Date.now()) { return this.remaining !== null && now - this.at < HINT_MINUTES * 60000 && this.remaining <= limit },
+  forget() { this.remaining = null; this.at = 0 },
+}
+
 async function post(fetchImpl, url, payload) {
   const ctl = new AbortController()
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS)
@@ -95,6 +111,41 @@ export async function sendMail({ url, secret, messages, fetchImpl = (...a) => gl
     }
   }))
 
+  allowanceHint.note(state.remaining)
   const failed = done.flatMap((ok, i) => (ok ? [] : [i]))
   return { sent: messages.length - failed.length, duplicates: state.duplicates, failed, remaining: state.remaining, problem: failed.length ? state.problem : null }
+}
+
+/**
+ * Like sendMail, for mail that must not use up the whole day's allowance (come-back notes, weekly summaries). It sends one group
+ * at a time and stops before the account's remaining quota falls to `reserve`, so the daily plan reminders, welcome emails and a
+ * mentor's own messages still have room. What it did not try is reported as `skipped`; nothing is queued for later.
+ *
+ * It first sends a single message to learn how much of the day's allowance is left, then trims every group to fit. A script that
+ * does not report the allowance (the original one) cannot be budgeted, so everything is sent.
+ * Resolves with the same fields as sendMail (`failed` holds positions in `messages`) plus `skipped`.
+ */
+export async function sendMailBudgeted({ url, secret, messages, reserve = 20, fetchImpl }) {
+  const out = { sent: 0, duplicates: 0, failed: [], remaining: null, problem: null, skipped: 0 }
+  let at = 0
+  while (at < messages.length) {
+    let take = at === 0 && reserve > 0 && messages.length > 1 ? 1 : GROUP
+    if (out.remaining !== null) {
+      const room = out.remaining - reserve
+      if (room <= 0) break
+      take = Math.min(take, room)
+    }
+    const group = messages.slice(at, at + take)
+    const r = await sendMail({ url, secret, messages: group, fetchImpl })
+    out.sent += r.sent
+    out.duplicates += r.duplicates
+    out.failed.push(...r.failed.map(i => at + i))
+    if (r.remaining !== null) out.remaining = r.remaining
+    if (r.problem && (!out.problem || STOPPING.has(r.problem))) out.problem = r.problem
+    at += group.length
+    if (STOPPING.has(r.problem)) break
+  }
+  out.skipped = messages.length - at
+  if (!out.failed.length) out.problem = null
+  return out
 }

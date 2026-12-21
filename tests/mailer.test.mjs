@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sendMail, GROUP, PARALLEL, PROBLEM_TEXT } from '../src/lib/mailer.js'
+import { sendMail, sendMailBudgeted, allowanceHint, GROUP, PARALLEL, PROBLEM_TEXT } from '../src/lib/mailer.js'
 
 const URL_ = 'https://script.test/exec'
 const json = body => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -128,4 +128,99 @@ test('a script that is down or unreachable never throws, it reports', async () =
 test('the secret never appears in what comes back', async () => {
   const r = await run(fakeScript({ secret: 'hunter2-secret' }), msgs(12), 'hunter2-secret')
   assert.ok(!JSON.stringify(r).includes('hunter2'))
+})
+
+// ── budgeted sending: come-back notes and summaries must leave room for everything else ──
+
+const budgeted = (script, messages, reserve) => sendMailBudgeted({ url: URL_, secret: 'right', messages, reserve, fetchImpl: script.fetchImpl })
+
+test('budgeted: with plenty of allowance everything goes, one probe message first and then groups, one at a time', async () => {
+  const s = fakeScript({ quota: 500 })
+  const r = await budgeted(s, msgs(25), 20)
+  assert.deepEqual([r.sent, r.failed, r.skipped, r.problem, r.remaining], [25, [], 0, null, 475])
+  assert.deepEqual(s.calls.map(c => c.messages.length), [1, 10, 10, 4])
+  assert.deepEqual(s.delivered, msgs(25).map(m => m.to), 'in the order given')
+})
+
+test('budgeted: it stops before the allowance falls to the reserve, and says how many it left alone', async () => {
+  const s = fakeScript({ quota: 35 })
+  const r = await budgeted(s, msgs(40), 20)
+  assert.equal(r.sent, 15)
+  assert.equal(r.remaining, 20, 'exactly the reserve is left')
+  assert.equal(r.skipped, 25)
+  assert.deepEqual(r.failed, [])
+  assert.equal(r.problem, null, 'holding back is not a failure')
+  assert.deepEqual(s.delivered, msgs(15).map(m => m.to), 'the first ones in the list are the ones sent')
+  assert.deepEqual(s.calls.map(c => c.messages.length), [1, 10, 4])
+})
+
+test('budgeted: when the allowance is already at the reserve only the probe goes out', async () => {
+  const s = fakeScript({ quota: 21 })
+  const r = await budgeted(s, msgs(10), 20)
+  assert.deepEqual([r.sent, r.skipped, r.remaining], [1, 9, 20])
+  assert.equal(s.calls.length, 1)
+})
+
+test('budgeted: a problem that will not go away stops everything after it', async () => {
+  const s = fakeScript({ secret: 'other' })
+  const r = await budgeted(s, msgs(30), 20)
+  assert.deepEqual([r.sent, r.problem, r.skipped], [0, 'unauthorized', 29])
+  assert.equal(s.calls.length, 1, 'no point hammering a script that says no')
+  assert.deepEqual(r.failed, [0])
+})
+
+test('budgeted: failures are reported by position in the original list', async () => {
+  const s = fakeScript({ quota: 500, invalid: ['s12@example.com', 's3@example.com'] })
+  const r = await budgeted(s, msgs(25), 20)
+  assert.deepEqual([r.sent, r.failed], [23, [3, 12]])
+  assert.equal(r.skipped, 0)
+})
+
+test('budgeted: an old script that cannot report its allowance is sent to in full, and nothing to send makes no calls', async () => {
+  const old = fakeScript({ version: 1 })
+  const r = await budgeted(old, msgs(12), 20)
+  assert.deepEqual([r.sent, r.skipped, r.remaining], [12, 0, null])
+  const none = fakeScript()
+  assert.deepEqual(await budgeted(none, [], 20), { sent: 0, duplicates: 0, failed: [], remaining: null, problem: null, skipped: 0 })
+  assert.equal(none.calls.length, 0)
+})
+
+test('budgeted: repeats that the script recognises count as sent and use none of the allowance', async () => {
+  const s = fakeScript({ quota: 500 })
+  const withKeys = Array.from({ length: 12 }, (_, i) => ({ ...msgs(12)[i], key: `lifecycle:nudge:2026-12-21:${i}` }))
+  const first = await budgeted(s, withKeys, 20)
+  assert.deepEqual([first.sent, first.duplicates], [12, 0])
+  const again = await budgeted(s, withKeys, 20)
+  assert.deepEqual([again.sent, again.duplicates, again.failed], [12, 12, []])
+  assert.equal(s.delivered.length, 12)
+})
+
+test('budgeted: a single message is just sent, with no probe', async () => {
+  const s = fakeScript()
+  const r = await budgeted(s, msgs(1), 20)
+  assert.deepEqual([r.sent, r.skipped], [1, 0])
+  assert.deepEqual(s.calls.map(c => c.messages.length), [1])
+})
+
+// ── the hint about today's allowance ─────────────────────────────────────────
+
+test('the allowance hint remembers what the script said, for half an hour only', async () => {
+  allowanceHint.forget()
+  assert.equal(allowanceHint.isBelow(25), false, 'unknown is not low')
+  await run(fakeScript({ quota: 30 }), msgs(10))
+  assert.equal(allowanceHint.remaining, 20)
+  assert.equal(allowanceHint.isBelow(25), true)
+  assert.equal(allowanceHint.isBelow(19), false)
+  assert.equal(allowanceHint.isBelow(25, Date.now() + 29 * 60000), true, 'still fresh after 29 minutes')
+  assert.equal(allowanceHint.isBelow(25, Date.now() + 31 * 60000), false, 'an old answer is ignored, so a new day is never held back')
+  allowanceHint.note(NaN); allowanceHint.note(undefined); allowanceHint.note('7')
+  assert.equal(allowanceHint.remaining, 20, 'anything that is not a number is ignored')
+  allowanceHint.forget()
+  assert.equal(allowanceHint.remaining, null)
+})
+
+test('a script that does not report its allowance leaves the hint unknown', async () => {
+  allowanceHint.forget()
+  await run(fakeScript({ version: 1 }), msgs(2))
+  assert.equal(allowanceHint.remaining, null)
 })

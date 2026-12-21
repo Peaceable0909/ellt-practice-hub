@@ -146,9 +146,9 @@ test('streak wording is honest: real streak, no streak, or unknown', () => {
 
 test('XP in the last 7 days is shown when known, and left out when not (like the streak)', () => {
   const r = rem({ weekXp: 126 })
-  assert.ok(r.html.includes('⚡ 126 XP in the last 7 days.'))
+  assert.ok(r.html.includes('<br>126 XP in the last 7 days.'))
   assert.match(r.text, /^XP: 126 XP in the last 7 days\.$/m)
-  assert.ok(rem({ weekXp: 0 }).html.includes('⚡ 0 XP in the last 7 days.'), 'zero is a real answer')
+  assert.ok(rem({ weekXp: 0 }).html.includes('<br>0 XP in the last 7 days.'), 'zero is a real answer')
   for (const none of [null, undefined, NaN]) {
     const x = rem({ weekXp: none })
     assert.ok(!/XP/.test(x.html.replace(/<style[\s\S]*?<\/style>/, '')) && !/XP/.test(x.text), `nothing is printed for ${none}`)
