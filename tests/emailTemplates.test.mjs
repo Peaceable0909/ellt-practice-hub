@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { esc, cleanOrigin, siteOrigin, firstName, displayName, textToHtml, FALLBACK_SITE } from '../src/lib/email/brand.js'
+import { DEFAULT_ORIGIN } from '../src/lib/seo.js'
 import { bar } from '../src/lib/email/layout.js'
 import { mentorMessage, dailyReminder, sampleReminder, tipFor } from '../src/lib/email/templates.js'
 
@@ -26,10 +27,12 @@ test('only a plain https address is ever used as the site address', () => {
   }
 })
 
-test('the site address comes from SITE_URL, then the visitor, then the original address', () => {
+test('the site address comes from SITE_URL, then the visitor, then the real address (elltpulse.com)', () => {
   assert.equal(siteOrigin({ SITE_URL: 'https://a.example.org/' }, 'https://c.example.org/x'), 'https://a.example.org')
   assert.equal(siteOrigin({}, 'https://c.example.org/api/mentor'), 'https://c.example.org')
-  assert.equal(siteOrigin({}), FALLBACK_SITE, 'a job with no visitor falls back to the original address')
+  assert.equal(siteOrigin({}), FALLBACK_SITE, 'a job with no visitor falls back to the real address')
+  assert.equal(FALLBACK_SITE, 'https://elltpulse.com')
+  assert.equal(FALLBACK_SITE, DEFAULT_ORIGIN, 'the same address the search engine pages and sitemap use')
   for (const unusable of ['https://cron.invalid/api/send-reminder', 'http://localhost:3000/x', 'https://192.168.1.5/x', 'https://x.internal/y', '', 'not a url']) {
     assert.equal(siteOrigin({}, unusable), FALLBACK_SITE, unusable)
   }

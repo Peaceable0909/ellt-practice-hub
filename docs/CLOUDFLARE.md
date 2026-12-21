@@ -47,7 +47,7 @@ The website only needs the two values above. The server code (the `/api/*` route
 | `GEMINI_API_KEY` | Secret | AI feedback on writing and speaking |
 | `APPS_SCRIPT_URL` | Text | Your email script's web-app address (see [EMAIL.md](EMAIL.md)) |
 | `APPS_SCRIPT_SECRET` | Secret | Your email script's shared secret |
-| `SITE_URL` | Text | Your site's address (this one is a runtime variable; the build one above is separate). Emails link to it and load the logo from it. Set it before you switch the daily reminders on |
+| `SITE_URL` | Text | Your site's address (this one is a runtime variable; the build one above is separate). Emails link to it and load the logo from it. Optional: without it emails already use `https://elltpulse.com`, so set it only if the site is at another address |
 | `EMAIL_REPLY_TO` | Text | Optional: one address for all replies |
 | `CRON_SECRET` | Secret | Any long random string |
 | `MENTOR_EMAILS` | Text | Optional, comma separated |
@@ -95,7 +95,7 @@ Vercel runs the daily reminder emails at 06:00 UTC. The Worker has the same job,
 1. Turn the Vercel one off: Vercel → your project → **Settings → Cron Jobs → Disable**.
 2. In Cloudflare add the variable `CRON_ENABLED` = `true` and deploy.
 
-Set `SITE_URL` first (see step 2): the morning job has no visitor, so without it the email links fall back to the old Vercel address.
+The morning job has no visitor, so its email links use `SITE_URL` when it is set and otherwise the real address, `https://elltpulse.com` (never the old Vercel address).
 
 If more than about 40 students will have reminders on, read "What the free plan allows" at the bottom before you do this. On the free plan the morning job may be better left on Vercel.
 

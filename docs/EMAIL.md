@@ -27,7 +27,7 @@ Every email comes from one Google account, the one that owns the script. Pick th
    | --- | --- | --- |
    | `APPS_SCRIPT_URL` | the Web app URL | Text |
    | `APPS_SCRIPT_SECRET` | the secret from step 4 | Secret |
-   | `SITE_URL` | your site, for example `https://practice.yourdomain.com` | Text (optional until you have a domain) |
+   | `SITE_URL` | only if the site moves: its full address, for example `https://practice.yourdomain.com` | Text (optional: emails already use `https://elltpulse.com`) |
    | `EMAIL_REPLY_TO` | an address replies should go to | Text (optional) |
 
    Then redeploy.
@@ -92,5 +92,5 @@ If you edit `Code.gs` after deploying, use **Deploy → Manage deployments → E
 - `apps-script/Code.gs` is the script. It accepts `{ secret, messages: [{ to, subject, html, text, name, replyTo }] }` (up to 20 per request) and still understands the original `{ secret, to: [address], subject, html }`. It uses only `MailApp`, so Google asks for the narrow "send email as you" permission and nothing that reads your inbox.
 - `src/lib/mailer.js` sends in groups of 10 with 3 requests at a time, so 25 emails are 3 outgoing calls. It also copes with the original script until you replace it.
 - `src/lib/email/` has the layout (`layout.js`), the messages (`templates.js`) and the Supabase emails (`authTemplates.js`). They are pure functions: data in, `{ subject, html, text }` out.
-- Links and the logo use `SITE_URL`. Without it, an email a mentor sends uses the address that mentor is on, and the daily reminder uses the original Vercel address (`https://ellt-practice-hub.vercel.app`), because a scheduled job has no visitor. Vercel's own "production domain" setting is ignored on purpose: it also lists a domain that was added to the project but is not connected yet, and the logo and buttons would then go nowhere. Set `SITE_URL` once your domain really opens the site.
+- Links and the logo use `SITE_URL` when it is set. Without it, an email a mentor sends uses the address that mentor is on, and the daily reminder uses the real address, `https://elltpulse.com` (`FALLBACK_SITE` in `src/lib/email/brand.js`, which a test keeps equal to the address the search engine pages use), because a scheduled job has no visitor. Vercel's own "production domain" setting is ignored on purpose: it also lists a domain that was added to the project but is not connected yet, and the logo and buttons would then go nowhere. Set `SITE_URL` only if the site moves to another address.
 - Tests: `tests/appsScript.test.mjs` (the script itself, run in a sandbox with stand-ins for Google's services), `tests/mailer.test.mjs`, `tests/reminders.test.mjs`, `tests/authEmails.test.mjs` and the email cases in `tests/mentorApi.test.mjs`.
