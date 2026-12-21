@@ -11,6 +11,7 @@ import MockTests from './components/MockTests'
 import Progress from './components/Progress'
 import SessionReminder from './components/SessionReminder'
 import Celebrate from './components/game/Celebrate'
+import AudioUnlock from './components/game/AudioUnlock'
 import { useScheduleStore, ScheduleProvider } from './lib/useSchedule'
 import { useMentorAccess } from './lib/mentorApi'
 import { useUnlock } from './lib/unlockApi'
@@ -228,6 +229,7 @@ export default function App() {
       )}
 
       <ScrollToTop />
+      <AudioUnlock />
       <Celebrate userId={session.user.id} results={results} ready={resultsReady} avatar={avatar} todayKey={todayKey} />
       <ScheduleProvider value={scheduleStore}>
         <SessionReminder />

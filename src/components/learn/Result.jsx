@@ -6,6 +6,8 @@ import { Squares, prefersReducedMotion } from '../game/parts'
 import { quietCard } from '../PlanBits'
 import { INDEX, verdict } from '../../lib/learn/engine'
 import { CONCEPTS } from '../../lib/learn/outline'
+import { sfx } from '../../lib/feedback'
+import { lessonCue } from '../../lib/sound/cues'
 
 const chip = { display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 99, fontSize: 13, fontWeight: 900 }
 const KIND = { lesson: 'Lesson complete', challenge: 'Unit challenge', review: 'Review done', fix: 'Practice done' }
@@ -25,6 +27,8 @@ export default function Result({ mode, title, ok, score, total, xp = 0, saveStat
   const [confetti, setConfetti] = useState(() => !prefersReducedMotion() && saveState !== 'practice' && (mode === 'challenge' ? passed : total > 0 && score === total))
   const head = useRef(null)
   useEffect(() => { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }) }, [])
+  // The sound for how it went: a win, a plain finish, or (a challenge not passed) a calm one. Said once, when the result appears.
+  useEffect(() => { sfx(lessonCue({ mode, passed, score, total })) }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const called = name || 'Unit challenge'
   const headline = mode === 'challenge' ? (passed ? `${called} passed!` : 'Not this time, and that is fine') : verdict(score, total)

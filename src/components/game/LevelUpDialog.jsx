@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Avatar from '../Avatar'
 import Confetti from '../Confetti'
 import { levelUpWords } from '../../lib/levelUp'
 import { prefersReducedMotion } from './parts'
 import useModal from './useModal'
+import { sfx } from '../../lib/feedback'
 
 /**
  * The level-up message: the student's buddy wearing what the new level gave, the level's name, and two buttons.
@@ -19,6 +20,7 @@ export default function LevelUpDialog({ from, to, avatar, onClose }) {
   const wearing = words.wear ? { ...avatar, [words.wear.key]: words.wear.id } : avatar
 
   useModal(root, onClose)
+  useEffect(() => { sfx('levelUp') }, [])
 
   function tryOn() {
     onClose()
