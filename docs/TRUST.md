@@ -51,7 +51,7 @@ These were left out on purpose. Do not let anyone, a tool included, invent them.
 
 ## Not built yet
 
-- Download my data, and delete my account from inside the app (today a person asks by email and the owner removes the account in Supabase).
+- Download my data. (Deleting an account from inside the app is built: `docs/ACCOUNT.md`.)
 - Recording which version of the terms a student accepted, consent records and privacy-request tracking.
 - A teacher's review of the lessons (the pages say they have not been checked).
 - An accessibility audit (the page says so).

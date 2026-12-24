@@ -5,7 +5,7 @@ import { Page, H2, P, UL, A, Short, WriteToUs } from './Doc'
 // them for ads or payments. What is deliberately NOT here, because only the owner can decide it: which country's law
 // applies, a refund policy, and the legal name of whoever runs the site.
 
-const UPDATED = '19 December 2026'
+const UPDATED = '24 December 2026'
 
 export default function Terms(props) {
   return (
@@ -63,7 +63,7 @@ export default function Terms(props) {
       <P>ELLTPulse is a study aid, offered as it is. We take care with it, but we do not promise that every question, explanation or piece of feedback is correct, or that using the site will improve your English or your exam result. We are not responsible for decisions you make because of a practice score. Nothing in these terms takes away rights that you have under the law where you live.</P>
 
       <H2>Ending your use</H2>
-      <P>You can stop using ELLTPulse at any time, and you can ask us to delete your account (the <A to="/privacy">privacy page</A> says how). We may suspend or close an account that breaks these terms or harms the site or other people.</P>
+      <P>You can stop using ELLTPulse at any time, and you can delete your account yourself (<A to="/delete-account">here is how</A>). We may suspend or close an account that breaks these terms or harms the site or other people.</P>
 
       <H2>Contact</H2>
       <P last>For any question about these terms, <WriteToUs />.</P>

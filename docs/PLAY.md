@@ -81,7 +81,7 @@ Until this is done the app from Google Play works but shows a thin browser bar a
 | Target audience | **16–17** and **18 and over**. Do not tick any group under 13: that triggers Google's rules for children's apps. (The site's own minimum age is 13.) |
 | News app, COVID-19, government app, health, financial features | **No** or **none**. No payments are taken inside the app while the paywall is off. |
 | Data safety | See the table below. |
-| Account deletion | Google asks for a web address where a person can ask for their account to be deleted. See "Account deletion" below. |
+| Account deletion | Enter the address **https://elltpulse.com/delete-account**. It is a public page that says how to delete the account, what is deleted and what is kept, and signed-in people can delete there and then. Inside the app the same page is in the account menu, under **Delete my account**. Details: `docs/ACCOUNT.md`. |
 
 **Data safety**, from the privacy page:
 
@@ -95,7 +95,7 @@ Until this is done the app from Google Play works but shows a thin browser bar a
 | Audio (voice recordings) | **No**. Speech is turned into text by the phone's browser; only the text reaches ELLTPulse. | | |
 | Financial info, purchase history | No, while the paywall is off | | |
 
-- **Encrypted in transit:** yes (HTTPS). **Users can ask for deletion:** yes.
+- **Encrypted in transit:** yes (HTTPS). **Users can ask for deletion:** yes. The deletion address is the page named above (https://elltpulse.com/delete-account). Everything in the table above is deleted with the account.
 - **"Shared"** means given to another company for its own use. The companies that run the site for ELLTPulse (Supabase, Cloudflare, Vercel, the email sender and Google's AI that gives feedback) work on ELLTPulse's behalf, which Google does not count as sharing. **Check which Google AI plan the site uses.** If its terms let Google use the text sent to it to improve its own products, Google may count that as sharing.
 - Cloudflare and Vercel keep ordinary server logs (such as the IP address). Being stricter than needed is safe: if in doubt also tick "Device or other IDs", used for "Security, fraud prevention and compliance".
 
@@ -115,7 +115,7 @@ Until this is done the app from Google Play works but shows a thin browser bar a
 ## Things that could get the app refused or removed
 
 1. **Exam-provider material.** The exam disclaimer (`/disclaimer`) says some practice sets use recordings, passages or prompts from sample tests that exam providers publish, and from published IELTS practice books, and that the Duolingo English Test practice uses Duolingo's official sample questions. Google's copyright rules let a rights holder report the app, and repeated reports can end a developer account, which would take every app with it. Safest: remove the sets that come from books and provider samples (or get written permission from the owners) before applying for production. A middle way is to hide those sets only inside the Play app. Tell me "copyright" and I will build that.
-2. **Account deletion.** Google requires an app that lets people make an account to also let them delete it from inside the app, and to give a web address where they can ask. Today the site only says "write to us". A self-serve **Delete my account** button and a public page are the next piece of work, and must be live before the production application.
+2. **Account deletion.** Google requires an app that lets people make an account to also let them delete it from inside the app, and to give a web address where they can ask. Both exist: **Delete my account** in the account menu, and the public page https://elltpulse.com/delete-account. For it to work, the Worker needs the `SUPABASE_SERVICE_ROLE_KEY` secret (the mentor tools use the same one). Without it the page tells people to write to you instead, which Google may not accept. Before applying for production, delete a test account yourself and check that the sign-in account is gone in Supabase. `docs/ACCOUNT.md` has the steps.
 3. **Payments.** Keep the paywall **off** in the Play app. If a paid course is ever sold inside the app, Google requires its own billing (Google Play Billing); selling it through Stripe, Paystack or Flutterwave inside the app breaks the rules. I can hide the paywall inside the Play app if it is ever switched on for the website.
 4. **Ads.** The first-party ad before a new unit (`ADS_ENABLED`) is part of the site and works in the app, but then the Ads form must say **Yes**. Google AdSense is for websites; apps use AdMob. Check AdSense's rules before turning Google ads on for the Play app.
 5. **Names.** `ELLT`, `IELTS` and the exam boards' names are used in the listing only to say what kind of practice the app gives, with the "independent, not affiliated" notice from the site. Keep them out of the app name, the icon and the developer name.

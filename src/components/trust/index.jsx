@@ -3,6 +3,7 @@ import Accessibility from './Accessibility'
 import AiUse from './AiUse'
 import Contact from './Contact'
 import Cookies from './Cookies'
+import DeleteAccount from './DeleteAccount'
 import Disclaimer from './Disclaimer'
 import Help from './Help'
 import Terms from './Terms'
@@ -15,6 +16,7 @@ const PAGES = {
   '/whats-new': WhatsNew,
   '/help': Help,
   '/contact': Contact,
+  '/delete-account': DeleteAccount,
   '/terms': Terms,
   '/cookies': Cookies,
   '/ai': AiUse,

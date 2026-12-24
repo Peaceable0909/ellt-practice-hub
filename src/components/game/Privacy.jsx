@@ -29,7 +29,7 @@ export default function Privacy({ loggedIn, dark, setDark }) {
           <li>{ADS_LIVE
             ? 'We do not sell your information. Google ads load only on pages with something to read, and only if you tap "Allow ads".'
             : 'We do not sell your information, and no advertising or tracking code runs on this site.'}</li>
-          <li>You can ask us to correct or delete your information at any time.</li>
+          <li>You can delete your account yourself at any time, and ask us to correct your information.</li>
         </ul>
       </div>
 
@@ -84,11 +84,11 @@ export default function Privacy({ loggedIn, dark, setDark }) {
       <p style={p}>We also send a few progress emails: one welcome email soon after you join, a short note if you have not practised for three days, a week or two weeks (never more than three in a row, and none once you are practising again), and a summary on Monday after a week in which you practised. You get at most one study email a day. Every progress email has an <b>Unsubscribe</b> link that works in two taps, and nobody can unsubscribe you by opening the link: you have to press the button on the page it opens. Unsubscribing does not stop sign-in and password emails, and daily plan reminders are controlled separately in <b>Edit My Plan</b>. Mentors do not receive these emails.</p>
 
       <h2 style={h2}>How long we keep it</h2>
-      <p style={p}>We keep your information while you have an account. If you ask us to delete your account we remove it along with your results and plan. The record of a payment goes with the account too, except that if the law requires payment records to be kept for longer, we keep only what it requires.</p>
+      <p style={p}>We keep your information while you have an account. You can delete your account yourself at any time, on the <Link to="/delete-account" style={{ color: 'var(--blueT)', fontWeight: 800 }}>delete your account</Link> page (it is also in the account menu). That removes your account and everything kept on it, straight away: your results, your study plan, your buddy, your email choices and any note your mentor saved. The record of a payment goes with the account too, except that if the law requires payment records to be kept for longer, we keep only what it requires. The routine backups our database provider makes can hold a copy for a short while longer, and we cannot edit them.</p>
 
       <h2 style={h2}>Your choices</h2>
       <ul style={ul}>
-        <li>Ask to see, correct or delete what we hold about you.</li>
+        <li><Link to="/delete-account" style={{ color: 'var(--blueT)', fontWeight: 800 }}>Delete your account</Link> yourself, or ask to see or correct what we hold about you.</li>
         <li>Switch off reminder emails in <b>Edit My Plan</b>, and unsubscribe from progress emails with the link at the bottom of any of them.</li>
         <li>Sign out, or clear your browser data, to remove ELLTPulse from a shared device.</li>
       </ul>
@@ -101,7 +101,7 @@ export default function Privacy({ loggedIn, dark, setDark }) {
 
       <h2 id="contact" style={h2}>Contact</h2>
       <p style={p}>{CONTACT
-        ? <>For any question about your information, or to ask for it to be corrected or deleted, write to <a href={`mailto:${CONTACT}`} style={{ color: 'var(--blueT)', fontWeight: 800 }}>{CONTACT}</a>.</>
+        ? <>For any question about your information, to ask for it to be corrected, or to have your account deleted if you cannot log in, write to <a href={`mailto:${CONTACT}`} style={{ color: 'var(--blueT)', fontWeight: 800 }}>{CONTACT}</a>.</>
         : 'Our contact address is being set up. Until it is shown here, ask your mentor, who can pass your request on to us.'}</p>
 
       <h2 style={h2}>Changes</h2>

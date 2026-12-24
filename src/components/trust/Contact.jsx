@@ -34,7 +34,7 @@ export default function Contact(props) {
       <P>If an answer, an explanation or a piece of AI feedback looks wrong, tell us which lesson or test it was and which question. Lessons are written with the help of AI and have not all been checked by a teacher, so we want to know.</P>
 
       <H2>Your information</H2>
-      <P>To see, correct or delete what we keep about you, write to us from the email address on your account, so that we know it is you. The <A to="/privacy">privacy page</A> says what we keep and who can see it.</P>
+      <P>To see or correct what we keep about you, write to us from the email address on your account, so that we know it is you. You can delete your account yourself at any time: see <A to="/delete-account">delete your account</A>. The <A to="/privacy">privacy page</A> says what we keep and who can see it.</P>
 
       <H2>Something of yours on the site</H2>
       <P last>If you own something shown here and want it credited or taken down, tell us what it is and where you saw it. See the <A to="/disclaimer">exam disclaimer</A> for where our material comes from.</P>

@@ -191,7 +191,7 @@ export default function App() {
     const page = publicPath === '/privacy'
       ? <Privacy loggedIn={!!session} dark={dark} setDark={setDark} />
       : TRUST_PATHS.includes(publicPath)
-        ? <TrustPage path={publicPath} loggedIn={!!session} dark={dark} setDark={setDark} />
+        ? <TrustPage path={publicPath} loggedIn={!!session} user={session?.user} dark={dark} setDark={setDark} />
         : Guide
           ? <Guide loggedIn={!!session} dark={dark} setDark={setDark} />
           : libraryRoute === 'index'

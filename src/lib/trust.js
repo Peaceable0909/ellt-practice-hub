@@ -11,6 +11,7 @@ export const TRUST_PAGES = [
   { path: '/whats-new',     title: "What's new",          group: 'explore' },
   { path: '/help',          title: 'Help centre',         group: 'support' },
   { path: '/contact',       title: 'Contact us',          group: 'support' },
+  { path: '/delete-account', title: 'Delete your account', group: 'support' },
   { path: '/terms',         title: 'Terms of use',        group: 'legal' },
   { path: '/cookies',       title: 'Cookies and storage', group: 'legal' },
   { path: '/ai',            title: 'How we use AI',       group: 'legal' },

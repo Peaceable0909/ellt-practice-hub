@@ -2,6 +2,7 @@
 // imports so it can be tested with plain Node (tests/worker.test.mjs).
 //
 // The API handlers are the same modules Vercel runs from /api, so there is one copy of the server code.
+import account from '../api/account.js'
 import email from '../api/email.js'
 import feedback from '../api/feedback.js'
 import library from '../api/library.js'
@@ -14,6 +15,7 @@ import { handleLibrary, isLibraryAddress } from './library.js'
 import { cleanPath, isAppPath, pageFor } from '../src/lib/seo.js'
 
 const ROUTES = {
+  '/api/account': account,
   '/api/email': email,
   '/api/feedback': feedback,
   '/api/library': library,
