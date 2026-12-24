@@ -6,3 +6,14 @@ dist
 .wrangler
 .DS_Store
 *.log
+
+# Android app (docs/PLAY.md): keys, passwords and built files never belong in the repository
+*.keystore
+*.jks
+*.p12
+*.pfx
+upload-key-password*
+*.aab
+*.apk
+*.idsig
+android/build/

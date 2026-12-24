@@ -65,20 +65,19 @@ to `true` and deploy. Each browser that visits (or has the app open) then delete
 
 To repeat it by hand: `npm run build`, serve `dist/` (any static server that answers `/about` with `about.html` and the app's addresses with `app.html`; the real host does), open the site in Chrome, then DevTools → Application → Manifest and Service workers, and tick "Offline" to try the offline behaviour. Lighthouse's "Installable" check should pass.
 
-## The Google Play Store (next step, needs the owner)
+## The Google Play Store
 
-Installing from the browser already gives an app icon, full screen and shortcuts. The Play Store adds **being found in the store** and the look of a "real" app. A web app goes there as a *Trusted Web Activity*: a thin Android wrapper that opens the website full screen. Nothing in the site's code has to change, and the site stays the only thing to maintain.
+Installing from the browser already gives an app icon, full screen and shortcuts. The Play Store adds **being found in the store** and the look of a "real" app. A web app goes there as a *Trusted Web Activity*: a thin Android wrapper (package `com.elltpulse.app`) that opens the website full screen. Nothing in the site's code has to change for it, and the site stays the only thing to maintain.
 
-What it takes, none of which can be done from this repository alone:
+What is built and kept in this repository:
 
-1. **A Google Play developer account.** A one-time registration fee (about $25; check the Play Console for the current amount) and identity checks. A *personal* account created after 13 November 2023 must also run a **closed test with at least 12 testers, opted in for 14 days in a row**, before it may publish to everyone (Google's rule: <https://support.google.com/googleplay/android-developer/answer/14151465>). Plan two to three weeks.
-2. **The Android package.** Build it with Bubblewrap (`npx @bubblewrap/cli init --manifest https://elltpulse.com/manifest.webmanifest`, then `build`) or with PWABuilder (pwabuilder.com, "Package for stores"). Suggested package name: `com.elltpulse.app`. It produces a signed bundle (`.aab`) and a signing key.
-3. **The key stays secret.** The signing key and its password are kept by the owner (a password manager and a backup), never in this repository, never in a chat. Prefer *Play App Signing*: Google keeps the real signing key, and the owner keeps only an *upload key*.
-4. **Proving the site and the app belong together** (so the app opens with no browser bar): the site must serve `https://elltpulse.com/.well-known/assetlinks.json` containing the package name and the **SHA-256 fingerprint of the app signing key** (Play Console, Release → Setup → App integrity). With Play App Signing that is Google's key, not the upload key. Put the file in `public/.well-known/assetlinks.json` and deploy. The service worker already leaves `/.well-known/` alone. **Do not add the file with a made-up fingerprint:** it is created when the real one is known.
-5. **The store listing:** icon 512 × 512 (`public/icon-512.png`), a feature graphic 1024 × 500, two to eight phone screenshots, a short and a full description (keep to what the app really does; the "independent, not affiliated with any exam board" wording from the home page applies here too), the privacy policy address `https://elltpulse.com/privacy`, and the forms Google asks for (Data safety, content rating, target audience, ads declaration).
-6. **Ads and payments inside the app.** Google AdSense banners are web-only and are off in the site today; the first-party ad before a unit (`ADS_ENABLED`) is part of the site and works in the wrapper. If payments are switched on later, Google Play has rules about digital goods sold inside apps (they must use Google's billing); check them before enabling the paywall in the Android app.
+- `android/twa-manifest.json` and `android/build.sh`: the description of the Android app and the script that builds the signed `.aab` (for Google Play) and `.apk` (for trying it on a phone) with Bubblewrap.
+- `public/.well-known/assetlinks.json`: the site's half of the handshake that makes the app open without a browser bar. It lists the upload key's fingerprint now, and gets Google's app signing key too once Play shows it (never a made-up one). The service worker leaves `/.well-known/` alone.
+- `play/en-GB/`: the store listing (title, short and full description, release notes) and its pictures: icon, feature graphic and eight phone screenshots.
+- `docs/PLAY.md`: the step-by-step guide for the owner (developer account, the 12-tester closed test, the forms Google asks for, the key's custody) and for whoever builds the app next.
+- `tests/play.test.mjs`: keeps the manifest, the proof file, the listing limits and the pictures consistent.
 
-When the owner has an account and a key, the Android package can be built and tested on a phone first (an unsigned or debug build can be installed directly to look at it), before anything is sent to the store.
+What only the owner can do, and what could get the app refused (exam-provider material, account deletion, payments, ads), is in `docs/PLAY.md`.
 
 ## Not built (on purpose, for now)
 

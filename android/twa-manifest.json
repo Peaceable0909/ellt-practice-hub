@@ -1,0 +1,77 @@
+{
+  "packageId": "com.elltpulse.app",
+  "host": "elltpulse.com",
+  "name": "ELLTPulse: English Exam Prep",
+  "launcherName": "ELLTPulse",
+  "display": "standalone",
+  "themeColor": "#58CC02",
+  "themeColorDark": "#131F24",
+  "navigationColor": "#F4F6F8",
+  "navigationColorDark": "#131F24",
+  "navigationDividerColor": "#F4F6F8",
+  "navigationDividerColorDark": "#131F24",
+  "backgroundColor": "#F4F6F8",
+  "enableNotifications": false,
+  "startUrl": "/today",
+  "iconUrl": "https://elltpulse.com/icon-512.png",
+  "maskableIconUrl": "https://elltpulse.com/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./elltpulse-upload.keystore",
+    "alias": "elltpulse-upload"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Learn",
+      "shortName": "Learn",
+      "url": "https://elltpulse.com/learn",
+      "chosenIconUrl": "https://elltpulse.com/icon-192.png"
+    },
+    {
+      "name": "Daily 5",
+      "shortName": "Daily 5",
+      "url": "https://elltpulse.com/play",
+      "chosenIconUrl": "https://elltpulse.com/icon-192.png"
+    },
+    {
+      "name": "Practice tests",
+      "shortName": "Practice",
+      "url": "https://elltpulse.com/practice",
+      "chosenIconUrl": "https://elltpulse.com/icon-192.png"
+    },
+    {
+      "name": "My progress",
+      "shortName": "Progress",
+      "url": "https://elltpulse.com/progress",
+      "chosenIconUrl": "https://elltpulse.com/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://elltpulse.com/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": false,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://elltpulse.com/",
+  "minSdkVersion": 24,
+  "orientation": "default",
+  "fingerprints": [
+    {
+      "name": "Upload key (signs the file sent to Google Play)",
+      "value": "C8:FC:50:17:D5:E4:A8:18:C4:DC:D6:74:69:2A:98:1E:39:A5:32:05:6B:26:41:41:62:06:91:09:DD:BC:04:72"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "launchHandlerClientMode": "",
+  "displayOverride": [],
+  "appVersion": "1.0.0"
+}

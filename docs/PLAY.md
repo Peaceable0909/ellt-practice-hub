@@ -1,0 +1,145 @@
+# Putting ELLTPulse on Google Play
+
+ELLTPulse goes to Google Play as a **Trusted Web Activity**: a small Android app that opens `https://elltpulse.com` full screen, with no browser bar. The website stays the only thing to maintain. When the site is updated the app shows the update straight away. The Android file only has to be rebuilt and uploaded again when something in the wrapper itself changes (its icon, name, colours, shortcuts or version).
+
+Everything that can be prepared without a Google account is done. This guide lists what is ready, then the steps that only the owner can take. Google renames pages in Play Console from time to time: if a name below is different, use the search box at the top of the console and look for the nearest one.
+
+## What is ready
+
+| What | Where |
+| --- | --- |
+| The Android app, a signed `.aab` file for Google Play (and an `.apk` for trying it on a phone) | Built by `android/build.sh` from `android/twa-manifest.json`. Not kept in git. Package name: `com.elltpulse.app`. |
+| The upload key (`elltpulse-upload.keystore`) and the file that holds its password | Given to the owner as files. **Never in git.** `.gitignore` blocks them. |
+| The site's half of the handshake between the site and the app | `public/.well-known/assetlinks.json`, served at `https://elltpulse.com/.well-known/assetlinks.json` |
+| Store icon (512 × 512), feature graphic (1024 × 500) and eight phone screenshots (1080 × 1920) | `play/en-GB/images/` |
+| Title, short description, full description and release notes (English, UK) | `play/en-GB/` |
+| Privacy policy address | `https://elltpulse.com/privacy` |
+
+The app targets Android 16 (API 36), which Google requires for new apps (<https://support.google.com/googleplay/android-developer/answer/11926878>).
+
+## The owner's steps
+
+### 1. Make a Google Play developer account
+
+1. Open <https://play.google.com/console> and sign in with the Google account that should own the app for good (not one you might lose).
+2. Choose the account type. **Personal** is for one person. **Organisation** needs a registered business and a D-U-N-S number.
+3. Pay the one-time registration fee (about US$25; the console shows the exact amount) and finish the identity checks. Google may ask for an ID document, a phone number and a check with the Play Console app on your Android phone. It can take a few days.
+4. **The 12-tester rule.** A personal account created after 13 November 2023 must run a **closed test with at least 12 testers who stay opted in for 14 days in a row** before it can publish to everyone (<https://support.google.com/googleplay/android-developer/answer/14151465>). An organisation account does not have this rule. Plan three weeks in all.
+
+### 2. Create the app
+
+Play Console, **Create app**:
+
+- App name: `ELLTPulse: English Exam Prep`
+- Default language: English (United Kingdom)
+- App or game: **App**
+- Free or paid: **Free**. A free app can never be turned into a paid one later.
+- Tick the two declarations (Google's developer policies and US export laws).
+
+### 3. Fill in the store listing
+
+Play Console, **Grow users, Store presence, Main store listing** (or search for "Main store listing"). Copy from `play/en-GB/` (the same files are sent to the owner in the chat, and can be downloaded from the repository on GitHub):
+
+- App name: `title.txt`
+- Short description: `short_description.txt`
+- Full description: `full_description.txt`
+- App icon: `images/icon.png`
+- Feature graphic: `images/featureGraphic.png`
+- Phone screenshots: `images/phoneScreenshots/1.png` to `8.png`, in order
+- Category: **Education**
+- Contact details: the email address you want the public to see, and the website `https://elltpulse.com`
+
+### 4. Upload the app to a closed test
+
+1. **Test and release, Testing, Closed testing, Create track** (call it anything, for example "Friends").
+2. **Create new release**. Upload `app-release-bundle.aab`.
+3. When Play asks about **Play App Signing**, accept the default. Google keeps the real signing key, and the owner keeps only the upload key (see "Keeping the key safe" below).
+4. Release name `1.0.0`. Paste the release notes from `changelogs/1.txt`.
+5. **Testers**: make an email list (or use a Google Group) and add the testers' Gmail addresses. Copy the opt-in link and send it to them.
+6. Finish the "Set up your app" tasks on the dashboard (step 6 below), then send the release for review.
+
+### 5. Send me the signing fingerprint (do this as soon as the upload works)
+
+The app only opens full screen, without a browser bar at the top, when the site proves that it belongs to the app. The proof is a fingerprint of the key that signs the app on the phone. Once Play App Signing is on, that is **Google's key**, not ours.
+
+1. In Play Console open **Test and release, App integrity** (older consoles: **Setup, App signing**).
+2. Under **App signing key certificate** copy the **SHA-256 certificate fingerprint**. It is a long line of letters, numbers and colons, like `AB:CD:12:...`.
+3. Send it to me. It is public information, safe to paste into the chat. I add it to `public/.well-known/assetlinks.json` and `android/twa-manifest.json` and deploy.
+
+Until this is done the app from Google Play works but shows a thin browser bar at the top. After it is done, close the app and open it again (if the bar is still there, uninstall and install it again).
+
+### 6. Answer the app content forms
+
+**Policy and programs, App content.** Suggested answers, taken from what the site really does (`/privacy`, `/cookies`, `/disclaimer`). Answer honestly if anything has changed.
+
+| Form | Suggested answer |
+| --- | --- |
+| Privacy policy | `https://elltpulse.com/privacy` |
+| App access | "All or some functionality is restricted". Give Google a **test account** (an email and a password for a student account made for the reviewer). Today, Learn and Practice need an account. Put the login only in the console: never in the repository or in chat. |
+| Ads | **No**, while the site shows no ads (the Google ads and the ad before each unit are switched off). Change it to **Yes** the day any ad is switched on. |
+| Content rating | Category "Reference, news or educational". No violence, sexual content, gambling, drugs or bad language. Mentors can send notes and emails to the students they mentor, so answer the "users can communicate" question as the questionnaire explains it. Google works out the rating. |
+| Target audience | **16–17** and **18 and over**. Do not tick any group under 13: that triggers Google's rules for children's apps. (The site's own minimum age is 13.) |
+| News app, COVID-19, government app, health, financial features | **No** or **none**. No payments are taken inside the app while the paywall is off. |
+| Data safety | See the table below. |
+| Account deletion | Google asks for a web address where a person can ask for their account to be deleted. See "Account deletion" below. |
+
+**Data safety**, from the privacy page:
+
+| Data type | Collected? | Why | Shared with others? |
+| --- | --- | --- | --- |
+| Name, email address, user ID (account) | Yes | Account, app functionality | No |
+| App interactions (lessons finished, scores, XP, streak, study plan) | Yes | App functionality | No |
+| Other user-generated content (written answers, essays, spoken answers as text, AI feedback) | Yes | App functionality | No |
+| Other in-app messages (notes from a mentor) | Yes | App functionality | No |
+| Location, contacts, photos, files, health | No | | |
+| Audio (voice recordings) | **No**. Speech is turned into text by the phone's browser; only the text reaches ELLTPulse. | | |
+| Financial info, purchase history | No, while the paywall is off | | |
+
+- **Encrypted in transit:** yes (HTTPS). **Users can ask for deletion:** yes.
+- **"Shared"** means given to another company for its own use. The companies that run the site for ELLTPulse (Supabase, Cloudflare, Vercel, the email sender and Google's AI that gives feedback) work on ELLTPulse's behalf, which Google does not count as sharing. **Check which Google AI plan the site uses.** If its terms let Google use the text sent to it to improve its own products, Google may count that as sharing.
+- Cloudflare and Vercel keep ordinary server logs (such as the IP address). Being stricter than needed is safe: if in doubt also tick "Device or other IDs", used for "Security, fraud prevention and compliance".
+
+### 7. Run the closed test, then ask for production
+
+1. Ask at least **15** people to open the opt-in link, become testers and install the app from Google Play (some always drop out). They need a Google account on an Android phone.
+2. They must **stay opted in for 14 days in a row**. The dashboard shows how many testers and how many days.
+3. After 14 days an **Apply for production** button appears, with a short questionnaire about the test. Google then reviews the app, which can take several days.
+4. Once approved, **Create production release**, upload the same `.aab` (or a newer one) and roll it out.
+
+### 8. After launch
+
+- **Changes to the site** (lessons, tests, wording, design) need nothing in Play. They show in the app as soon as the site is deployed.
+- **Changes to the wrapper** (icon, name, colours, shortcuts, version) need a new build: change `android/twa-manifest.json` (raise `appVersionCode` by one, and `appVersionName`), run `android/build.sh`, and upload the new `.aab` as an update.
+- A new **icon** has to be live on the site first: Bubblewrap downloads the icons from `https://elltpulse.com` when it builds.
+
+## Things that could get the app refused or removed
+
+1. **Exam-provider material.** The exam disclaimer (`/disclaimer`) says some practice sets use recordings, passages or prompts from sample tests that exam providers publish, and from published IELTS practice books, and that the Duolingo English Test practice uses Duolingo's official sample questions. Google's copyright rules let a rights holder report the app, and repeated reports can end a developer account, which would take every app with it. Safest: remove the sets that come from books and provider samples (or get written permission from the owners) before applying for production. A middle way is to hide those sets only inside the Play app. Tell me "copyright" and I will build that.
+2. **Account deletion.** Google requires an app that lets people make an account to also let them delete it from inside the app, and to give a web address where they can ask. Today the site only says "write to us". A self-serve **Delete my account** button and a public page are the next piece of work, and must be live before the production application.
+3. **Payments.** Keep the paywall **off** in the Play app. If a paid course is ever sold inside the app, Google requires its own billing (Google Play Billing); selling it through Stripe, Paystack or Flutterwave inside the app breaks the rules. I can hide the paywall inside the Play app if it is ever switched on for the website.
+4. **Ads.** The first-party ad before a new unit (`ADS_ENABLED`) is part of the site and works in the app, but then the Ads form must say **Yes**. Google AdSense is for websites; apps use AdMob. Check AdSense's rules before turning Google ads on for the Play app.
+5. **Names.** `ELLT`, `IELTS` and the exam boards' names are used in the listing only to say what kind of practice the app gives, with the "independent, not affiliated" notice from the site. Keep them out of the app name, the icon and the developer name.
+6. **The reviewer's test account** must keep working while Google reviews the app.
+
+## Keeping the key safe
+
+Two files were made for the owner: `elltpulse-upload.keystore` and `upload-key-password.txt`.
+
+- Keep both in a password manager and in one more safe place (a private cloud folder or a USB stick). Do not post them in a chat group, an email to many people, or GitHub.
+- It is only the **upload** key: it proves that an upload comes from the owner. The real signing key stays at Google (Play App Signing).
+- If the upload key is lost or leaked, Play Console has **Request upload key reset** (under App integrity). Google checks who you are and registers a new upload key. The app is not lost.
+- Its fingerprint (public, safe to share) is `C8:FC:50:17:D5:E4:A8:18:C4:DC:D6:74:69:2A:98:1E:39:A5:32:05:6B:26:41:41:62:06:91:09:DD:BC:04:72`.
+
+## Trying the app on a phone before Play
+
+`app-release-signed.apk` is signed with the upload key. Open it on an Android phone to install it. Android and Play Protect may warn about an app that does not come from the store: tap **More details**, then **Install anyway**. **Uninstall it before you install the Google Play version**, because the two are signed with different keys and Android will not put one over the other.
+
+## For whoever builds the app next
+
+- `android/twa-manifest.json` is the one file that describes the Android app. `tests/play.test.mjs` checks it against `public/.well-known/assetlinks.json` (same package name, same fingerprints), the listing's limits (title 30, short description 80, full description 4000, release notes 500 characters) and the pictures' sizes.
+- Build: `KEYSTORE=... PASSWORD_FILE=... android/build.sh`. It needs JDK 17, the Android command-line tools (platform 36, build-tools 36) and Node. In a sandbox that cannot reach Maven Central directly, set `MAVEN_MIRROR=https://maven-central.storage-download.googleapis.com/maven2/`.
+- The script replaces `jcenter()` in Bubblewrap's template (Google shut it down) and reads the password from its file without printing it.
+- After a build, check what was made: `apksigner verify --print-certs app-release-signed.apk` must show the upload key's fingerprint above, and `aapt2 dump badging app-release-signed.apk` the package `com.elltpulse.app` and the version.
+- `public/.well-known/assetlinks.json` must list every key that can sign an installed copy: the upload key (the `.apk` made here) and, once Play gives it, the **App signing key** (the copy from Google Play). Never add a made-up fingerprint. Check the live file with `curl -s https://elltpulse.com/.well-known/assetlinks.json`, and Google's own view of it at `https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://elltpulse.com&relation=delegate_permission/common.handle_all_urls`.
+- The service worker (`public/sw.js`) leaves `/.well-known/` alone, so the proof file is never served from a cache.
+- Pictures are made from the built site in a phone-sized browser with a pretend student, and set in a green frame with a short caption. Keep them true to the app, and keep price words ("free") and ranking words ("best", "#1") out of pictures and the app name: Google's metadata rules ask for that.
