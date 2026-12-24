@@ -106,6 +106,10 @@ export const STORAGE_ITEMS = [
     what: 'When you chose "Not now" on the question about your exam date, so it does not ask again for two weeks.',
     kept: 'Until you clear your browser data.',
     file: 'src/components/ExamCard.jsx', proof: "'ellt_exam_prompt_snoozed'" },
+  { title: 'The question about putting ELLTPulse on your home screen', key: 'ellt-install-snoozed', kind: 'local',
+    what: 'When you chose "Not now" (or "Got it") on the card that offers to put the app on your home screen, so the card does not come back for two weeks.',
+    kept: 'Until you clear your browser data.',
+    file: 'src/lib/install.js', proof: "'ellt-install-snoozed'" },
   { title: 'DET Read and Select timer', key: 'det-rs-timer', kind: 'local',
     what: 'Whether the timer is switched on in the DET Read and Select practice.',
     kept: 'Until you clear your browser data.',
@@ -143,6 +147,7 @@ export const STORAGE_ITEMS = [
  * When you ship something a student would notice, add a line at the top. Leave out work behind the scenes.
  */
 export const WHATS_NEW = [
+  { date: '2026-12-24', title: 'ELLTPulse is now an app. Open the account menu and tap "Install app" (on an iPhone, Share, then Add to Home Screen) and it sits on your home screen and opens full screen, like any other app. Pages you have already opened still open when your connection drops.' },
   { date: '2026-12-22', title: 'Cleaner sounds. The chimes, fanfares and confetti pop were made again to sound round and polished, with no buzz or hiss. The note for a wrong answer is now clear on a phone speaker, and every sound plays at about the same volume.' },
   { date: '2026-12-21', title: 'Progress emails: a welcome when you join, a short note if you stop practising for a few days, and a weekly summary on Mondays. They are plain and professional, never more than one study email a day, and each one has a link to unsubscribe in two taps.' },
   { date: '2026-12-21', title: 'Sounds and vibration: a chime for a right answer, a soft low note for a wrong one, and a little fanfare with confetti when you finish, level up, earn an achievement or reach your weekly goal. Your phone buzzes too. Turn them off with the speaker button in a lesson or the Daily 5, or in the account menu.' },

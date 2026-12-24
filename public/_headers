@@ -12,6 +12,17 @@
 /404
   X-Robots-Tag: noindex, nofollow
 
+# The service worker (docs/APP.md). A browser must always look for a newer copy of this file, never reuse an old one.
+/sw.js
+  Cache-Control: no-cache
+
+# The page the service worker shows when there is no connection. It is not a page to find in a search.
+/offline
+  X-Robots-Tag: noindex, nofollow
+
+/offline.html
+  X-Robots-Tag: noindex, nofollow
+
 # The two page templates of the Learning Library (worker/library.js fills them in for each visit). They are not pages to list.
 /library.tpl
   X-Robots-Tag: noindex, nofollow

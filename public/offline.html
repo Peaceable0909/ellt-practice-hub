@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#58CC02" />
+    <title>You are offline | ELLTPulse</title>
+    <!-- Shown by the service worker (public/sw.js) when a page cannot be reached and has no saved copy. It must stand on its own:
+         no script files, no stylesheets and no pictures from anywhere, because nothing else can be loaded when this page is shown.
+         Not a page to find in a search: it is not in the sitemap, it says noindex, and public/_headers sends the same. -->
+    <style>
+      :root { color-scheme: light dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px; font-family: Nunito, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: #F4F6F8; color: #1F2933; }
+      body.dark { background: #131F24; color: #F1F5F7; }
+      main { width: 100%; max-width: 420px; text-align: center; }
+      .mark { width: 84px; height: 84px; margin: 0 auto 20px; border-radius: 24px; background: #58CC02; display: flex; align-items: center; justify-content: center; box-shadow: 0 5px 0 #46A302; }
+      h1 { margin: 0 0 10px; font-size: 26px; line-height: 1.2; font-weight: 900; }
+      p { margin: 0 0 14px; font-size: 16px; line-height: 1.55; font-weight: 600; color: #52606D; }
+      body.dark p { color: #A9B8C0; }
+      button { margin: 8px 0 18px; min-height: 48px; padding: 12px 28px; border: 0; border-bottom: 4px solid #46A302; border-radius: 14px; background: #58CC02; color: #fff; font: inherit; font-size: 16px; font-weight: 900; cursor: pointer; }
+      button:active { transform: translateY(2px); border-bottom-width: 2px; }
+      button:focus-visible { outline: 3px solid #1CB0F6; outline-offset: 3px; }
+      .small { font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <script>
+      /* Same rule as the app (index.html): dark, unless the visitor chose the light theme. */
+      (function () {
+        var dark = true
+        try { dark = window.localStorage.getItem('ellt-theme') !== 'light' } catch (e) { /* storage is blocked: dark */ }
+        if (dark) document.body.className = 'dark'
+      })()
+    </script>
+    <main>
+      <div class="mark" aria-hidden="true">
+        <svg width="46" height="46" viewBox="0 0 46 46" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 24h9l5-13 8 24 5-11h11" /></svg>
+      </div>
+      <h1>You are offline</h1>
+      <p>ELLTPulse cannot reach the internet, and this page has not been saved on your phone yet. Check your connection, then try again.</p>
+      <button type="button" id="again">Try again</button>
+      <p class="small">Answers you type in a practice test are saved on this device while you work, so a lost connection does not erase them.</p>
+    </main>
+    <script>
+      /* The button reloads the address that was asked for (the worker shows this page in its place), and so does the
+         connection coming back. */
+      document.getElementById('again').addEventListener('click', function () { window.location.reload() })
+      window.addEventListener('online', function () { window.location.reload() })
+    </script>
+  </body>
+</html>

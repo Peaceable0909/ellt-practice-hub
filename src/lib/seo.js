@@ -51,7 +51,7 @@ const PLAY = {
 }
 
 const PRIVACY = {
-  path: '/privacy', label: 'Privacy', schema: 'WebPage', modified: MODIFIED,
+  path: '/privacy', label: 'Privacy', schema: 'WebPage', modified: '2026-12-24',
   title: 'Privacy policy | ELLTPulse',
   description: 'What ELLTPulse stores about you, who can see it, and how to ask for it to be changed or deleted.',
 }
@@ -79,7 +79,7 @@ const TRUST_SEO = {
     description: 'The rules for using ELLTPulse, in plain language: who can use it, how to use it fairly, what your scores mean and what we cannot promise.',
   },
   '/cookies': {
-    schema: 'WebPage', title: 'Cookies and storage | ELLTPulse',
+    modified: '2026-12-24', schema: 'WebPage', title: 'Cookies and storage | ELLTPulse',
     description: "ELLTPulse sets no cookies of its own. This page lists everything it keeps in your browser's storage, why, and for how long.",
   },
   '/ai': {

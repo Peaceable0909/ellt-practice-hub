@@ -6,6 +6,7 @@ import LevelCard from './game/LevelCard'
 import LearnCard from './learn/LearnCard'
 import MentorNote from './MentorNote'
 import ExamCard from './ExamCard'
+import InstallCard from './InstallCard'
 import PlanSetup from './PlanSetup'
 import { useSchedule, getDaySlots, sessionKey, parseLocalDate, addDays } from '../lib/useSchedule'
 import { TaskChip, DoneBadge, metaFor, fmtDuration, fmtDate, quietCard, sectionLabel } from './PlanBits'
@@ -63,6 +64,8 @@ export default function Today({ profile, user, addResult, results = [], learnRow
       <LevelCard results={results} todayKey={todayKey} avatar={avatar} />
       <LearnCard rows={learnRows} ready={learnReady} todayKey={todayKey} gate={unlock?.gate} price={unlock?.price} />
       <Daily5Card key={todayKey} todayKey={todayKey} results={results} addResult={addResult} />
+      {/* Offered once the student has done something worth coming back to (src/lib/install.js, docs/APP.md) */}
+      <InstallCard engaged={results.length > 0 || learnRows.length > 0} />
     </div>
   )
 
