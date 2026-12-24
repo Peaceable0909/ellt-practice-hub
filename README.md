@@ -61,6 +61,10 @@ The site is connected to AdSense: `public/ads.txt`, the account meta tag and Goo
 
 Each student builds a **buddy** at `/profile` (husky, cat, bear or bunny, with fur, face, extras and a background; a new part unlocks at every level from 2 to 10, from an explorer hat to a golden halo). It shows in the top bar, on the level card and to mentors. There are no uploads, so nothing needs moderating, and the choice is saved in the student's own account with no new table. See [docs/PROFILE.md](docs/PROFILE.md).
 
+## The app (installs on a phone, opens without a connection)
+
+ELLTPulse can be installed from the browser: **Install app** in the account menu (or the card on Today after a student's first lesson or test) puts it on an Android home screen and opens it full screen with its own icon and four shortcuts; on an iPhone it is Share, then Add to Home Screen. There is no second codebase and no store: it is the same site, plus a manifest, a small service worker (`public/sw.js`) and an offline page. The worker asks the internet first for every page, keeps copies of the app's own pages, scripts and pictures (never an account's data, a sign-in link or anything from `/api/`), and shows the last copy only when the connection fails. Pages already opened open again offline; the plan and results still need a connection, and the Help centre says so. A one-word switch in `public/sw.js` (`SWITCHED_OFF`) removes it from every device. Real-browser checks, the install rules, how to switch it off, and what a Google Play (Trusted Web Activity) package would need from the owner (a Play developer account, a signing key kept private, and `assetlinks.json` with the real fingerprint): [docs/APP.md](docs/APP.md).
+
 ## Duolingo English Test (DET) practice
 
 `/det` has practice for every DET question type: Read and Complete, Read and Select, Fill in the Blanks, Listen and Type, Interactive Reading, Interactive Listening, Read Aloud, Write/Speak About the Photo, Interactive Writing, Read Then Speak, Listen Then Speak, Writing Sample and Speaking Sample, plus a Quick Check mix.

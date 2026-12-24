@@ -8,7 +8,7 @@ import { quietCard } from '../PlanBits'
 // Google's ad code is the one thing that could add cookies, and only if the owner switches ads on (ADS_LIVE, src/lib/adsense.js)
 // and the visitor allows them: the wording below follows ADS_LIVE, and tests/adsense.test.mjs holds it to the code.
 
-const UPDATED = '19 December 2026'
+const UPDATED = '24 December 2026'
 
 const code = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 12.5, fontWeight: 600, background: 'var(--bg3)', borderRadius: 6, padding: '1px 6px', wordBreak: 'break-all' }
 
@@ -19,6 +19,7 @@ export default function Cookies(props) {
       <Short items={[
         'ELLTPulse does not set cookies of its own.',
         'It keeps a few small items in your browser\'s storage so the site can remember you and your choices. They are all listed below.',
+        'It also keeps copies of its own pages and files in your browser, so the app opens quickly and still opens without a connection. They hold nothing from your account.',
         'There are no analytics scripts and no tracking cookies.',
         ADS_LIVE
           ? 'Pages with something to read can show ads from Google, but Google\'s ad code loads only if you tap "Allow ads". If you do, Google may set advertising cookies. "Cookie settings" at the bottom of any page changes your choice.'
@@ -44,6 +45,9 @@ export default function Cookies(props) {
           </li>
         ))}
       </ul>
+
+      <H2>Copies of the app's own pages and files</H2>
+      <P>ELLTPulse can be installed on a phone or a computer, like an app. To make that work, the site asks your browser to keep copies of its own pages, scripts, styles and pictures in the browser's cache storage (this is done by a small program called a service worker, <span style={code}>sw.js</span>). It is what lets the app open quickly, and open without a connection. These are the same public files that every visitor gets. They hold nothing from your account, your results or your answers, and they are not sent anywhere. Your browser's "Clear browsing data" removes them, and so does removing the app from your phone.</P>
 
       <H2>On other websites</H2>
       <P>When you use a service run by someone else, that service can set its own cookies on its own page, under its own rules. That is the case when you sign in with Google, and when you pay for something with Stripe, Paystack or Flutterwave. The site also asks Google's servers for its typefaces, which shows Google your IP address. The <A to="/privacy">privacy page</A> says who receives what.</P>

@@ -25,6 +25,12 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Opened from the home screen, the site runs as an app: no browser bar. Chrome reads the first tag, Safari on iPhone the others
+         (docs/APP.md). They change nothing for a visitor who is just browsing. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ELLTPulse" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <!-- Google AdSense. The three items Google asks for are here and in public/ads.txt. This meta tag only says whose account
          the site belongs to. The script below is Google's own tag, kept OFF: type="text/plain" stops the browser from
          downloading or running it. src/lib/adsense.js turns it into a real script only if the owner has switched ads on

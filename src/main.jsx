@@ -5,7 +5,12 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App.jsx'
 import { hasStoredSession, markTakeOver } from './lib/boot.js'
 import { preloadFor } from './lib/pages.js'
+import { watchInstall } from './lib/install.js'
+import { registerServiceWorker } from './lib/serviceWorker.js'
 import './index.css'
+
+// The browser says "this can be installed" only once, and early: listen from the first moment, before anything is drawn (src/lib/install.js)
+watchInstall()
 
 const root = document.getElementById('root')
 
@@ -25,6 +30,8 @@ function start() {
     )
   })
   delete root.dataset.prerendered
+  // Once the page is up: the worker that keeps the app's files for the next visit and for a lost connection (public/sw.js, docs/APP.md)
+  registerServiceWorker({ enabled: import.meta.env.PROD })
 }
 
 if (root.dataset.prerendered) {

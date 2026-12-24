@@ -8,7 +8,7 @@ import { quietCard } from '../PlanBits'
 // The privacy page, in plain language. It describes what the app really does (see the notes in docs/GAME.md);
 // if the app changes what it collects or who it sends data to, change this page in the same pull request.
 
-const UPDATED = '19 December 2026'
+const UPDATED = '24 December 2026'
 const CONTACT = contactAddress(import.meta.env.VITE_CONTACT_EMAIL)
 
 const h2 = { fontSize: 19, fontWeight: 900, color: 'var(--text)', margin: '28px 0 8px', scrollMarginTop: 16 }
@@ -58,7 +58,7 @@ export default function Privacy({ loggedIn, dark, setDark }) {
       <h2 style={h2}>Cookies and storage on your device</h2>
       <p style={p}>We use your browser's storage only for things you would expect: keeping you signed in, remembering light or dark theme, your daily goal, a DET timer, lessons that could not be sent yet (for example because you had no connection), which wait on your device until they can be, a note of the payment you started (if you buy the full course), kept for up to a day so we can check on it if you close the page before coming back, which units you have already watched the ad for (if the site shows a short ad before new units), and (if you play the Daily 5 without an account) which days you played, so the page can show your result and streak. A few other small things are kept too, such as your unfinished answers in a practice test. {ADS_LIVE
         ? 'We set no cookies of our own and we do not run analytics scripts. The only advertising code that can ever load is Google\'s: only on pages with something to read, and only if you tap "Allow ads". It can set its own cookies, which are described under Ads from Google below.'
-        : 'We set no cookies of our own, we do not use advertising or tracking cookies, and we do not run analytics scripts.'} Every item is listed, with how long it is kept, on the <Link to="/cookies" style={{ color: 'var(--blueT)', fontWeight: 800 }}>cookies and storage</Link> page. Clearing your browser data removes all of this from your device.</p>
+        : 'We set no cookies of our own, we do not use advertising or tracking cookies, and we do not run analytics scripts.'} Every item is listed, with how long it is kept, on the <Link to="/cookies" style={{ color: 'var(--blueT)', fontWeight: 800 }}>cookies and storage</Link> page. Clearing your browser data removes all of this from your device. The site also keeps copies of its own pages, scripts and pictures in your browser, so that it opens quickly and still opens when your connection drops. Those are the same files every visitor gets, with nothing from your account in them.</p>
 
       <h2 id="sponsors" style={h2}>Sponsored links</h2>
       <p style={p}>{sponsorIsOn

@@ -8,6 +8,7 @@ import { totalXp } from '../lib/game'
 import { avatarOrDefault } from '../lib/avatar'
 import Avatar from './Avatar'
 import { FeedbackSwitches } from './game/SoundToggle'
+import { InstallRow } from './InstallCard'
 
 // The six destinations, same order in the desktop top nav and the mobile bottom bar.
 // NavLink matches by path prefix, so Today stays highlighted on /today/plan,
@@ -135,6 +136,7 @@ export default function Nav({ dark, setDark, user, profile, results = [], streak
                       <ShieldCheck size={15} color="var(--purple)" style={{marginRight:6}}/> Mentor tools
                     </Link>
                   )}
+                  <InstallRow onDone={() => setDropdownOpen(false)} />
                   <FeedbackSwitches />
                   <button onClick={() => { setDropdownOpen(false); signOut() }} style={{ width: '100%', padding: '12px 16px', border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', fontFamily: 'Nunito, sans-serif', fontSize: 14, fontWeight: 800, color: 'var(--coral)', textAlign: 'left', transition: 'background .15s' }}
                     onMouseEnter={e => e.currentTarget.style.background = 'var(--coralBg)'}
