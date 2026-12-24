@@ -131,6 +131,21 @@ It needs proof that the site is yours. Nothing can be done for you here: it is y
 What to expect: new sites often take days to weeks to show up, and a small site with few pages is listed slowly. The private pages
 appearing under "Excluded by noindex tag" is correct. Do not worry about `/app` or `/404` appearing there too.
 
+**Reading the report: the first one (export of 24 December 2026, data to the 21st).** 21 pages indexed, which are exactly the 21 pages of the
+sitemap, and 11 not indexed, for two reasons. Both are expected and need no fix (Search Console files both under "Critical issues", which is
+its wording, not a fault):
+
+- **Excluded by 'noindex' tag: 2 pages.** `/today` and `/today?signup=1`, which the home page's *Start free* buttons link to. They are the app,
+  so they are private on purpose (the tag is in the page and in the `X-Robots-Tag` header). Do not block them in `robots.txt`: Google must be
+  able to read the tag.
+- **Alternate page with proper canonical tag: 9 pages.** Copies of public pages at addresses the site does not redirect, `https://www.elltpulse.com/…`
+  and `http://…` (both answer 200 with the page and a canonical link to `https://elltpulse.com/…`). Google keeps the real address and leaves the
+  copy out, which is the right outcome. The two Cloudflare settings below turn these into plain redirects, which is tidier; until then they
+  are harmless. Every sitemap page names itself as its canonical address (checked on the live site), so none of the 9 is a real page.
+
+If a sitemap address ever shows up under a *different* reason (crawled or discovered but "currently not indexed", soft 404, redirect error),
+that one is worth a look.
+
 ## Two Cloudflare settings to check (not possible from code)
 
 - **One address for the site.** `https://www.elltpulse.com` currently shows the same pages as `https://elltpulse.com`. Search engines are told
@@ -138,6 +153,9 @@ appearing under "Excluded by noindex tag" is correct. Do not worry about `/app` 
   **Rules**, **Redirect Rules**, **Create rule**: *When* hostname equals `www.elltpulse.com`, *then* dynamic redirect to
   `concat("https://elltpulse.com", http.request.uri.path)`, status 301, preserve query string.
 - **Always use HTTPS.** Same zone, **SSL/TLS**, **Edge Certificates**, switch on **Always Use HTTPS**.
+- **To check both worked** (they are not visible in the code): `curl -sI http://elltpulse.com/` should answer 301 with a `location` of
+  `https://elltpulse.com/`, and `curl -sI https://www.elltpulse.com/play` should answer 301 with a `location` of `https://elltpulse.com/play`.
+  These rules run at Cloudflare before the Worker, so they cost no Worker requests (making the Worker answer every page request for this would).
 - Optional: the Worker also answers at a `…workers.dev` address. Search engines are told the canonical address, so it does no harm, but you can switch
   it off under the Worker's **Settings**, **Domains & Routes**.
 
