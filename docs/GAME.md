@@ -161,7 +161,7 @@ Keep the slot off pages that are built from other people's exam material. The Da
 
 - The contact address: set `VITE_CONTACT_EMAIL` (a build variable). Until you do, the page says the contact address is being set up and asks people to go through their mentor.
 - The age line says 13 and over. That is an assumption; change it to what applies to you.
-- Deleting an account: the page promises that a deletion request removes the account, results and plan. In Supabase that means deleting the user (Authentication → Users) and checking that their rows in `ellt_test_results`, `student_schedules` and `profiles` are gone too (they are only removed automatically if the tables were created with `on delete cascade`).
+- Deleting an account: a student can do it themselves from the account menu (`/delete-account`, `docs/ACCOUNT.md`). It needs the `SUPABASE_SERVICE_ROLE_KEY` secret. For a request that comes by email, `docs/ACCOUNT.md` has the manual steps (the rows in `ellt_test_results`, `student_schedules` and `profiles` are only removed automatically if the tables were created with `on delete cascade`).
 - Fonts: the site loads its typefaces from Google Fonts (`index.html` and `src/index.css`), so every visitor's browser contacts Google. The page says so. If you later host the font files yourself, remove that sentence.
 - If you add analytics, a new email provider or another service that receives student data, update the page in the same change and change the date at the top (`UPDATED` in `src/components/game/Privacy.jsx`).
 

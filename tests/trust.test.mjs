@@ -105,7 +105,8 @@ test('the storage list is real: each item is still in the file it names, with a 
 test('nothing is kept on a device without being listed on the Cookies and storage page', () => {
   // Files that only hand the browser's storage to others. The keys they are used with are covered by the literals checked below.
   // (src/main.jsx hands it to hasStoredSession, which only looks whether a sign-in is there: it keeps nothing.)
-  const HANDS_OVER_STORAGE = new Set(['src/components/game/parts.jsx', 'src/main.jsx'])
+  // (The delete-your-account page hands it to forgetThisDevice, which only removes keys listed here; tests/account.test.mjs checks that.)
+  const HANDS_OVER_STORAGE = new Set(['src/components/game/parts.jsx', 'src/main.jsx', 'src/components/trust/DeleteAccount.jsx'])
   // Names that start like a storage key but are not one: the results table in the database.
   const NOT_STORAGE = new Set(['ellt_test_results'])
   const listedFiles = new Set(STORAGE_ITEMS.map(i => i.file))

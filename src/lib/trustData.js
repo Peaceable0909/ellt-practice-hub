@@ -29,6 +29,7 @@ export function footerColumns(loggedIn = false) {
       link('/help'),
       link('/contact'),
       { to: '/contact#report', label: 'Report a problem' },
+      link('/delete-account'),
     ] },
     { heading: 'Guides', wide: true, links: TOPIC_PAGES.map(t => ({ to: t.path, label: t.label })) },
     { heading: 'Legal', wide: true, links: [
@@ -147,6 +148,7 @@ export const STORAGE_ITEMS = [
  * When you ship something a student would notice, add a line at the top. Leave out work behind the scenes.
  */
 export const WHATS_NEW = [
+  { date: '2026-12-24', title: 'You can now delete your account yourself. Open the account menu, choose "Delete my account", type your email address and confirm. Your results, plan and everything else on the account are removed straight away.' },
   { date: '2026-12-24', title: 'ELLTPulse is now an app. Open the account menu and tap "Install app" (on an iPhone, Share, then Add to Home Screen) and it sits on your home screen and opens full screen, like any other app. Pages you have already opened still open when your connection drops.' },
   { date: '2026-12-22', title: 'Cleaner sounds. The chimes, fanfares and confetti pop were made again to sound round and polished, with no buzz or hiss. The note for a wrong answer is now clear on a phone speaker, and every sound plays at about the same volume.' },
   { date: '2026-12-21', title: 'Progress emails: a welcome when you join, a short note if you stop practising for a few days, and a weekly summary on Mondays. They are plain and professional, never more than one study email a day, and each one has a link to unsubscribe in two taps.' },

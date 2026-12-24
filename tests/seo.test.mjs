@@ -79,7 +79,7 @@ test('the day each page changed is a real, past day, and matches the "Last updat
     assert.ok(!Number.isNaN(Date.parse(`${p.modified}T00:00:00Z`)) && p.modified >= '2026-01-01' && p.modified <= today, `${p.path}: ${p.modified} is not a day between 2026-01-01 and today`)
   }
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-  const files = { '/privacy': 'src/components/game/Privacy.jsx', '/terms': 'src/components/trust/Terms.jsx', '/cookies': 'src/components/trust/Cookies.jsx', '/ai': 'src/components/trust/AiUse.jsx', '/disclaimer': 'src/components/trust/Disclaimer.jsx', '/accessibility': 'src/components/trust/Accessibility.jsx' }
+  const files = { '/privacy': 'src/components/game/Privacy.jsx', '/terms': 'src/components/trust/Terms.jsx', '/cookies': 'src/components/trust/Cookies.jsx', '/ai': 'src/components/trust/AiUse.jsx', '/disclaimer': 'src/components/trust/Disclaimer.jsx', '/accessibility': 'src/components/trust/Accessibility.jsx', '/delete-account': 'src/components/trust/DeleteAccount.jsx' }
   for (const [path, file] of Object.entries(files)) {
     const m = read(file).match(/const UPDATED = '(\d{1,2}) ([A-Za-z]+) (\d{4})'/)
     assert.ok(m, `${file} no longer has a UPDATED date: update this test`)

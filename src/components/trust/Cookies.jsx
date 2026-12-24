@@ -68,6 +68,7 @@ export default function Cookies(props) {
       <H2>Clear it or block it</H2>
       <UL>
         <li><b>Clear it.</b> In your browser's settings, find "Clear browsing data" or "Site settings" and remove the data for elltpulse.com. You will be logged out, and the choices above are forgotten. Lessons that have not been sent yet are lost if you clear before they upload.</li>
+        <li><b>Delete your account.</b> This also removes what belongs to your account from the device you delete it on: lessons waiting to be sent, unfinished test answers, the last level we cheered for, the units whose ad you watched and any note of a payment you started. Settings such as the theme, sounds and goals stay. <A to="/delete-account">Delete your account</A> says more.</li>
         <li><b>Block it.</b> If your browser blocks storage completely, the site still opens, but you will probably have to log in every time, and your choices will not be remembered.</li>
       </UL>
 
