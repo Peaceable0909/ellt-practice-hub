@@ -90,16 +90,19 @@ Both `elltpulse.com` and `www.elltpulse.com` open the site, which has two small 
 
 Nothing to change in DNS: `www` already goes through Cloudflare (orange cloud), which is what lets the rule act on it. (Checked on 25 December 2026: both names answer with Cloudflare's own addresses.)
 
-1. Cloudflare dashboard → the **elltpulse.com** website → **Rules** → **Redirect Rules** → **Create rule**. If Cloudflare offers templates, **Redirect from WWW to root** does the same job (then skip to step 3).
+> **Read this before you save.** The setting that matters most is **When incoming requests match**. It must be *Custom filter expression* with **Hostname equals `www.elltpulse.com`**. If it says **All incoming requests**, the rule also catches `elltpulse.com` itself and sends it to `elltpulse.com`, again and again, so the whole site shows "too many redirects". That happened on 25 December 2026: the rule was saved with "All incoming requests" and the main address answered `301` to itself until the setting was changed. Check it even if you start from one of Cloudflare's templates.
+
+1. Cloudflare dashboard → the **elltpulse.com** website → **Rules** → **Redirect Rules** → **Create rule**. The template **Redirect from WWW to root** does the same job, but open its "When incoming requests match" setting and check it against the box above before you save.
 2. Fill it in by hand:
    - **Rule name:** `www to main address`
    - **When incoming requests match:** *Custom filter expression*, field **Hostname**, operator **equals**, value `www.elltpulse.com`
    - **Then:** type **Dynamic**, expression `concat("https://elltpulse.com", http.request.uri.path)`, status code **301**, and tick **Preserve query string**
 3. **Deploy.**
 4. Same website → **SSL/TLS** → **Edge Certificates** → switch **Always Use HTTPS** on. (It sends `http://` visitors to `https://` before anything else.)
-5. Check from any computer (a 301 is remembered by browsers, so test with `curl`, not by tapping the address bar):
+5. Check from any computer (a 301 is remembered by browsers, so test with `curl`, not by tapping the address bar). The first line matters most: the main address must still answer 200.
 
    ```
+   curl -sI https://elltpulse.com/              # 200. A 301 here means the rule matches too much: fix it or switch it off now
    curl -sI https://www.elltpulse.com/play      # 301, location: https://elltpulse.com/play
    curl -sI "https://www.elltpulse.com/today?signup=1"   # 301, location keeps ?signup=1
    curl -sIL -o /dev/null -w "%{url_effective}\n" http://www.elltpulse.com/play   # ends at https://elltpulse.com/play
@@ -108,6 +111,8 @@ Nothing to change in DNS: `www` already goes through Cloudflare (orange cloud), 
    ```
 
 The rule only matches the `www` host name, so the main address, the Android app's link file and everything else are untouched. To undo it, delete the rule (and switch Always Use HTTPS off).
+
+**If the main address ever shows "too many redirects":** Cloudflare → **Rules** → **Redirect Rules** → switch the rule off (the site is back at once). Then open the rule again, set **When incoming requests match** to *Custom filter expression*, **Hostname**, **equals**, `www.elltpulse.com`, and save. A browser that met the loop may remember it for that address (a 301 is cached): refresh the page, or in Chrome use ⋮ → Settings → Privacy and security → Delete browsing data → Cached images and files.
 
 ## 5. Check the live site
 

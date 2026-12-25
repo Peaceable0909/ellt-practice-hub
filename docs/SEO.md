@@ -155,6 +155,8 @@ that one is worth a look.
 - **Always use HTTPS.** Same zone, **SSL/TLS**, **Edge Certificates**, switch on **Always Use HTTPS**.
 - **To check both worked** (they are not visible in the code): `curl -sI http://elltpulse.com/` should answer 301 with a `location` of
   `https://elltpulse.com/`, and `curl -sI https://www.elltpulse.com/play` should answer 301 with a `location` of `https://elltpulse.com/play`.
+  Also check that `curl -sI https://elltpulse.com/` still answers **200**: a 301 there means the www rule matches the main address too and the whole
+  site is looping (see the warning in `docs/CLOUDFLARE.md`, "4b").
   These rules run at Cloudflare before the Worker, so they cost no Worker requests (making the Worker answer every page request for this would).
 - Optional: the Worker also answers at a `…workers.dev` address. Search engines are told the canonical address, so it does no harm, but you can switch
   it off under the Worker's **Settings**, **Domains & Routes**.
