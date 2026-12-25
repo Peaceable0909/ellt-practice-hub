@@ -9,6 +9,7 @@ import ExamCard from './ExamCard'
 import InstallCard from './InstallCard'
 import PlanSetup from './PlanSetup'
 import { useSchedule, getDaySlots, sessionKey, parseLocalDate, addDays } from '../lib/useSchedule'
+import { mockOpen } from '../lib/playContent'
 import { TaskChip, DoneBadge, metaFor, fmtDuration, fmtDate, quietCard, sectionLabel } from './PlanBits'
 
 const sessionUrl = (day, which) => `/today/session/${day}/${which}`
@@ -127,10 +128,10 @@ export default function Today({ profile, user, addResult, results = [], learnRow
           <Trophy size={40} color="var(--green)" style={{ margin: '0 auto 12px' }} />
           <div style={{ fontSize: 20, fontWeight: 900, color: wellDone ? 'var(--green)' : 'var(--text)', marginBottom: 4 }}>{wellDone ? 'Plan complete!' : 'Your plan has ended'}</div>
           <div style={{ fontSize: 13, color: 'var(--textM)', fontWeight: 600, lineHeight: 1.6, marginBottom: 18 }}>
-            Your {cfg?.label} plan is over and you completed {doneSessions} of {totalSessions} sessions. Test yourself on a full mock, or see how your bands have moved.
+            Your {cfg?.label} plan is over and you completed {doneSessions} of {totalSessions} sessions. {mockOpen() ? 'Test yourself on a full mock, or see how your bands have moved.' : 'See how your bands have moved.'}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}>
-            <Link to="/mock" className="duo-btn duo-btn-green" style={{ textDecoration: 'none', maxWidth: 280 }}>Take a mock test</Link>
+            {mockOpen() && <Link to="/mock" className="duo-btn duo-btn-green" style={{ textDecoration: 'none', maxWidth: 280 }}>Take a mock test</Link>}
             <Link to="/progress" className="duo-btn duo-btn-outline" style={{ textDecoration: 'none', maxWidth: 280 }}>See my progress</Link>
             <Link to="/today/plan/edit?new=1" style={{ fontSize: 12, fontWeight: 800, color: 'var(--textM)', textDecoration: 'underline', marginTop: 4 }}>Start a new plan</Link>
           </div>

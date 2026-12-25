@@ -9,6 +9,7 @@ import { LISTENING, LISTENING_IELTS, LISTENING_CAM17_T1, LISTENING_CAM17_T2,
 import { READING, READING_IELTS } from '../data/reading'
 import { skillScores, lowestSkill, highestSkill, formatSkillScore, averageBand, averagePct, isTestResult } from '../lib/skillStats'
 import { detStats } from '../lib/det/stats'
+import { openSkills, detOpen } from '../lib/playContent'
 import { todayOnDevice } from '../lib/daily5Days'
 import LevelCard from './game/LevelCard'
 import RecentXp from './game/RecentXp'
@@ -424,7 +425,8 @@ function OverviewTab({ results, streak, top = null }) {
 
       {/* Weakest skill recommendation */}
       {(() => {
-        const withData = skillScores(results)
+        // The Google Play app has no Listening sets, so it never sends someone there (src/lib/playContent.js)
+        const withData = skillScores(results).filter(s => openSkills().includes(s.skill))
         if (withData.length < 2) return null
         const worst = lowestSkill(withData)
         const best  = highestSkill(withData)
@@ -511,7 +513,7 @@ export default function Progress({ results = [], loading, streak = 0, avatar }) 
         </div>
       </div>
 
-      {det.sessions > 0 && (
+      {det.sessions > 0 && detOpen() && (
         <Link to="/det" style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:10, marginBottom:16, padding:'12px 14px', borderRadius:14, border:'2px solid var(--border)', borderBottom:'3px solid var(--borderB)', background:'var(--bg2)', textDecoration:'none', color:'var(--text)' }}>
           <span style={{ fontSize:13, fontWeight:800 }}>DET practice: {det.sessions} {det.sessions === 1 ? 'session' : 'sessions'}<span style={{ display:'block', fontSize:12, fontWeight:600, color:'var(--textM)', marginTop:2 }}>Scored separately from your ELLT results.</span></span>
           <span style={{ fontSize:12, fontWeight:900, color:'var(--blueT)', whiteSpace:'nowrap' }}>Open DET →</span>
