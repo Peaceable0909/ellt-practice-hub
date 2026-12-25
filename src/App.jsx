@@ -26,6 +26,7 @@ import { Landing, LibraryArticle, LibraryIndex, NotFound, Play, Privacy, TrustPa
 import { TRUST_PATHS } from './lib/trust'
 import { TOPIC_PATHS } from './lib/topics'
 import { libraryKind } from './lib/libraryCore'
+import { detOpen, mockOpen } from './lib/playContent'
 import { applyHead, buildHead, cleanPath, isAppPath, siteOrigin } from './lib/seo'
 import useLearnSync from './components/learn/useLearnSync'
 
@@ -253,8 +254,8 @@ export default function App() {
             </Suspense>
           } />
           <Route path="/practice/:skill?/:testId?" element={<Practice {...sharedProps} />} />
-          <Route path="/mock" element={<MockTests {...sharedProps} />} />
-          <Route path="/det/:type?" element={
+          <Route path="/mock" element={mockOpen() ? <MockTests {...sharedProps} /> : <RedirectTo to="/today" />} />
+          <Route path="/det/:type?" element={!detOpen() ? <RedirectTo to="/today" /> :
             <Suspense fallback={<div className="app-container" style={{ textAlign: 'center', color: 'var(--textM)', fontWeight: 700, fontSize: 14, paddingTop: 60 }}>Loading DET practice…</div>}>
               <DET {...sharedProps} />
             </Suspense>

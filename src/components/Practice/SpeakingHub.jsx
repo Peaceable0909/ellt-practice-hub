@@ -4,6 +4,7 @@ import { saveResult } from '../../lib/supabase'
 import { askForFeedback } from '../../lib/ai'
 import { Card, Chip, FeedbackBlock } from '../ui'
 import useTestSelection, { activateProps } from './useTestSelection'
+import { openSets } from '../../lib/playContent'
 import { Mic, MicOff, ChevronLeft, Square, Clock, CheckCircle, BookOpen } from 'lucide-react'
 
 // ─── MIC RECORDER ─────────────────────────────────────────────
@@ -253,7 +254,8 @@ EXAMINER TIP: [One actionable tip for ELLT Stage 2 — 2 sentences max]`
 }
 
 // ─── SPEAKING HUB ─────────────────────────────────────────────
-const ALL_SPEAKING = [...SPEAKING, ...SPEAKING_IELTS]
+// The Google Play app leaves out the sets that belong to the exam providers (src/lib/playContent.js)
+const ALL_SPEAKING = openSets([...SPEAKING, ...SPEAKING_IELTS])
 
 // Which topic is open comes from the URL in Practice (selectedId + onSelect), or starts on
 // preselectedId inside a plan session (see useTestSelection).

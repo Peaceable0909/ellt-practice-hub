@@ -7,17 +7,21 @@ import { Card, Btn, Chip, FeedbackBlock } from '../ui'
 import { Camera, Upload, X, Image, PenLine, ChevronLeft, Eye, EyeOff, FileText } from 'lucide-react'
 import DiagramRenderer from './DiagramRenderer'
 import useTestSelection, { activateProps } from './useTestSelection'
+import { openSets, defaultSetLabel } from '../../lib/playContent'
 
+// The Google Play app leaves out the sets that belong to the exam providers (src/lib/playContent.js)
 // Task 2 essays
-const ALL_TASK2 = [...WRITING, ...WRITING_IELTS]
+const ALL_TASK2 = openSets([...WRITING, ...WRITING_IELTS])
 // Task 1 charts — all of them
-const ALL_TASK1 = [
+const ALL_TASK1 = openSets([
   ...(WRITING_TASK1||[]),
   ...(WRITING_IELTS_2||[]),
   ...(WRITING_OFFICIAL_2023||[]),
   ...(WRITING_IELTS_3||[]),
   ...(WRITING_IELTS_4||[]),
-]
+])
+// A tab with nothing in it is not shown (the app has no Task 1 charts)
+const WRITING_TABS = [['task2','Task 2 — Essays', ALL_TASK2], ['task1','Task 1 — Charts', ALL_TASK1]].filter(([, , list]) => list.length > 0)
 const ALL_WRITING = [...ALL_TASK2, ...ALL_TASK1]
 
 // ─── HANDWRITING UPLOADER ─────────────────────────────────────
@@ -349,7 +353,7 @@ ${essay}
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selected.title}</div>
-            <div style={{ fontSize: 11, color: 'var(--textM)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.4px' }}>{selected.source || 'Oxford ELLT'} · {selected.minWords}+ words</div>
+            <div style={{ fontSize: 11, color: 'var(--textM)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.4px' }}>{selected.source || defaultSetLabel()} · {selected.minWords}+ words</div>
           </div>
         </div>
 
@@ -484,8 +488,8 @@ ${essay}
         <p style={{ fontSize: 13, color: 'var(--textM)', fontWeight: 600 }}>Type your response OR upload a photo of your handwritten essay — Gemini reads and grades it.</p>
       </div>
 
-      <div className="tab-bar" style={{ marginBottom: 16 }}>
-        {[['task2','Task 2 — Essays'],['task1','Task 1 — Charts']].map(([k,l]) => (
+      {WRITING_TABS.length > 1 && <div className="tab-bar" style={{ marginBottom: 16 }}>
+        {WRITING_TABS.map(([k,l]) => (
           <button key={k} onClick={() => setTab(k)} style={{
             padding: '9px 16px', borderRadius: 12,
             border: tab===k ? `2px solid var(--purple)` : '2px solid var(--border)',
@@ -496,15 +500,15 @@ ${essay}
             textTransform: 'uppercase', letterSpacing: '0.4px', flexShrink: 0, minHeight: 44,
           }}>{l}</button>
         ))}
-      </div>
+      </div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
-        {(tab === 'task2' ? ALL_TASK2 : ALL_TASK1).map(w => {
+        {(WRITING_TABS.length > 1 ? (tab === 'task2' ? ALL_TASK2 : ALL_TASK1) : (WRITING_TABS[0]?.[2] || [])).map(w => {
           const prev = results.find(r => r.test_id === w.id)
           return (
             <div key={w.id} {...activateProps(() => openTask(w))} className="skill-card" style={{ cursor: 'pointer' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
-                <Chip text={w.source || 'Oxford ELLT'} color="var(--purple)" />
+                <Chip text={w.source || defaultSetLabel()} color="var(--purple)" />
                 {prev && <Chip text="Done" color="var(--green)" />}
               </div>
               <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text)', marginBottom: 6 }}>{w.title}</div>

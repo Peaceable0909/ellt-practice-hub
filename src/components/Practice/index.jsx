@@ -5,8 +5,10 @@ import ListeningHub from './ListeningHub'
 import ReadingHub from './ReadingHub'
 import WritingHub from './WritingHub'
 import SpeakingHub from './SpeakingHub'
-import { SKILLS, SKILL_LABELS, skillScores, weakestSkill, formatSkillScore } from '../../lib/skillStats'
+import { SKILL_LABELS, skillScores, weakestSkill, formatSkillScore } from '../../lib/skillStats'
 import { quietCard, backLink } from '../PlanBits'
+import { openSkills, ALL_SKILLS } from '../../lib/playContent'
+import { inPlayApp } from '../../lib/playApp'
 
 const TABS = [
   { key:'Listening', Icon:Headphones, color:'var(--blue)',   bg:'var(--blueBg)'   },
@@ -15,8 +17,9 @@ const TABS = [
   { key:'Speaking',  Icon:Mic,        color:'var(--coral)',  bg:'var(--coralBg)'  },
 ]
 
-const SKILL_SLUGS = TABS.map(t => t.key.toLowerCase())
 const tabFor = slug => TABS.find(t => t.key.toLowerCase() === slug)
+// The Google Play app has no Listening sets (they belong to the exam providers), so it has no Listening tab (src/lib/playContent.js)
+const shownTabs = () => TABS.filter(t => openSkills().includes(t.key.toLowerCase()))
 
 export default function Practice({ results, addResult, userId }) {
   // The URL drives everything: /practice/:skill/:testId (listening|reading|writing|speaking).
@@ -24,7 +27,8 @@ export default function Practice({ results, addResult, userId }) {
   const { skill, testId } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
-  const slug = SKILL_SLUGS.includes(skill) ? skill : 'listening'
+  const tabs = shownTabs()
+  const slug = tabs.some(t => t.key.toLowerCase() === skill) ? skill : tabs[0].key.toLowerCase()
   const tab = tabFor(slug).key
   const listPath = `/practice/${slug}`
 
@@ -59,7 +63,7 @@ export default function Practice({ results, addResult, userId }) {
 
       <div style={{ marginBottom: 18 }}>
         <h2 style={{ fontSize: 20, fontWeight: 900, color: 'var(--text)', marginBottom: 4 }}>Practice Hub</h2>
-        <p style={{ color: 'var(--textM)', fontSize: 13, fontWeight: 600 }}>ELLT and IELTS practice tests — all content inline, no PDFs.</p>
+        <p style={{ color: 'var(--textM)', fontSize: 13, fontWeight: 600 }}>{inPlayApp() ? 'Reading, Writing and Speaking practice written for ELLTPulse.' : 'ELLT and IELTS practice tests — all content inline, no PDFs.'}</p>
       </div>
 
       {/* Out of the way while a test is open */}
@@ -67,7 +71,7 @@ export default function Practice({ results, addResult, userId }) {
 
       {/* Scrollable tab bar for mobile */}
       <div className="tab-bar" style={{ marginBottom: 20 }}>
-        {TABS.map(({ key, Icon, color, bg }) => (
+        {tabs.map(({ key, Icon, color, bg }) => (
           <Link key={key} to={`/practice/${key.toLowerCase()}`} state={routeState} aria-current={tab===key ? 'page' : undefined} style={{
             padding: '10px 16px', borderRadius: 14, textDecoration: 'none', boxSizing: 'border-box',
             border: tab===key ? `2px solid ${color}` : '2px solid var(--border)',
@@ -96,10 +100,13 @@ export default function Practice({ results, addResult, userId }) {
 // ── Recommended ────────────────────────────────────────────────
 // Points at the weakest skill once there are results in at least two skills. Before that
 // there is nothing to compare, so it gently nudges toward a skill that has not been tried
-// yet (Listening for a brand new student).
+// yet (the first skill, Listening on the website, for a brand new student).
 function Recommended({ results, currentSlug, state }) {
   const rec = useMemo(() => {
-    const weakest = weakestSkill(results)   // null until two skills have results
+    // Only the skills this version of the app has sets for: a Listening result earned on the website must not point at a tab that is not here
+    const open = openSkills()
+    const mine = open.length === ALL_SKILLS.length ? results : results.filter(r => open.includes(r.skill))
+    const weakest = weakestSkill(mine)   // null until two skills have results
     if (weakest) {
       const label = SKILL_LABELS[weakest.skill]
       return {
@@ -108,14 +115,14 @@ function Recommended({ results, currentSlug, state }) {
         text: `Your ${label.toLowerCase()} average is ${formatSkillScore(weakest)}, your lowest skill. Extra practice here lifts your overall band fastest.`,
       }
     }
-    const tried = skillScores(results)[0]?.skill
-    const next = SKILLS.find(s => s !== tried)
+    const tried = skillScores(mine)[0]?.skill
+    const next = open.find(s => s !== tried) || open[0]
     return {
       skill: next, Icon: Sparkles,
-      title: tried ? `Try ${SKILL_LABELS[next]} next` : 'Start with Listening',
+      title: tried ? `Try ${SKILL_LABELS[next]} next` : `Start with ${SKILL_LABELS[next]}`,
       text: tried
         ? `Once you have scores in two skills we will point you at the one that needs work. ${SKILL_LABELS[next]} is a good second.`
-        : 'Not sure where to begin? Listening is a gentle first step, and it shows us where to focus your practice.',
+        : `Not sure where to begin? ${SKILL_LABELS[next]} is a gentle first step, and it shows us where to focus your practice.`,
     }
   }, [results])
 

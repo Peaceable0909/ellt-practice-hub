@@ -4,8 +4,14 @@ import { Card, Chip, Btn } from '../ui'
 import TestTaker from './TestTaker'
 import useTestSelection, { activateProps } from './useTestSelection'
 import { Headphones } from 'lucide-react'
+import { openSets, defaultSetLabel } from '../../lib/playContent'
 
-const ALL_LISTENING = [...LISTENING, ...LISTENING_IELTS, ...LISTENING_CAM17_T1, ...LISTENING_CAM17_T2, ...LISTENING_CAM17_T3, ...LISTENING_CAM17_T4, ...(LISTENING_CAM17_EXTRA||[])]
+// The Google Play app leaves out the sets that belong to the exam providers (src/lib/playContent.js)
+const ALL_LISTENING = openSets([...LISTENING, ...LISTENING_IELTS, ...LISTENING_CAM17_T1, ...LISTENING_CAM17_T2, ...LISTENING_CAM17_T3, ...LISTENING_CAM17_T4, ...(LISTENING_CAM17_EXTRA||[])])
+const FILTERS = [['all','All Tests'],['oxford','Oxford ELLT'],['ielts','IELTS Academic'],['cambridge','Cambridge']]
+const matches = (k, t) => (k === 'all' ? true : k === 'cambridge' ? t.source?.startsWith('Cambridge') : k === 'ielts' ? t.source?.startsWith('IELTS') : !t.source)
+// A filter chip is only worth showing when it would keep some sets and leave some out
+const CHIPS = FILTERS.filter(([k]) => k === 'all' || (ALL_LISTENING.some(t => matches(k, t)) && ALL_LISTENING.some(t => !matches(k, t))))
 
 export default function ListeningHub({ results, addResult, userId, selectedId, onSelect }) {
   const [test, openTest, closeTest] = useTestSelection(ALL_LISTENING, { selectedId, onSelect })
@@ -15,9 +21,7 @@ export default function ListeningHub({ results, addResult, userId, selectedId, o
     return <TestTaker key={test.id} test={test} skill="listening" prev={results.find(r=>r.test_id===test.id)} addResult={addResult} onBack={closeTest} userId={userId}/>
   }
 
-  const filtered = ALL_LISTENING.filter(t =>
-    filter === 'all' ? true : filter === 'cambridge' ? t.source?.startsWith('Cambridge') : filter === 'ielts' ? t.source?.startsWith('IELTS') : !t.source
-  )
+  const filtered = ALL_LISTENING.filter(t => matches(filter, t))
 
   return (
     <div>
@@ -30,8 +34,8 @@ export default function ListeningHub({ results, addResult, userId, selectedId, o
         </p>
       </div>
 
-      <div className="tab-bar" style={{ marginBottom: 14 }}>
-        {[['all','All Tests'],['oxford','Oxford ELLT'],['ielts','IELTS Academic'],['cambridge','Cambridge']].map(([k,l]) => (
+      {CHIPS.length > 1 && <div className="tab-bar" style={{ marginBottom: 14 }}>
+        {CHIPS.map(([k,l]) => (
           <button key={k} onClick={() => setFilter(k)} style={{
             padding: '8px 14px', borderRadius: 10, flexShrink: 0,
             border: filter===k ? `2px solid var(--blue)` : `2px solid var(--border)`,
@@ -42,7 +46,7 @@ export default function ListeningHub({ results, addResult, userId, selectedId, o
             textTransform: 'uppercase', letterSpacing: '0.4px', minHeight: 40,
           }}>{l}</button>
         ))}
-      </div>
+      </div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
         {filtered.map(t => {
@@ -53,7 +57,7 @@ export default function ListeningHub({ results, addResult, userId, selectedId, o
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
                 <div>
                   <div style={{ fontSize: 10, color: 'var(--textM)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: 2 }}>
-                    {t.source || 'Oxford ELLT'}
+                    {t.source || defaultSetLabel()}
                   </div>
                   <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{t.title}</div>
                 </div>

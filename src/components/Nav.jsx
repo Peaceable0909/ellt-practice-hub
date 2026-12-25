@@ -9,6 +9,7 @@ import { avatarOrDefault } from '../lib/avatar'
 import Avatar from './Avatar'
 import { FeedbackSwitches } from './game/SoundToggle'
 import { InstallRow } from './InstallCard'
+import { detOpen, mockOpen } from '../lib/playContent'
 
 // The six destinations, same order in the desktop top nav and the mobile bottom bar.
 // NavLink matches by path prefix, so Today stays highlighted on /today/plan,
@@ -23,6 +24,8 @@ const NAV_ITEMS = [
 ]
 
 export default function Nav({ dark, setDark, user, profile, results = [], streak = 0, isMentor = false }) {
+  // The Google Play app leaves out the Duolingo area and the mock tests (src/lib/playContent.js)
+  const items = useMemo(() => NAV_ITEMS.filter(i => (i.to !== '/det' || detOpen()) && (i.to !== '/mock' || mockOpen())), [])
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const dropRef = useRef(null)
   const triggerRef = useRef(null)
@@ -66,7 +69,7 @@ export default function Nav({ dark, setDark, user, profile, results = [], streak
 
           {/* Desktop nav */}
           <div style={{ display: 'flex', gap: 2, flex: 1 }} className="hide-mobile">
-            {NAV_ITEMS.map(({ to, icon: Icon, label }) => (
+            {items.map(({ to, icon: Icon, label }) => (
               <NavLink key={to} to={to} style={({ isActive }) => ({
                 padding: '7px 12px', borderRadius: 10, border: 'none',
                 background: isActive ? 'var(--greenBg)' : 'transparent',
@@ -153,7 +156,7 @@ export default function Nav({ dark, setDark, user, profile, results = [], streak
 
       {/* Mobile bottom nav */}
       <nav aria-label="Main" className="bottom-nav" style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 200, background: 'var(--bg2)', borderTop: '2px solid var(--border)', display: 'flex', height: 64, paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        {NAV_ITEMS.map(({ to, icon: Icon, label }) => (
+        {items.map(({ to, icon: Icon, label }) => (
           <NavLink key={to} to={to} style={({ isActive }) => ({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'Nunito, sans-serif', textDecoration: 'none', color: isActive ? 'var(--greenT)' : 'var(--textD)', borderTop: isActive ? '3px solid var(--green)' : '3px solid transparent', transition: 'all .15s' })}>
             {({ isActive }) => (
               <>

@@ -11,17 +11,19 @@ import SpeakingHub from './Practice/SpeakingHub'
 import MockTests from './MockTests'
 import { metaFor } from './PlanBits'
 import { isTestResult, isDETResult, isGameResult } from '../lib/skillStats'
+import { openSets } from '../lib/playContent'
 
 // Every test, by skill. Listening and reading tasks run in TestTaker (resolved from the
 // plan's testId); writing and speaking tasks open the same testId inside their hubs; the
 // grade screen looks answers up across all of them.
-const ALL_L = [...LISTENING, ...(LISTENING_IELTS||[]), ...(LISTENING_CAM17_T1||[]),
+// (openSets: the Google Play app leaves out the sets that belong to the exam providers, src/lib/playContent.js)
+const ALL_L = openSets([...LISTENING, ...(LISTENING_IELTS||[]), ...(LISTENING_CAM17_T1||[]),
   ...(LISTENING_CAM17_T2||[]), ...(LISTENING_CAM17_T3||[]), ...(LISTENING_CAM17_T4||[]),
-  ...(LISTENING_CAM17_EXTRA||[])]
-const ALL_R = [...(READING||[]), ...(READING_IELTS||[])]
-const ALL_W = [...(WRITING||[]), ...(WRITING_TASK1||[]), ...(WRITING_IELTS||[]),
-  ...(WRITING_IELTS_2||[]), ...(WRITING_OFFICIAL_2023||[]), ...(WRITING_IELTS_3||[]), ...(WRITING_IELTS_4||[])]
-const ALL_S = [...(SPEAKING||[]), ...(SPEAKING_IELTS||[])]
+  ...(LISTENING_CAM17_EXTRA||[])])
+const ALL_R = openSets([...(READING||[]), ...(READING_IELTS||[])])
+const ALL_W = openSets([...(WRITING||[]), ...(WRITING_TASK1||[]), ...(WRITING_IELTS||[]),
+  ...(WRITING_IELTS_2||[]), ...(WRITING_OFFICIAL_2023||[]), ...(WRITING_IELTS_3||[]), ...(WRITING_IELTS_4||[])])
+const ALL_S = openSets([...(SPEAKING||[]), ...(SPEAKING_IELTS||[])])
 const ALL_TESTS = [...ALL_L, ...ALL_R, ...ALL_W, ...ALL_S]
 
 function resolveTest(skill, testId) {
