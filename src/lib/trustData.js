@@ -152,6 +152,7 @@ export const STORAGE_ITEMS = [
  * When you ship something a student would notice, add a line at the top. Leave out work behind the scenes.
  */
 export const WHATS_NEW = [
+  { date: '2026-12-25', title: 'Real recordings for the sounds. The chimes, the little fanfares and the confetti pop now come from recordings of soft bells and chimes instead of being made up by your phone. They download once, the first time you tap in a lesson with sounds on, and are kept for later, offline too. If one has not arrived yet, the old sound plays, so nothing waits. You can turn sounds off any time in the account menu.' },
   { date: '2026-12-24', title: 'You can now delete your account yourself. Open the account menu, choose "Delete my account", type your email address and confirm. Your results, plan and everything else on the account are removed straight away.' },
   { date: '2026-12-24', title: 'ELLTPulse is now an app. Open the account menu and tap "Install app" (on an iPhone, Share, then Add to Home Screen) and it sits on your home screen and opens full screen, like any other app. Pages you have already opened still open when your connection drops.' },
   { date: '2026-12-22', title: 'Cleaner sounds. The chimes, fanfares and confetti pop were made again to sound round and polished, with no buzz or hiss. The note for a wrong answer is now clear on a phone speaker, and every sound plays at about the same volume.' },

@@ -1,6 +1,7 @@
 // Sounds and vibration for the moments that deserve them: a right or wrong answer, finishing, a win, a new level, an achievement, the
 // weekly goal, and confetti. The student can turn each off (the speaker button in a lesson or the Daily 5, and the account menu), and
-// the choice is kept on the device (src/lib/feedbackChoice.js).
+// the choice is kept on the device (src/lib/feedbackChoice.js). The sounds are recordings (src/lib/sound/files/), fetched at the first
+// tap with the sound on, and the synthesised ones in src/lib/sound/recipes.js until a recording has arrived.
 //
 //   sfx('correct')          plays the sound and buzzes the phone, as far as each is switched on and the device can
 //
@@ -8,6 +9,7 @@
 // or a browser that has not been tapped yet, it quietly does nothing. The page never waits for it and never breaks because of it.
 import { VIBES } from './sound/recipes.js'
 import { createEngine } from './sound/engine.js'
+import { SAMPLE_URLS, fetchSample } from './sound/samples.js'
 import { readFeedback, writeFeedback, browserStorage } from './feedbackChoice.js'
 
 /** Buzz the phone for a sound. False when the device cannot, or the browser would not let it yet (it wants a tap on the page first). */
@@ -57,7 +59,11 @@ export function createFeedback({ getStorage, engine, getNavigator }) {
 const inBrowser = typeof window !== 'undefined'
 const feedback = createFeedback({
   getStorage: browserStorage,
-  engine: createEngine({ getContextClass: () => (inBrowser ? window.AudioContext || window.webkitAudioContext || null : null) }),
+  engine: createEngine({
+    getContextClass: () => (inBrowser ? window.AudioContext || window.webkitAudioContext || null : null),
+    samples: SAMPLE_URLS,
+    loadFile: url => fetchSample(url),
+  }),
   getNavigator: () => (typeof navigator === 'undefined' ? null : navigator),
 })
 

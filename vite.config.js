@@ -14,6 +14,9 @@ export default defineConfig({
   define: { __SITE_ORIGIN__: JSON.stringify(origin) },
   build: {
     chunkSizeWarningLimit: 1000,
+    // The sound files (src/lib/sound/files/) are always files of their own, even the small ones: Vite would otherwise write a file under 4 kB into
+    // the script as text, and then the page would carry it whether or not anyone ever turns the sound on.
+    assetsInlineLimit: file => (file.endsWith('.mp3') ? false : undefined),
     rollupOptions: {
       output: {
         manualChunks: {

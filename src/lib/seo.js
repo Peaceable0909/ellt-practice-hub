@@ -91,7 +91,7 @@ const TRUST_SEO = {
     description: 'Where ELLTPulse uses AI, what it sends, who sees the feedback and why you should treat it as a second opinion, not an examiner.',
   },
   '/disclaimer': {
-    modified: '2026-12-20', schema: 'WebPage', title: 'Exam disclaimer | ELLTPulse',
+    modified: '2026-12-25', schema: 'WebPage', title: 'Exam disclaimer | ELLTPulse',
     description: 'ELLTPulse is an independent study tool, not an exam board. What your practice scores mean, where the questions come from, and who owns what.',
   },
   '/accessibility': {

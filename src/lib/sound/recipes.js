@@ -1,5 +1,8 @@
-// The sounds and the vibrations, written as plain data. src/lib/sound/engine.js plays them with the browser's own sound maker (Web Audio),
-// so there are no sound files: nothing to download, nothing to license, and they work as soon as the page does.
+// The sounds and the vibrations, written as plain data. src/lib/sound/engine.js plays them with the browser's own sound maker (Web Audio).
+//
+// These recipes are the BACKUP. What a student normally hears are the recordings in src/lib/sound/files/ (src/lib/sound/sources.js says
+// where each comes from): the player uses a recipe until its recording has arrived, and wherever the file cannot be had. The recipes also
+// still say which sounds there are, which lane each belongs to, and how long each lasts, and the vibrations below go with them.
 //
 // A sound is a list of voices that start at a time (seconds) and fade away:
 //   chime  a struck note, like a soft mallet on a marimba or a glockenspiel: the note plus a few of its own harmonics (2x, 3x, 4x its
