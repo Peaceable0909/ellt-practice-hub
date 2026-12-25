@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ELLTPulse social picture</title>
+<style>
+  /* The same fonts, colours and mascot as the promo video (marketing/video). Run `npm i` in marketing/video once for the font files. */
+  @font-face { font-family: 'Fredoka'; font-weight: 700; src: url('../video/node_modules/@fontsource/fredoka/files/fredoka-latin-700-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Nunito'; font-weight: 800; src: url('../video/node_modules/@fontsource/nunito/files/nunito-latin-800-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Nunito'; font-weight: 900; src: url('../video/node_modules/@fontsource/nunito/files/nunito-latin-900-normal.woff2') format('woff2'); }
+  :root { --ink: #131F24; --green: #58CC02; --blue: #1CB0F6; --purple: #CE82FF; --amber: #FF9600; --coral: #FF4B4B; --accent: var(--green); }
+  html, body { margin: 0; background: #000; }
+  .pic { position: relative; overflow: hidden; background: var(--ink); color: #fff; font-family: 'Nunito', system-ui, sans-serif; display: none; }
+  body.is-card #card, body.is-cover #cover { display: block; }
+  .h { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; letter-spacing: -0.01em; }
+  .wordmark span:last-child { color: var(--green); }
+  .abs { position: absolute; }
+
+  /* Post picture: 1080 x 1350 (4:5, the shape that fills a phone feed) */
+  #card { width: 1080px; height: 1350px; }
+  #card .glow { right: -260px; bottom: -140px; width: 900px; height: 900px; border-radius: 50%; background: var(--accent); opacity: 0.17; }
+  #card .brand { left: 64px; top: 60px; font-size: 54px; line-height: 1; }
+  #card .kicker { left: 64px; top: 158px; height: 58px; line-height: 60px; padding: 0 30px; border-radius: 30px; background: var(--accent); color: var(--ink);
+    font-weight: 900; font-size: 28px; letter-spacing: 0.09em; text-transform: uppercase; }
+  #card .copy { left: 64px; top: 252px; width: 940px; }
+  #card h1 { margin: 0; font-size: 112px; line-height: 1.04; }
+  #card .sub { margin-top: 34px; width: 780px; font-weight: 800; font-size: 46px; line-height: 1.25; color: rgba(255, 255, 255, 0.84); white-space: pre-line; }
+  #card .mascot { right: -30px; bottom: 84px; width: 640px; }
+  #card .free { right: 64px; top: 60px; height: 54px; line-height: 56px; padding: 0 28px; border-radius: 27px; background: var(--green); color: var(--ink);
+    font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 30px; letter-spacing: 0.04em; text-transform: uppercase; }
+  #card .url { left: 64px; bottom: 60px; height: 70px; line-height: 72px; padding: 0 34px; border-radius: 35px; background: #fff; color: var(--ink); font-weight: 900; font-size: 36px; }
+
+  /* Page cover: 1640 x 624. Phones show only the middle 16:9 (x 265 to 1375), so everything that matters sits there. */
+  #cover { width: 1640px; height: 624px; }
+  #cover .glow { left: 640px; top: -330px; width: 1100px; height: 1100px; border-radius: 50%; background: var(--green); opacity: 0.13; }
+  #cover .name { left: 300px; top: 150px; font-size: 128px; line-height: 1; }
+  #cover .line { left: 304px; top: 300px; font-weight: 900; font-size: 46px; color: #fff; }
+  #cover .line b { color: var(--green); }
+  #cover .skills { left: 304px; top: 380px; display: flex; gap: 14px; }
+  #cover .skills span { height: 50px; line-height: 52px; padding: 0 20px; border-radius: 25px; font-weight: 900; font-size: 24px; color: var(--ink); }
+  #cover .mascot { left: 940px; top: 178px; width: 430px; }
+  #cover .url { left: 304px; top: 482px; height: 62px; line-height: 64px; padding: 0 30px; border-radius: 31px; background: #fff; color: var(--ink); font-weight: 900; font-size: 32px; }
+</style>
+</head>
+<body>
+
+<div id="card" class="pic">
+  <div class="abs glow" id="c-glow"></div>
+  <div class="abs brand h wordmark"><span>ELLT</span><span>Pulse</span></div>
+  <div class="abs kicker" id="c-kicker"></div>
+  <div class="abs copy" id="c-copy"><h1 class="h" id="c-h1"></h1><div class="sub" id="c-sub"></div></div>
+  <img class="abs mascot" src="../video/assets/mascot.webp" alt="">
+  <div class="abs free">Free</div>
+  <div class="abs url">ELLTPulse.com</div>
+</div>
+
+<div id="cover" class="pic">
+  <div class="abs glow"></div>
+  <div class="abs name h wordmark"><span>ELLT</span><span>Pulse</span></div>
+  <div class="abs line"><b>Free</b> English exam practice</div>
+  <div class="abs skills">
+    <span style="background: var(--purple)">Listening</span><span style="background: var(--blue)">Reading</span><span style="background: var(--amber)">Writing</span><span style="background: var(--coral)">Speaking</span>
+  </div>
+  <div class="abs url">ELLTPulse.com</div>
+  <img class="abs mascot" src="../video/assets/mascot.webp" alt="">
+</div>
+
+<script>
+  // Called by render.cjs. A card is { accent, kicker, headline, sub }.
+  window.setCard = function (card) {
+    document.body.className = 'is-card'
+    document.documentElement.style.setProperty('--accent', 'var(--' + card.accent + ')')
+    document.getElementById('c-kicker').textContent = card.kicker
+    document.getElementById('c-h1').textContent = card.headline
+    document.getElementById('c-sub').textContent = card.sub
+    // Shrink the headline until the words end above the mascot
+    var copy = document.getElementById('c-copy'), h1 = document.getElementById('c-h1'), size = 112
+    h1.style.fontSize = size + 'px'
+    while (copy.getBoundingClientRect().height > 540 && size > 60) { size -= 4; h1.style.fontSize = size + 'px' }
+  }
+  window.setCover = function () { document.body.className = 'is-cover' }
+</script>
+</body>
+</html>
