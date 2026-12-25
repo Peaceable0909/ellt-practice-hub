@@ -146,14 +146,15 @@ its wording, not a fault):
 If a sitemap address ever shows up under a *different* reason (crawled or discovered but "currently not indexed", soft 404, redirect error),
 that one is worth a look.
 
-## Two Cloudflare settings to check (not possible from code)
+## Two Cloudflare settings (not possible from code; both on since 25 December 2026)
 
-- **One address for the site.** `https://www.elltpulse.com` currently shows the same pages as `https://elltpulse.com`. Search engines are told
-  (canonical links) that `elltpulse.com` is the real one, which is enough, but a redirect is tidier and keeps one sign-in per visitor. It has to be a
-  Cloudflare Redirect Rule (the click-by-click steps are in `docs/CLOUDFLARE.md`, "4b"): `www` already goes through Cloudflare, so the rule works
+- **One address for the site.** A Cloudflare Redirect Rule sends `https://www.elltpulse.com/...` to `https://elltpulse.com/...` with a 301, keeping the
+  path and the query string. Before it, `www` showed the same pages as `elltpulse.com`; search engines were told (canonical links) that `elltpulse.com` is
+  the real one, which was enough, but a redirect is tidier and keeps one sign-in per visitor. It has to be a Cloudflare Redirect Rule (the click-by-click
+  steps, and the one setting that can break the whole site, are in `docs/CLOUDFLARE.md`, "4b"): `www` already goes through Cloudflare, so the rule works
   at once, with no DNS change. It cannot be done in code (`_redirects` cannot match a host, and a Worker that answers every request would spend the free plan).
-- **Always use HTTPS.** Same zone, **SSL/TLS**, **Edge Certificates**, switch on **Always Use HTTPS**.
-- **To check both worked** (they are not visible in the code): `curl -sI http://elltpulse.com/` should answer 301 with a `location` of
+- **Always use HTTPS.** Same zone, **SSL/TLS**, **Edge Certificates**, **Always Use HTTPS** is switched on.
+- **To check both still work** (they are not visible in the code): `curl -sI http://elltpulse.com/` should answer 301 with a `location` of
   `https://elltpulse.com/`, and `curl -sI https://www.elltpulse.com/play` should answer 301 with a `location` of `https://elltpulse.com/play`.
   Also check that `curl -sI https://elltpulse.com/` still answers **200**: a 301 there means the www rule matches the main address too and the whole
   site is looping (see the warning in `docs/CLOUDFLARE.md`, "4b").
