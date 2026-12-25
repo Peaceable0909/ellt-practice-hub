@@ -149,9 +149,9 @@ that one is worth a look.
 ## Two Cloudflare settings to check (not possible from code)
 
 - **One address for the site.** `https://www.elltpulse.com` currently shows the same pages as `https://elltpulse.com`. Search engines are told
-  (canonical links) that `elltpulse.com` is the real one, which is enough, but a redirect is tidier: Cloudflare, `elltpulse.com` zone,
-  **Rules**, **Redirect Rules**, **Create rule**: *When* hostname equals `www.elltpulse.com`, *then* dynamic redirect to
-  `concat("https://elltpulse.com", http.request.uri.path)`, status 301, preserve query string.
+  (canonical links) that `elltpulse.com` is the real one, which is enough, but a redirect is tidier and keeps one sign-in per visitor. It has to be a
+  Cloudflare Redirect Rule (the click-by-click steps are in `docs/CLOUDFLARE.md`, "4b"): `www` already goes through Cloudflare, so the rule works
+  at once, with no DNS change. It cannot be done in code (`_redirects` cannot match a host, and a Worker that answers every request would spend the free plan).
 - **Always use HTTPS.** Same zone, **SSL/TLS**, **Edge Certificates**, switch on **Always Use HTTPS**.
 - **To check both worked** (they are not visible in the code): `curl -sI http://elltpulse.com/` should answer 301 with a `location` of
   `https://elltpulse.com/`, and `curl -sI https://www.elltpulse.com/play` should answer 301 with a `location` of `https://elltpulse.com/play`.

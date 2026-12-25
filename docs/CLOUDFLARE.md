@@ -84,6 +84,31 @@ Open the `workers.dev` address and check:
    The Site URL also decides where the links in sign-up and password-reset emails point, so set it before you invite students.
 4. Google sign-in: the redirect address stays the Supabase one, so nothing changes there. If your Google consent screen lists "Authorised domains", add your domain.
 
+## 4b. Send `www` to the main address, and force https
+
+Both `elltpulse.com` and `www.elltpulse.com` open the site, which has two small costs: a visitor who types `www` gets a separate sign-in (a browser keeps one sign-in per address), and Google lists the `www` copies as "Alternate page with proper canonical tag". A redirect fixes both. It cannot be done in the site's code: the `_redirects` file cannot match a host name, and making the Worker answer every request just to redirect would use up the free plan's Worker requests (pages are plain files now, which are free and unlimited). A Cloudflare **Redirect Rule** runs before the Worker, costs nothing and the free plan allows ten of them.
+
+Nothing to change in DNS: `www` already goes through Cloudflare (orange cloud), which is what lets the rule act on it. (Checked on 25 December 2026: both names answer with Cloudflare's own addresses.)
+
+1. Cloudflare dashboard → the **elltpulse.com** website → **Rules** → **Redirect Rules** → **Create rule**. If Cloudflare offers templates, **Redirect from WWW to root** does the same job (then skip to step 3).
+2. Fill it in by hand:
+   - **Rule name:** `www to main address`
+   - **When incoming requests match:** *Custom filter expression*, field **Hostname**, operator **equals**, value `www.elltpulse.com`
+   - **Then:** type **Dynamic**, expression `concat("https://elltpulse.com", http.request.uri.path)`, status code **301**, and tick **Preserve query string**
+3. **Deploy.**
+4. Same website → **SSL/TLS** → **Edge Certificates** → switch **Always Use HTTPS** on. (It sends `http://` visitors to `https://` before anything else.)
+5. Check from any computer (a 301 is remembered by browsers, so test with `curl`, not by tapping the address bar):
+
+   ```
+   curl -sI https://www.elltpulse.com/play      # 301, location: https://elltpulse.com/play
+   curl -sI "https://www.elltpulse.com/today?signup=1"   # 301, location keeps ?signup=1
+   curl -sIL -o /dev/null -w "%{url_effective}\n" http://www.elltpulse.com/play   # ends at https://elltpulse.com/play
+   curl -sI http://elltpulse.com/               # 301, location: https://elltpulse.com/
+   curl -sI https://elltpulse.com/.well-known/assetlinks.json   # still 200 (the Android app needs it)
+   ```
+
+The rule only matches the `www` host name, so the main address, the Android app's link file and everything else are untouched. To undo it, delete the rule (and switch Always Use HTTPS off).
+
 ## 5. Check the live site
 
 Open your domain and repeat the checks in step 3. Then look at **Worker → Observability → Logs** for errors.
