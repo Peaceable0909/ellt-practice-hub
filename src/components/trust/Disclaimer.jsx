@@ -4,7 +4,7 @@ import { Page, H2, P, UL, A, Short, WriteToUs } from './Doc'
 // the notes in README.md and docs/LEARN.md. If the site starts to use anything from content-sources/ (the openly licensed
 // material), add its credit lines from content-sources/CREDITS.md here first: the licences ask for it.
 
-const UPDATED = '20 December 2026'
+const UPDATED = '25 December 2026'
 
 export default function Disclaimer(props) {
   return (
@@ -37,6 +37,8 @@ export default function Disclaimer(props) {
 
       <H2>Other people's work</H2>
       <P>Material from other people keeps its owner's name and licence. We do not claim it as ours. If you own something shown here and want it credited or taken down, <WriteToUs />. Tell us what it is and where you saw it, and we will look at it quickly.</P>
+
+      <P>The sounds you hear when you answer, finish a lesson, level up or earn a badge are short recordings shared as public domain (CC0) on <A href="https://opengameart.org">OpenGameArt.org</A>. They do not ask for credit, and we are glad to give it: <A href="https://opengameart.org/content/chimey-ui-sounds">Chimey UI Sounds</A> by MouseBYTE, <A href="https://opengameart.org/content/7-assorted-sound-effects-menu-level-up">7 Assorted Sound Effects</A> by Snabisch, <A href="https://opengameart.org/content/achievement">Achievement</A> by shoopi, <A href="https://opengameart.org/content/ui-sounds-0">UI Sounds</A> by SIEMPRERETORNA and <A href="https://opengameart.org/content/3-pop-sounds">3 Pop Sounds</A> by megaboots. Thank you.</P>
 
       <H2>More</H2>
       <P last>The <A to="/terms">terms of use</A> say what you can expect from the site. <A to="/ai">How we use AI</A> says how the AI feedback works.</P>

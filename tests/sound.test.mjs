@@ -3,10 +3,14 @@
 // (the sounds are rendered in Chromium and measured: see docs/GAME.md); this is the part that can be held to rules without one.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { SOUNDS, VIBES, SOUND_NAMES, TIMBRES, recipeLength } from '../src/lib/sound/recipes.js'
 import { createEngine, scheduleRecipe, buildChain, makeRoom, limiterCurve, connectBus, MASTER_GAIN, ROOM_SECONDS } from '../src/lib/sound/engine.js'
 import { lessonCue, dailyCue } from '../src/lib/sound/cues.js'
+import { SOUND_FILES, SOUND_PACKS, SOUND_LICENCE, soundCredits } from '../src/lib/sound/sources.js'
+import { SAMPLE_URLS, fetchSample } from '../src/lib/sound/samples.js'
 import { createFeedback, vibrateFor, canVibrate, installUnlock, isTyping } from '../src/lib/feedback.js'
 import { readFeedback, writeFeedback, SOUND_KEY, HAPTICS_KEY } from '../src/lib/feedbackChoice.js'
 
@@ -27,9 +31,11 @@ class Node {
   connect(to) { this.outputs.push(to); return to }
 }
 class FakeContext {
-  constructor({ state = 'running', onResume = null } = {}) {
+  constructor({ state = 'running', onResume = null, decodeMode = 'promise' } = {}) {
     this.state = state
     this.onResume = onResume
+    this.decodeMode = decodeMode        // 'promise', 'callback' (older Safari), 'fail', or 'empty' (decodes to nothing)
+    this.decodes = []
     this.currentTime = 2
     this.sampleRate = 8000
     this.nodes = []
@@ -53,6 +59,13 @@ class FakeContext {
   createBuffer(channels, length, rate) {
     const data = Array.from({ length: channels }, () => new Float32Array(length))
     return { numberOfChannels: channels, length, sampleRate: rate, getChannelData: i => data[i] }
+  }
+  decodeAudioData(data, ok) {
+    this.decodes.push(data)
+    if (!(data instanceof ArrayBuffer)) return Promise.reject(new TypeError('not bytes'))      // a real decoder refuses anything but bytes
+    const buffer = { duration: this.decodeMode === 'empty' ? 0 : 0.5, length: 4000, sampleRate: 8000, numberOfChannels: 1, bytes: data }
+    if (this.decodeMode === 'callback') { Promise.resolve().then(() => ok(buffer)); return undefined }
+    return this.decodeMode === 'fail' ? Promise.reject(new Error('cannot decode')) : Promise.resolve(buffer)
   }
   createWaveShaper() { const n = new Node('shaper', this); n.curve = null; n.oversample = 'none'; return n }
   createConvolver() { const n = new Node('convolver', this); n.buffer = null; return n }
@@ -100,6 +113,10 @@ function estimateLoudness(recipe) {
   const kept = audible.filter(m => m >= mean(audible) / 10)       // the relative gate: nothing more than 10 dB under the average
   return 10 * Math.log10(mean(kept))
 }
+
+/** The loudness every sound is balanced to (integrated, as heard, in LUFS): the recipes by their `level`, the recordings by scripts/make-sounds.mjs. */
+const LOUDNESS_TARGET = { correct: -21, wrong: -22, done: -21, complete: -19, win: -17, levelUp: -16.5, achievement: -17.5, goal: -17.5, pop: -27 }
+const MASTER_DB = 20 * Math.log10(MASTER_GAIN)
 
 // ── the recipes ──────────────────────────────────────────────────────────────────────────────────────────────────────
 test('every sound has a lane and voices, and every number is a real, sensible one', () => {
@@ -167,7 +184,7 @@ test('the notes that sound together never add up to too much', () => {
 
 test('every sound is about as loud as the others (answers a little under the fanfares), so none is faint and none blasts', () => {
   // Measured in a real browser render (docs/GAME.md, "Measuring the sounds"): the integrated loudness each sound is trimmed to, in LUFS.
-  const target = { correct: -21, wrong: -22, done: -21, complete: -19, win: -17, levelUp: -16.5, achievement: -17.5, goal: -17.5, pop: -27 }
+  const target = LOUDNESS_TARGET
   const estimate = Object.fromEntries(SOUND_NAMES.map(n => [n, estimateLoudness(SOUNDS[n])]))
   // The estimate is only a Node-side stand-in, but it moves with every voice and trim: it has to stay as far apart as the targets are.
   const offsets = SOUND_NAMES.map(n => estimate[n] - target[n])
@@ -445,6 +462,312 @@ test('a sound that is the first thing to happen (no tap before it) still gets th
   engine.play('correct')
   engine.unlock()
   assert.equal(ctx.of('source').length, 1, 'only the first time')
+})
+
+// ── the recordings: fetched at the first tap, played once they are ready, the recipe until then ──────────────────────────
+const FILES = { correct: '/s/correct.mp3', wrong: '/s/wrong.mp3', win: '/s/win.mp3', pop: '/s/pop.mp3' }
+const bytesOf = url => new TextEncoder().encode(url).buffer
+const heard = buffer => new TextDecoder().decode(buffer.bytes)
+function withFiles(ctx, extra = {}) {
+  const asked = []
+  const engine = engineWith(ctx, { samples: FILES, loadFile: url => { asked.push(url); return Promise.resolve(bytesOf(url)) }, ...extra })
+  return { engine, asked }
+}
+/** The sources that are playing a recording (the silent note iPhones want is a source too, without a recording). */
+const recordingSources = ctx => ctx.of('source').filter(n => n.buffer && n.buffer.bytes)
+
+test('the recordings are fetched at the first tap, once each, and never before', async () => {
+  const ctx = new FakeContext()
+  const { engine, asked } = withFiles(ctx)
+  assert.deepEqual(asked, [], 'nothing is fetched when the page loads')
+  engine.unlock()
+  assert.deepEqual(asked, Object.values(FILES), 'every file, in order, at the first tap')
+  await engine.settled()
+  assert.deepEqual([...engine.recordings].sort(), ['correct', 'pop', 'win', 'wrong'])
+  assert.equal(ctx.decodes.length, 4)
+  engine.unlock(); engine.play('correct'); engine.play('wrong')
+  await engine.settled()
+  assert.equal(asked.length, 4, 'and not again once they are here')
+
+  // a first sound with no tap before it fetches them too
+  const early = new FakeContext()
+  const { engine: e2, asked: a2 } = withFiles(early)
+  e2.play('correct')
+  assert.equal(a2.length, 4)
+
+  // nothing to fetch with, nothing to fetch, a sound maker that cannot decode, or a name that is not a sound: no request at all
+  const requests = []
+  const loader = url => { requests.push(url); return Promise.resolve(bytesOf(url)) }
+  engineWith(new FakeContext(), { samples: null, loadFile: loader }).unlock()
+  engineWith(new FakeContext(), { samples: FILES }).unlock()
+  const deaf = new FakeContext(); deaf.decodeAudioData = undefined
+  engineWith(deaf, { samples: FILES, loadFile: loader }).unlock()
+  engineWith(new FakeContext(), { samples: { nope: '/s/nope.mp3' }, loadFile: loader }).unlock()
+  assert.deepEqual(requests, [], 'no files, no loader, no decoder or no such sound: nothing is requested')
+})
+
+test('a sound plays from its recording once it has arrived: straight to the master level, at the level it was made, with no extra room', async () => {
+  const ctx = new FakeContext()
+  const { engine } = withFiles(ctx)
+  engine.unlock()
+  await engine.settled()
+  assert.equal(engine.play('correct'), true)
+  const master = ctx.of('gain')[0]
+  const [rec] = recordingSources(ctx)
+  assert.ok(rec, 'a recording was started')
+  assert.equal(heard(rec.buffer), FILES.correct, 'the right file')
+  assert.equal(ctx.of('osc').length, 0, 'no synthesised notes')
+  const bus = rec.outputs[0]
+  assert.equal(bus.kind, 'gain')
+  assert.equal(bus.gain.value, 1, 'the files are already balanced: no extra trim')
+  assert.deepEqual(bus.outputs, [master], 'dry: a recording has its own space, so no room is added on top')
+  const gap = rec.starts[0] - ctx.currentTime
+  assert.ok(gap > 0 && gap < 0.05, `starts ${gap.toFixed(3)} s from now, never in the past`)
+})
+
+test('until a recording has arrived the synthesised sound plays, and a sound with no recording always does', async () => {
+  const ctx = new FakeContext()
+  const { engine } = withFiles(ctx)
+  engine.unlock()
+  assert.equal(engine.play('correct'), true)
+  assert.equal(ctx.of('osc').length, 8, 'not here yet: the recipe, so a student never waits')
+  assert.equal(recordingSources(ctx).length, 0)
+  await engine.settled()
+  engine.play('correct')
+  assert.equal(ctx.of('osc').length, 8, 'now from the recording: no new notes')
+  assert.equal(recordingSources(ctx).length, 1)
+  engine.play('done')                                   // there is no file for this one
+  assert.ok(ctx.of('osc').length > 8, 'a sound with no recording plays its recipe')
+})
+
+test('a recording that cannot be fetched or decoded is harmless: the recipe plays, and it is tried again on a later tap, but not on every tap', async () => {
+  let clock = 1000
+  let fail = true
+  const asked = []
+  const ctx = new FakeContext()
+  const engine = engineWith(ctx, { now: () => clock, samples: { correct: FILES.correct }, loadFile: url => { asked.push(url); return fail ? Promise.reject(new Error('offline')) : Promise.resolve(bytesOf(url)) } })
+  engine.unlock()
+  await engine.settled()
+  assert.deepEqual(engine.recordings, [])
+  assert.equal(engine.play('correct'), true)
+  assert.equal(ctx.of('osc').length, 8, 'the recipe plays')
+  clock += 30000
+  engine.unlock(); engine.play('correct')
+  assert.equal(asked.length, 1, 'not tried again inside a minute')
+  clock += 31000
+  fail = false
+  engine.unlock()
+  assert.equal(asked.length, 2, 'tried again on a tap after a minute')
+  await engine.settled()
+  assert.deepEqual(engine.recordings, ['correct'])
+  engine.play('correct')
+  assert.equal(recordingSources(ctx).length, 1, 'and from then on it plays from the file')
+
+  for (const [label, options, loadFile] of [
+    ['a loader that throws', {}, () => { throw new Error('no fetch') }],
+    ['a file that will not decode', { decodeMode: 'fail' }, url => Promise.resolve(bytesOf(url))],
+    ['a file that decodes to nothing', { decodeMode: 'empty' }, url => Promise.resolve(bytesOf(url))],
+    ['no answer at all', {}, () => undefined],
+  ]) {
+    const c = new FakeContext(options)
+    const e = engineWith(c, { samples: { correct: FILES.correct }, loadFile })
+    e.unlock()
+    await e.settled()
+    assert.deepEqual(e.recordings, [], label)
+    assert.equal(e.play('correct'), true, label)
+    assert.equal(c.of('osc').length, 8, `${label}: the recipe plays`)
+  }
+})
+
+test('both ways a browser decodes work (older Safari only has the callback form)', async () => {
+  for (const decodeMode of ['promise', 'callback']) {
+    const ctx = new FakeContext({ decodeMode })
+    const { engine } = withFiles(ctx)
+    engine.unlock()
+    await engine.settled()
+    assert.equal(engine.recordings.length, 4, decodeMode)
+  }
+})
+
+test('with recordings a new sound still takes over its lane: the old one fades and its file is stopped, and other lanes keep playing', async () => {
+  const ctx = new FakeContext()
+  const { engine } = withFiles(ctx)
+  engine.unlock()
+  await engine.settled()
+  engine.play('correct'); engine.play('pop'); engine.play('win')
+  const [answer, pop, win] = recordingSources(ctx)
+  const faded = src => src.outputs[0].gain.events.some(e => e[0] === 'target' && e[1] === 0)
+  assert.ok(!faded(answer) && !faded(pop) && !faded(win))
+  engine.play('wrong')
+  assert.ok(faded(answer), 'the next answer fades the last one, so quick answers never smear')
+  assert.deepEqual(answer.stops, [ctx.currentTime + 0.3], 'and its file is stopped once it is silent')
+  assert.ok(!faded(pop) && !faded(win), 'the confetti pop and the fanfare are other lanes')
+  assert.equal(pop.stops.length, 0)
+
+  // a recipe and a recording share the lanes too
+  const mixed = new FakeContext()
+  const { engine: m } = withFiles(mixed)
+  m.unlock()
+  await m.settled()
+  m.play('done')                                        // fanfare lane, from its recipe (it has no file)
+  const master = mixed.of('gain')[0]
+  const recipeBus = mixed.of('gain').filter(g => g.outputs.includes(master))[0]
+  m.play('win')                                         // fanfare lane, from its recording
+  assert.ok(recipeBus.gain.events.some(e => e[0] === 'target' && e[1] === 0), 'a recording takes over from a recipe')
+  const [rec] = recordingSources(mixed)
+  m.play('done')
+  assert.ok(rec.outputs[0].gain.events.some(e => e[0] === 'target' && e[1] === 0), 'and a recipe takes over from a recording')
+  assert.equal(rec.stops.length, 1)
+})
+
+test('a recording that will not start is replaced by the recipe, and the page never notices', async () => {
+  const ctx = new FakeContext()
+  const { engine } = withFiles(ctx)
+  engine.unlock()
+  await engine.settled()
+  ctx.createBufferSource = () => { throw new Error('no') }
+  assert.equal(engine.play('correct'), true)
+  assert.equal(ctx.of('osc').length, 8, 'the recipe took over')
+})
+
+test('the sound maker stays awake for a recording\'s length and twenty seconds more, and a recording that wakes a sleeping one starts a moment later, as a recipe does', async () => {
+  const timers = []
+  const ctx = new FakeContext()
+  const { engine } = withFiles(ctx, { setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length }, clearTimer: () => {} })
+  engine.unlock()
+  await engine.settled()
+  engine.play('win')
+  assert.equal(timers.at(-1).ms, (0.5 + 20) * 1000, 'the pretend file is half a second long')
+
+  ctx.state = 'suspended'
+  assert.equal(engine.play('correct'), false, 'asleep: not right away')
+  await Promise.resolve(); await Promise.resolve()
+  const rec = recordingSources(ctx).at(-1)
+  assert.equal(heard(rec.buffer), FILES.correct, 'it plays from the recording once awake')
+  const gap = rec.starts[0] - ctx.currentTime
+  assert.ok(gap > 0.05 && gap < 0.15, `a speaker that has just started gets ${gap.toFixed(3)} s before the first note`)
+})
+
+test('fetchSample gives the bytes of a file, and refuses anything else', async () => {
+  const bytes = new ArrayBuffer(8)
+  assert.equal(await fetchSample('/x.mp3', async url => ({ ok: true, status: 200, arrayBuffer: async () => bytes })), bytes)
+  await assert.rejects(fetchSample('/x.mp3', async () => ({ ok: false, status: 404 })), /not available \(404\)/)
+  await assert.rejects(fetchSample('/x.mp3', async () => { throw new Error('offline') }), /offline/)
+  await assert.rejects(fetchSample('/x.mp3', null), /no fetch/)
+})
+
+// ── the files, and where they came from ──────────────────────────────────────────────────────────────────────────────
+const NINE = ['achievement', 'complete', 'correct', 'done', 'goal', 'levelUp', 'pop', 'win', 'wrong']
+const filesDir = new URL('src/lib/sound/files/', root)
+
+/** Reads the frames of an mp3 (MPEG audio layer III): how many, what rate, mono or not, how long. Enough to tell a real, whole mp3 from a renamed file. */
+function mp3Info(bytes) {
+  const bitrates = { 1: [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], 2: [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160] }
+  const rates = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] }
+  let i = 0, frames = 0, samples = 0, rate = 0, mono = null, gaps = 0
+  if (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) i = 10 + (((bytes[6] & 0x7f) << 21) | ((bytes[7] & 0x7f) << 14) | ((bytes[8] & 0x7f) << 7) | (bytes[9] & 0x7f))
+  while (i + 4 <= bytes.length) {
+    const version = (bytes[i + 1] >> 3) & 3, layer = (bytes[i + 1] >> 1) & 3
+    const bitrate = bytes[i + 2] >> 4, srIndex = (bytes[i + 2] >> 2) & 3, pad = (bytes[i + 2] >> 1) & 1
+    if (bytes[i] !== 0xff || (bytes[i + 1] & 0xe0) !== 0xe0 || version === 1 || layer !== 1 || bitrate === 0 || bitrate === 15 || srIndex === 3) { i++; gaps++; continue }
+    const mpeg1 = version === 3
+    const sampleRate = rates[version][srIndex]
+    if (!frames) { rate = sampleRate; mono = ((bytes[i + 3] >> 6) & 3) === 3 }
+    frames++; samples += mpeg1 ? 1152 : 576
+    i += Math.floor((mpeg1 ? 144 : 72) * bitrates[mpeg1 ? 1 : 2][bitrate] * 1000 / sampleRate) + pad
+  }
+  return { frames, rate, mono, seconds: samples / rate, gaps }
+}
+
+test('the sounds, the recordings and the files in the folder are the same nine', () => {
+  assert.deepEqual([...SOUND_NAMES].sort(), NINE)
+  assert.deepEqual(Object.keys(SOUND_FILES).sort(), NINE, 'src/lib/sound/sources.js has an entry for each sound')
+  assert.deepEqual(Object.keys(SAMPLE_URLS).sort(), NINE, 'src/lib/sound/samples.js has an address for each sound')
+  const onDisk = readdirSync(filesDir).sort()
+  assert.deepEqual(onDisk, NINE.map(n => SOUND_FILES[n].file).sort(), 'the folder holds exactly the files that sources.js lists: no stray file ships, none is missing')
+  for (const n of NINE) {
+    assert.equal(SOUND_FILES[n].file, `${n}.mp3`)
+    assert.ok(SAMPLE_URLS[n].endsWith(`/files/${n}.mp3`), `${n}: ${SAMPLE_URLS[n]}`)
+    assert.ok(existsSync(fileURLToPath(SAMPLE_URLS[n])), `${n}: the address points at a file that exists`)
+  }
+  // The build only finds a file written this way, so a clever rewrite (a loop, a template) would silently ship none of them.
+  const text = read('src/lib/sound/samples.js')
+  for (const n of NINE) assert.ok(text.includes(`new URL('./files/${n}.mp3', import.meta.url).href`), `${n}: written as new URL('./files/${n}.mp3', import.meta.url)`)
+  // Small files would otherwise be written into the script as text, and the page would carry them whether or not the sound is ever on.
+  assert.match(read('vite.config.js'), /assetsInlineLimit:[^\n]*\.mp3/, 'the build keeps the mp3 files as files')
+  assert.ok(read('src/lib/feedback.js').includes('samples: SAMPLE_URLS'), 'the player is given the files')
+})
+
+test('every file is a whole, small, mono mp3 of about the length sources.js says, with no tags', () => {
+  let total = 0
+  for (const n of NINE) {
+    const bytes = readFileSync(new URL(SOUND_FILES[n].file, filesDir))
+    total += bytes.length
+    const info = mp3Info(bytes)
+    assert.ok(info.frames > 8, `${n}: ${info.frames} frames`)
+    assert.equal(info.gaps, 0, `${n}: bytes that are not part of any frame, so it is not a clean mp3`)
+    assert.equal(info.mono, true, `${n}: mono (a phone has one small speaker; a second channel is only weight)`)
+    assert.equal(info.rate, 44100, `${n}`)
+    assert.ok(bytes.length <= 20000, `${n}: ${bytes.length} bytes is more than a sound needs`)
+    const kept = SOUND_FILES[n].length
+    assert.ok(info.seconds >= kept - 0.05 && info.seconds <= kept + 0.12, `${n}: ${info.seconds.toFixed(2)} s, but sources.js says it keeps ${kept} s: run scripts/make-sounds.mjs again`)
+    assert.ok(kept <= 2.3, `${n} is ${kept} s long`)
+    if (SOUNDS[n].lane === 'answer') assert.ok(kept <= 0.85, `${n} is ${kept} s: answers must be quick, a learner may answer every few seconds`)
+    assert.ok(!(bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33), `${n}: carries an ID3 tag (names and other details: take them out)`)
+    assert.notEqual(String.fromCharCode(...bytes.subarray(bytes.length - 128, bytes.length - 125)), 'TAG', `${n}: carries an ID3v1 tag`)
+  }
+  assert.ok(total <= 120000, `all nine are ${total} bytes: they download at the first tap, on a phone's data`)
+})
+
+test('every recording is public domain, its source is written down, and the loudness targets are the recipes\' targets', () => {
+  assert.equal(SOUND_LICENCE, 'CC0 1.0')
+  const folders = new Set()
+  for (const [id, pack] of Object.entries(SOUND_PACKS)) {
+    assert.ok(pack.name && pack.author, `${id}: who made it`)
+    assert.match(pack.page, /^https:\/\/opengameart\.org\/content\/[a-z0-9-]+$/, `${id}: the page where the licence is shown`)
+    assert.match(pack.download, /^https:\/\/opengameart\.org\/sites\/default\/files\/[^\s]+\.(zip|7z|wav|ogg|mp3)$/, `${id}: where it was downloaded`)
+    assert.match(pack.folder, /^[a-z0-9-]+$/, `${id}: folder`)
+    assert.ok(!folders.has(pack.folder), `${id}: two packs in one folder`)
+    folders.add(pack.folder)
+    assert.ok(Object.values(SOUND_FILES).some(f => f.pack === id), `${id} is credited but no sound uses it`)
+  }
+  for (const n of NINE) {
+    const f = SOUND_FILES[n]
+    assert.ok(f.pack in SOUND_PACKS, `${n}: pack`)
+    assert.ok(f.original && !f.original.startsWith('/') && !f.original.includes('..'), `${n}: the original file inside its pack`)
+    assert.ok(f.start >= 0 && f.length >= 0.2 && f.length <= 2.3, `${n}: cut`)
+    assert.ok(f.fadeIn > 0 && f.fadeIn <= 0.01, `${n}: a short fade in, so the cut does not click`)
+    assert.ok(f.fadeOut >= 0.05 && f.fadeOut < f.length, `${n}: a fade out, so the cut does not click`)
+    if (f.highpass) assert.ok(f.highpass >= 100 && f.highpass <= 1000, `${n}: highpass`)
+    assert.equal(f.lufs, LOUDNESS_TARGET[n], `${n}: the recording and the recipe are balanced to the same loudness`)
+  }
+  assert.deepEqual(soundCredits().map(c => c.author).sort(), ['MouseBYTE', 'SIEMPRERETORNA', 'Snabisch', 'megaboots', 'shoopi'])
+})
+
+test('the people who made the recordings are thanked in the guide and on the exam disclaimer page', () => {
+  const guide = read('docs/GAME.md')
+  const disclaimer = read('src/components/trust/Disclaimer.jsx')
+  for (const c of soundCredits()) {
+    assert.ok(guide.includes(c.author), `docs/GAME.md names ${c.author}`)
+    assert.ok(disclaimer.includes(c.author) && disclaimer.includes(c.page), `the exam disclaimer names ${c.author} and links to ${c.page}`)
+  }
+  assert.ok(disclaimer.includes('public domain (CC0)'))
+})
+
+const hasFfmpeg = spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' }).status === 0
+test('each file is as loud as its target when heard, and no peak reaches the limiter (needs ffmpeg)', { skip: hasFfmpeg ? false : 'ffmpeg is not installed' }, () => {
+  // The same measurement scripts/make-sounds.mjs makes: the file's sound in the left and right speaker (the browser plays a mono sound on both),
+  // integrated loudness with silence left out, then the master level taken off.
+  const kneeDb = 20 * Math.log10(0.6 / MASTER_GAIN)
+  for (const n of NINE) {
+    const file = fileURLToPath(new URL(SOUND_FILES[n].file, filesDir))
+    const run = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', '-i', file, '-af', 'pan=stereo|c0=c0|c1=c0,apad=whole_dur=1.5,ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' })
+    const last = re => { const all = [...run.stderr.matchAll(re)]; return all.length ? parseFloat(all[all.length - 1][1]) : NaN }
+    const lufs = last(/^\s+I:\s+(-?[\d.]+) LUFS/gm) + MASTER_DB
+    const peak = last(/^\s+Peak:\s+(-?[\d.]+) dBFS/gm)
+    assert.ok(Math.abs(lufs - SOUND_FILES[n].lufs) <= 0.8, `${n} is ${lufs.toFixed(1)} LUFS, its target is ${SOUND_FILES[n].lufs}: run scripts/make-sounds.mjs again`)
+    assert.ok(peak <= kneeDb, `${n} peaks at ${peak} dBFS, above where the player's limiter starts (${kneeDb.toFixed(2)})`)
+  }
 })
 
 // ── the choice, kept on the device ───────────────────────────────────────────────────────────────────────────────────

@@ -1,12 +1,18 @@
-// Plays the sounds in src/lib/sound/recipes.js with Web Audio (the browser's own sound maker). Nothing here touches the page, so the
-// rules can be tested with a pretend sound maker, and the same scheduling is used to render the sounds for checking.
+// Plays the sounds with Web Audio (the browser's own sound maker). Nothing here touches the page, so the rules can be tested with a pretend
+// sound maker, and the same scheduling is used to render the sounds for checking.
+//
+// A sound is a recording (the mp3 files in src/lib/sound/files/, see src/lib/sound/sources.js) when its file has been fetched and decoded,
+// and the synthesised version in src/lib/sound/recipes.js until then, and wherever a file cannot be had (offline on the very first visit, a
+// browser that cannot decode it). So there is always a sound, and a student never waits for one.
 //
 // What it takes care of:
 //  - The sound maker is only created when it is first wanted, and woken by a tap: browsers keep sound quiet until the person has
-//    touched the page, and iPhones until a tap or a key press wakes it.
+//    touched the page, and iPhones until a tap or a key press wakes it. The files are fetched at that same first tap and not before, so
+//    nobody who keeps the sounds off downloads them.
 //  - Every sound goes through one master level and a soft limiter that does nothing at normal levels and rounds off a pile-up of
 //    sounds instead of crackling. There is no compressor: on short sounds it pumps and adds a rough edge.
-//  - A little room (a short, dark reverb made in code) is added to every sound. It is what makes a plain synthesised note sound finished.
+//  - A little room (a short, dark reverb made in code) is added to every synthesised sound. It is what makes a plain synthesised note
+//    sound finished. A recording already has its own space, so it goes through dry.
 //  - It stays awake for a while after the last sound, so a run of answers in a lesson is not each started from sleep (starting the
 //    speaker up is when clicks and clipped first notes happen), and goes to sleep after that, because an awake sound maker keeps a
 //    phone's speaker (and a Bluetooth speaker) switched on for nothing.
@@ -22,6 +28,7 @@ const MAX_HZ = 7000                  // no squeal: partials above this are left 
 export const ROOM_SECONDS = 0.6      // how long the room rings
 export const ROOM_SEND = 0.45        // how much of each sound is sent to the room
 const KNEE = 0.6                     // the limiter does nothing below this level
+const RETRY_MS = 60000               // a sound file that could not be fetched is tried again on a tap after this long, not on every tap
 
 /** The curve of the soft limiter: exactly straight up to KNEE, then it bends towards 1 and never goes past it. */
 export function limiterCurve(points = 2049) {
@@ -126,17 +133,31 @@ export function scheduleRecipe(ctx, out, recipe, when) {
   }
 }
 
+/** Turn the bytes of a sound file into a buffer the sound maker can play. Older Safari wants callbacks, newer browsers return a promise: both work. */
+function decode(ctx, data) {
+  return new Promise((resolve, reject) => {
+    const p = ctx.decodeAudioData(data, resolve, reject)
+    if (p && typeof p.then === 'function') p.then(resolve, reject)
+  })
+}
+
 /**
  * The player. `getContextClass()` gives the browser's AudioContext (or null where there is none: the server, an old browser).
+ * `samples` says where each sound's file is ({ correct: '/assets/correct-1a2b.mp3', ... }) and `loadFile(url)` fetches one as bytes (a promise);
+ * leave them out and every sound is the synthesised one.
  * play(name) returns true when the sound was started, false when it was not (no sound maker, not awake yet, unknown name).
  * It never throws: a sound is a nicety, and the page must not break because the speaker did.
  */
-export function createEngine({ getContextClass, setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id), now = () => Date.now() } = {}) {
+export function createEngine({ getContextClass, setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id), now = () => Date.now(), samples = null, loadFile = null } = {}) {
   let ctx = null
   let master = null
   let idle = null
   let fresh = false                     // made a moment ago and not yet given the silent note
   const lanes = {}
+  const buffers = {}                    // the decoded files, by sound name
+  const loading = {}                    // names being fetched right now
+  const failedAt = {}                   // when a name last failed to load
+  let jobs = []
 
   function ensure() {
     if (ctx) return ctx
@@ -149,6 +170,26 @@ export function createEngine({ getContextClass, setTimer = (fn, ms) => setTimeou
     try { master = buildChain(ctx) } catch { ctx = null; master = null; return null }
     fresh = true
     return ctx
+  }
+
+  /**
+   * Fetch and decode every sound file that is not here yet. Called from the first tap (and from any later one: a file that failed is tried
+   * again then, but not more than once a minute). Until a file is decoded its sound plays from the recipe, so nothing waits for this.
+   */
+  function loadFiles(c) {
+    if (!samples || typeof loadFile !== 'function' || typeof c.decodeAudioData !== 'function') return
+    for (const name of Object.keys(samples)) {
+      if (!SOUNDS[name] || buffers[name] || loading[name]) continue
+      if (failedAt[name] !== undefined && now() - failedAt[name] < RETRY_MS) continue
+      loading[name] = true
+      let job
+      try { job = Promise.resolve(loadFile(samples[name])).then(data => decode(c, data)) } catch (e) { job = Promise.reject(e) }
+      job = job.then(
+        buffer => { if (buffer && buffer.duration > 0) { buffers[name] = buffer; delete failedAt[name] } else failedAt[name] = now() },
+        () => { failedAt[name] = now() },
+      ).then(() => { loading[name] = false })
+      jobs.push(job)
+    }
   }
 
   /** iPhones want something played inside a tap before they will play anything later: one silent sample, the first time only. */
@@ -172,18 +213,49 @@ export function createEngine({ getContextClass, setTimer = (fn, ms) => setTimeou
     } catch { return null }
   }
 
-  function start(c, recipe, late = false) {
+  /** A new sound in a lane takes over: the old one fades out in a few hundredths of a second, and its recording (if it is one) is stopped after that. */
+  function takeOver(lane, bus, source, t) {
+    const before = lanes[lane]
+    if (before) {
+      try { before.bus.gain.cancelScheduledValues(t); before.bus.gain.setTargetAtTime(0, t, 0.015) } catch { /* it has already ended */ }
+      try { if (before.source) before.source.stop(t + 0.3) } catch { /* it has already ended */ }
+    }
+    lanes[lane] = { bus, source }
+  }
+
+  // A speaker that has only just started needs a moment before the first note is clean, so a sound that had to wait for it waits a little more.
+  const startAt = (t, late) => t + START_DELAY + (late ? 0.04 : 0)
+
+  function startRecipe(c, recipe, late) {
     const t = c.currentTime
     const bus = c.createGain()
     connectBus(bus, master, recipe)
-    const before = lanes[recipe.lane]
-    if (before) {                       // a new sound in the same lane takes over: the old one fades out in a few hundredths of a second
-      try { before.gain.cancelScheduledValues(t); before.gain.setTargetAtTime(0, t, 0.015) } catch { /* it has already ended */ }
-    }
-    lanes[recipe.lane] = bus
-    // A speaker that has only just started needs a moment before the first note is clean, so a sound that had to wait for it waits a little more.
-    scheduleRecipe(c, bus, recipe, t + START_DELAY + (late ? 0.04 : 0))
+    takeOver(recipe.lane, bus, null, t)
+    scheduleRecipe(c, bus, recipe, startAt(t, late))
     sleepSoon(c, recipeLength(recipe) + ROOM_SECONDS + IDLE_SECONDS)
+  }
+
+  /** A recording: straight to the master level, at the level it was made to be (the files are already balanced), with no extra room. */
+  function startFile(c, recipe, buffer, late) {
+    const t = c.currentTime
+    const bus = c.createGain()
+    bus.gain.value = 1
+    bus.connect(master)
+    const source = c.createBufferSource()
+    source.buffer = buffer
+    source.connect(bus)
+    takeOver(recipe.lane, bus, source, t)
+    source.start(startAt(t, late))
+    sleepSoon(c, buffer.duration + IDLE_SECONDS)
+  }
+
+  function start(c, name, late = false) {
+    const recipe = SOUNDS[name]
+    const buffer = buffers[name]
+    if (buffer) {
+      try { startFile(c, recipe, buffer, late); return } catch { /* a recording that will not play: the recipe does */ }
+    }
+    startRecipe(c, recipe, late)
   }
 
   return {
@@ -193,23 +265,28 @@ export function createEngine({ getContextClass, setTimer = (fn, ms) => setTimeou
       if (!c) return false
       if (c.state !== 'running') wake(c)
       prime(c)
+      loadFiles(c)
       sleepSoon(c, IDLE_SECONDS)        // every sound is shorter than this, so a tap in the middle of one never cuts it off
       return true
     },
     play(name) {
       try {
-        const recipe = SOUNDS[name]
-        if (!recipe) return false
+        if (!SOUNDS[name]) return false
         const c = ensure()
         if (!c) return false
         prime(c)
-        if (c.state === 'running') { start(c, recipe); return true }
+        loadFiles(c)
+        if (c.state === 'running') { start(c, name); return true }
         const asked = now()             // asleep: wake it, and play only if it is up in time
         const p = wake(c)
-        if (p && typeof p.then === 'function') p.then(() => { if (c.state === 'running' && now() - asked < LATE_MS) start(c, recipe, true) }, () => {})
+        if (p && typeof p.then === 'function') p.then(() => { if (c.state === 'running' && now() - asked < LATE_MS) start(c, name, true) }, () => {})
         return false
       } catch { return false }
     },
     get running() { return !!ctx && ctx.state === 'running' },
+    /** The sounds whose recording has arrived, so they play from it and not from the recipe (for the checks). */
+    get recordings() { return Object.keys(buffers) },
+    /** Resolves when every file that has been started loading has either arrived or failed (for the checks; the app never waits for it). */
+    settled() { const all = jobs; jobs = []; return Promise.all(all).then(() => undefined) },
   }
 }
