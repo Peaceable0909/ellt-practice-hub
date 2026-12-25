@@ -220,6 +220,24 @@ test('every picture carries only its pixels: no name, account id, camera or edit
   assert.ok(!/xmpmeta|xpacket|Exif\0\0/.test(og), 'og-image.jpg has hidden details')
 })
 
+test('favicon.ico holds the 16, 32 and 48 pixel pictures (as PNG) and the page links the current ones', () => {
+  const ico = bytes('public/favicon.ico')
+  assert.deepEqual([ico.readUInt16LE(0), ico.readUInt16LE(2), ico.readUInt16LE(4)], [0, 1, 3], 'an icon file with three pictures')
+  const sizes = []
+  for (let i = 0; i < 3; i++) {
+    const entry = 6 + i * 16
+    const w = ico[entry] || 256
+    sizes.push(w)
+    const len = ico.readUInt32LE(entry + 8), at = ico.readUInt32LE(entry + 12)
+    const frame = ico.subarray(at, at + len)
+    assert.equal(frame.subarray(1, 4).toString('latin1'), 'PNG', `the ${w} px picture is a PNG`)
+    for (const bad of HIDDEN) assert.ok(!frame.toString('latin1').includes(bad), `the ${w} px picture has a hidden "${bad}" block`)
+  }
+  assert.deepEqual(sizes, [16, 32, 48])
+  const html = readFileSync('index.html', 'utf8')
+  for (const f of ['favicon.ico', 'favicon-32.png', 'favicon-16.png']) assert.ok(html.includes(`/${f}?v=2`), `${f} is linked with a new version number so browsers fetch the new picture`)
+})
+
 test('the store icon is the site\'s 512 icon, 512 by 512, and small enough', () => {
   const info = png(`${L}/images/icon.png`)
   assert.deepEqual([info.width, info.height], [512, 512])
