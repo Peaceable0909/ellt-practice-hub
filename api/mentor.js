@@ -29,7 +29,7 @@ import { sendMail, PROBLEM_TEXT } from '../src/lib/mailer.js'
 import { mentorMessage, sampleReminder } from '../src/lib/email/templates.js'
 import { sampleWelcome, sampleComeBack, sampleWeekly } from '../src/lib/email/lifecycleTemplates.js'
 import { unsubscribeUrl } from '../src/lib/email/unsubscribe.js'
-import { siteOrigin, cleanOrigin, displayName, firstName } from '../src/lib/email/brand.js'
+import { siteOrigin, cleanOrigin, firstName } from '../src/lib/email/brand.js'
 import { mentorEmails as listedMentors, isMentorUser } from '../src/lib/mentorList.js'
 import { paymentConfig } from '../src/lib/payments/config.js'
 import { giftUnlock, revokeGift } from '../src/lib/payments/grant.js'
@@ -200,8 +200,8 @@ async function whoami(e, who) {
     ok: true,
     mentor: true,
     name: who.name || who.email.split('@')[0],
-    signName: displayName(who.name),   // what emails are signed with (empty: "Your mentor"), so the preview matches
-    replyTo: replyAddress(who),
+    signName: '',                      // emails are signed by the team, never by the mentor
+    replyTo: replyAddress() || '',
     email: who.email,
     mode: e.service ? 'full' : 'limited',
     canNote: !!e.service,
@@ -395,10 +395,10 @@ async function unlock(e, who, body) {
 
 const validEmail = v => typeof v === 'string' && v.length <= 254 && /^[^\s@<>"',;:\\()]+@[^\s@<>"',;:\\()]+\.[^\s@<>"',;:\\()]+$/.test(v)
 
-// How the email appears in the student's inbox: "Coach Ada via ELLTPulse", and replies go to the mentor
-// (or to EMAIL_REPLY_TO when you want one shared address).
-const senderName = who => { const n = displayName(who.name); return n ? `${n} via ELLTPulse` : 'ELLTPulse' }
-const replyAddress = who => (validEmail((process.env.EMAIL_REPLY_TO || '').trim()) ? process.env.EMAIL_REPLY_TO.trim() : who.email)
+// A message from a mentor never carries the mentor's name or address: it comes from "ELLTPulse", is signed by the
+// team, and replies go to EMAIL_REPLY_TO when that is set (otherwise to the inbox of the sending Gmail account).
+const senderName = () => 'ELLTPulse'
+const replyAddress = () => (validEmail((process.env.EMAIL_REPLY_TO || '').trim()) ? process.env.EMAIL_REPLY_TO.trim() : undefined)
 
 const usedToday = (who, today) => (sent.get(who.id)?.day === today ? sent.get(who.id).count : 0)
 const mailNotice = out => (out.problem ? { problem: out.problem, problemMessage: PROBLEM_TEXT[out.problem] } : {})
@@ -430,9 +430,9 @@ async function broadcast(e, who, body, req) {
   }
 
   const origin = siteOrigin(process.env, req.url)
-  const from = senderName(who), replyTo = replyAddress(who), mentorName = displayName(who.name)
+  const from = senderName(), replyTo = replyAddress()
   const messages = people.map(p => {
-    const m = mentorMessage({ subject, message, name: p.name, mentorName, origin })
+    const m = mentorMessage({ subject, message, name: p.name, origin })
     return { to: p.email, subject: m.subject, html: m.html, text: m.text, name: from, replyTo }
   })
   const out = await sendMail({ url: e.gas, secret: e.gasSecret, messages })
@@ -450,7 +450,7 @@ async function testEmail(e, who, body, req) {
 
   const origin = siteOrigin(process.env, req.url)
   const me = firstName(who.name)
-  let mail, from = senderName(who), replyTo = replyAddress(who)
+  let mail, from = senderName(), replyTo = replyAddress()
   if (SAMPLE_KINDS.includes(body.kind)) {
     // The automatic emails come from "ELLTPulse" and replies go only to EMAIL_REPLY_TO, exactly as students get them.
     from = 'ELLTPulse'
@@ -467,7 +467,7 @@ async function testEmail(e, who, body, req) {
     const subject = typeof body.subject === 'string' ? body.subject.trim().slice(0, 120) : ''
     const message = typeof body.message === 'string' ? body.message.trim().slice(0, 3000) : ''
     if (!subject || !message) return fail(400, 'bad_request', 'Write a subject and a message first.')
-    mail = mentorMessage({ subject, message, name: me, mentorName: displayName(who.name), origin, test: true })
+    mail = mentorMessage({ subject, message, name: me, origin, test: true })
   }
   const out = await sendMail({
     url: e.gas, secret: e.gasSecret,

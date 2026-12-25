@@ -75,7 +75,7 @@ test('plain text becomes paragraphs and links, with everything else escaped', ()
 // ── a message from a mentor ──────────────────────────────────────────────────
 
 test('a mentor message escapes everything a person typed', () => {
-  const m = mentorMessage({ subject: 'Hi <script>alert(1)</script> "x"', message: 'Hello {NAME}, <img src=x onerror=alert(1)> & more', name: 'Kofi <b>Mensah</b>', mentorName: 'Ada <i>', origin: ORIGIN })
+  const m = mentorMessage({ subject: 'Hi <script>alert(1)</script> "x"', message: 'Hello {NAME}, <img src=x onerror=alert(1)> & more', name: 'Kofi <b>Mensah</b>', origin: ORIGIN })
   for (const bad of ['<script', '<img src=x', '<b>Mensah', '<i>']) assert.ok(!m.html.includes(bad), `html contains ${bad}`)
   assert.ok(m.html.includes('Hello Kofi,'), 'only the first name is used, as plain text')
   assert.ok(m.html.includes('&lt;img src=x onerror=alert(1)&gt; &amp; more'))
@@ -91,14 +91,13 @@ test('{name} is replaced in any letter case, and an unknown name reads "there"',
 
 test('a mentor message has a plain-text version, a signature, a button and a logo', () => {
   const m = mentorMessage({ subject: 'Well done', message: 'Great week.\n\nSee https://x.test/y', name: 'Amina', mentorName: 'Coach Ada', origin: ORIGIN })
-  assert.match(m.text, /^Well done\n\nGreat week\.\n\nSee https:\/\/x\.test\/y\n\nCoach Ada, your mentor on ELLTPulse/)
+  assert.match(m.text, /^Well done\n\nGreat week\.\n\nSee https:\/\/x\.test\/y\n\nThe ELLTPulse team/)
+  assert.ok(!/Coach|Ada/.test(m.html + m.text), 'a mentor name passed in is ignored: the team signs every message')
   assert.ok(m.text.includes(`Open ELLTPulse: ${ORIGIN}/today`))
   assert.ok(!/<[a-z]/i.test(m.text), 'the text version has no HTML')
   assert.ok(m.html.includes(`href="${ORIGIN}/today"`) && m.html.includes('Open ELLTPulse'))
   assert.ok(m.html.includes(`src="${ORIGIN}/brand/mascot-email.png"`))
-  assert.ok(m.html.includes('>C</div>'), 'the signature shows the mentor\'s initial')
-  const anon = mentorMessage({ subject: 's', message: 'm', name: 'A', origin: ORIGIN })
-  assert.ok(anon.html.includes('Your mentor on ELLTPulse') && anon.text.includes('\nYour mentor on ELLTPulse\n'), 'no awkward "Your mentor, your mentor"')
+  assert.ok(m.html.includes('>E</div>') && m.html.includes('The ELLTPulse team'), 'the signature is the team\'s')
 })
 
 test('without a site address there is no button or logo image, and nothing breaks', () => {
@@ -198,7 +197,7 @@ test('the sample reminder is clearly a sample', () => {
 
 test('every email is built the way mail apps need', () => {
   const all = [
-    mentorMessage({ subject: 'Hi', message: 'Hello', name: 'A', mentorName: 'B', origin: ORIGIN }).html,
+    mentorMessage({ subject: 'Hi', message: 'Hello', name: 'A', origin: ORIGIN }).html,
     rem().html, sampleReminder({ origin: ORIGIN }).html,
   ]
   for (const html of all) {

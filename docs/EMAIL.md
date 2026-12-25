@@ -4,7 +4,7 @@
 
 | Email | Sent by | Notes |
 | --- | --- | --- |
-| Messages from a mentor (Mentor → Email, or the email button on a student) | Your Google Apps Script, from a Gmail account | Shown as "Coach Ada via ELLTPulse". Replies go to the mentor. |
+| Messages from a mentor (Mentor → Email, or the email button on a student) | Your Google Apps Script, from a Gmail account | Shown as "ELLTPulse" and signed "The ELLTPulse team": the mentor's name and address never appear. Replies go to `EMAIL_REPLY_TO` if set, otherwise to the sending Gmail inbox. |
 | Daily study reminders | The same script, started every morning at 06:00 UTC | Shows today's real sessions and times from the student's plan, and their real practice streak. |
 | Welcome | The same script, the moment a new student opens the app | Once per student. See "Automatic emails to students" below. |
 | Come-back notes | The same script, every morning right after the reminders | After 3, 7 and 14 days without practice. Never more than three. |
@@ -75,7 +75,7 @@ To change the secret later, run `rotateSecret` in the script and update `APPS_SC
 
 - **A different Gmail account:** repeat section 1 from that account and update `APPS_SCRIPT_URL` and `APPS_SCRIPT_SECRET`.
 - **The name students see for reminders:** in the script open **Project Settings → Script properties → Add** `SENDER_NAME` (for example `ELLTPulse Team`).
-- **Where replies go:** mentor messages reply to the mentor who wrote them. Set `EMAIL_REPLY_TO` to send every reply to one shared address instead. Reminders have no reply address unless you set it.
+- **Where replies go:** mentor messages never show the mentor's name or address. Replies go to the sending Gmail inbox, or to one shared address if you set `EMAIL_REPLY_TO`. Reminders have no reply address unless you set it.
 - **Sending from your own domain** (`hello@yourdomain.com`) is not possible with this script: Google sends as the account that owns it. It needs a Google Workspace account on your domain (paid) or an email service. A cheap middle way is below.
 
 ## 3. Limits to know

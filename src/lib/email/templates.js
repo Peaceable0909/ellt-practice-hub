@@ -36,11 +36,9 @@ const joinNice = a => (a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')
  * A mentor writing to a student. `message` may contain {name}, which becomes the student's first name.
  * With test: true the email is marked as a test, so nobody mistakes it for the real thing.
  */
-export function mentorMessage({ subject, message, name, mentorName = '', origin = '', test = false }) {
+export function mentorMessage({ subject, message, name, origin = '', test = false }) {
   const first = firstName(name)
   const text = String(message || '').replace(/\{name\}/gi, first).trim()
-  const signer = String(mentorName || '').trim()
-  const initial = (signer.match(/\p{L}/u) || ['M'])[0].toUpperCase()
   const link = origin ? `${origin}/today` : ''
   const preheader = text.replace(/\s+/g, ' ').slice(0, 110)
 
@@ -52,19 +50,19 @@ ${textToHtml(text)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;"><tr>
 <td style="border-top:1px solid ${BRAND.line};padding-top:18px;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-<td width="52" valign="middle" style="width:52px;"><div style="width:42px;height:42px;border-radius:21px;background:${BRAND.greenSoft};color:${BRAND.greenText};font-family:${FONT};font-size:18px;line-height:42px;font-weight:800;text-align:center;">${esc(initial)}</div></td>
-<td valign="middle"><div style="font-family:${FONT};font-size:15px;line-height:20px;font-weight:800;color:${BRAND.navy};">${esc(signer || 'Your mentor')}</div>
-<div style="font-family:${FONT};font-size:13px;line-height:18px;color:${BRAND.muted};">Your mentor on ELLTPulse</div></td>
+<td width="52" valign="middle" style="width:52px;"><div style="width:42px;height:42px;border-radius:21px;background:${BRAND.greenSoft};color:${BRAND.greenText};font-family:${FONT};font-size:18px;line-height:42px;font-weight:800;text-align:center;">E</div></td>
+<td valign="middle"><div style="font-family:${FONT};font-size:15px;line-height:20px;font-weight:800;color:${BRAND.navy};">The ELLTPulse team</div>
+<div style="font-family:${FONT};font-size:13px;line-height:18px;color:${BRAND.muted};">Your mentors on ELLTPulse</div></td>
 </tr></table>
 </td></tr></table>
 ${link ? `<div style="margin-top:22px;">${button(link, 'Open ELLTPulse')}</div>` : ''}`
 
-  const footer = `You are getting this because you have an ELLTPulse account.<br>Just reply to this email to answer your mentor.`
+  const footer = `You are getting this because you have an ELLTPulse account.<br>Just reply to this email to answer us.`
   const subj = String(subject || '').trim()
   return {
     subject: test ? `[Test] ${subj}` : subj,
-    html: layout({ title: subj, preheader, label: 'From your mentor', top, body, footer, origin }),
-    text: [`${subj}`, '', text, '', (signer ? `${signer}, your mentor on ELLTPulse` : 'Your mentor on ELLTPulse'), link ? `\nOpen ELLTPulse: ${link}` : '', '', 'You are getting this because you have an ELLTPulse account. Just reply to this email to answer your mentor.'].join('\n'),
+    html: layout({ title: subj, preheader, label: 'From ELLTPulse', top, body, footer, origin }),
+    text: [`${subj}`, '', text, '', 'The ELLTPulse team', link ? `\nOpen ELLTPulse: ${link}` : '', '', 'You are getting this because you have an ELLTPulse account. Just reply to this email to answer us.'].join('\n'),
   }
 }
 
