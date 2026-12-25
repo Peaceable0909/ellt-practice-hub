@@ -27,7 +27,7 @@ function allEmails() {
   const out = [
     ['sample reminder', sampleReminder({ name: 'Amina', origin: ORIGIN })],
     ['sample reminder, no site address', sampleReminder({ name: 'Amina' })],
-    ['mentor message', mentorMessage({ subject: 'Well done this week', message: 'Keep going.\n\nSee you Monday.', name: 'Amina', mentorName: 'Mr Obi', origin: ORIGIN })],
+    ['mentor message', mentorMessage({ subject: 'Well done this week', message: 'Keep going.\n\nSee you Monday.', name: 'Amina', origin: ORIGIN })],
     ['mentor message, test', mentorMessage({ subject: 'Hello', message: 'A test.', name: 'Amina', origin: ORIGIN, test: true })],
     ['welcome', welcomeEmail({ name: 'Amina', origin: ORIGIN, unsubscribeUrl: UNSUB, replyable: true })],
     ['sample welcome', sampleWelcome({ origin: ORIGIN, unsubscribeUrl: UNSUB })],

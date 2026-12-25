@@ -98,12 +98,10 @@ test('whoami reports what is switched on', async () => {
 test('whoami tells the page how emails are signed and where replies go, so the preview matches', async () => {
   boot()
   const named = (await read(await call('whoami'))).body
-  assert.equal(named.signName, 'Coach Ada')
-  assert.equal(named.replyTo, 'coach@example.com')
-  boot({ EMAIL_REPLY_TO: 'hello@example.org' }, { tokens: { 'tok-mentor': { ...MENTOR, user_metadata: {} } } })
-  const nameless = (await read(await call('whoami'))).body
-  assert.equal(nameless.signName, '', 'no profile name: the email is signed "Your mentor", not with an email prefix')
-  assert.equal(nameless.replyTo, 'hello@example.org')
+  assert.equal(named.signName, '', 'emails are signed by the team, even when the mentor has a profile name')
+  assert.equal(named.replyTo, '', 'the mentor\'s own address is never offered as the reply address')
+  boot({ EMAIL_REPLY_TO: 'hello@example.org' })
+  assert.equal((await read(await call('whoami'))).body.replyTo, 'hello@example.org')
 })
 
 test('missing Supabase settings is a server error, not a crash', async () => {
@@ -462,16 +460,18 @@ test('unknown actions are rejected for mentors', async () => {
 
 // ── email details: who it is from, replies, problems ─────────────────────────
 
-test('emails show the mentor\'s name as the sender and send replies to the mentor', async () => {
+test('a mentor\'s email comes from ELLTPulse and never shows the mentor\'s name or address', async () => {
   boot()
   await call('broadcast', { userIds: [AMINA.id], subject: 'Well done', message: 'Hi {name}' })
   const m = backend.mail[0]
-  assert.equal(m.name, 'Coach Ada via ELLTPulse')
-  assert.equal(m.replyTo, 'coach@example.com')
+  assert.equal(m.name, 'ELLTPulse')
+  assert.equal(m.replyTo, undefined)
   assert.equal(m.subject, 'Well done')
   assert.match(m.text, /Hi Amina/)
-  assert.match(m.html, /From your mentor/)
-  assert.match(m.html, /Coach Ada/)
+  assert.match(m.html, /From ELLTPulse/)
+  assert.match(m.html, /The ELLTPulse team/)
+  assert.match(m.text, /The ELLTPulse team/)
+  for (const part of [m.name, m.subject, m.html, m.text, String(m.replyTo)]) assert.ok(!/Coach|Ada|coach@example\.com/.test(part), 'the mentor\'s name or address leaked')
 })
 
 test('EMAIL_REPLY_TO sends replies to one shared address, and a bad value is ignored', async () => {
@@ -480,7 +480,7 @@ test('EMAIL_REPLY_TO sends replies to one shared address, and a bad value is ign
   assert.equal(backend.mail[0].replyTo, 'hello@example.org')
   boot({ EMAIL_REPLY_TO: 'not an address\r\nBcc: x@y.z' })
   await call('broadcast', { userIds: [AMINA.id], subject: 's', message: 'm' })
-  assert.equal(backend.mail[0].replyTo, 'coach@example.com')
+  assert.equal(backend.mail[0].replyTo, undefined, 'a bad value is dropped; the mentor\'s address is not the fallback')
 })
 
 test('a mentor with no name still gets a sensible sender and greeting', async () => {

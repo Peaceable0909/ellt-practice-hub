@@ -62,8 +62,8 @@ export default function Broadcast() {
   const ready = chosen.length > 0 && subject.trim() && message.trim()
   const preview = message.replace(/\{name\}/gi, firstName(chosen[0]?.name))
   const emailHtml = useMemo(
-    () => (showEmail ? mentorMessage({ subject: subject || '(no subject)', message, name: chosen[0]?.name, mentorName: mentor.signName, origin: cleanOrigin(window.location.origin) }).html : ''),
-    [showEmail, subject, message, chosen, mentor.signName],
+    () => (showEmail ? mentorMessage({ subject: subject || '(no subject)', message, name: chosen[0]?.name, origin: cleanOrigin(window.location.origin) }).html : ''),
+    [showEmail, subject, message, chosen],
   )
 
   function pickSegment(g) {
@@ -216,7 +216,7 @@ export default function Broadcast() {
             <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>See how it will look in their inbox</summary>
             {showEmail && mentor.canBroadcast && (
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--textM)', lineHeight: 1.5, marginTop: 8 }}>
-                It arrives from “{mentor.signName ? `${mentor.signName} via ELLTPulse` : 'ELLTPulse'}”.{mentor.replyTo ? ` When a student replies, it goes to ${mentor.replyTo}.` : ''}
+                It arrives from “ELLTPulse” and is signed by the team, with no mentor name. A reply goes to {mentor.replyTo || 'the ELLTPulse sending inbox'}.
               </div>
             )}
             {showEmail && (
