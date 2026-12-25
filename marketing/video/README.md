@@ -30,11 +30,11 @@ node marketing/video/render.cjs                        # draws the video and joi
 That gives two files in `marketing/video/out/`: `elltpulse-promo-9x16.mp4` (voice, music and sounds) and `elltpulse-promo-9x16-no-voice.mp4` (music and sounds only, to lay your own voice over). If you skip the first two lines the video comes out silent.
 
 ```
-node marketing/video/render.cjs --url=ELLTPulse.com    # a different web address on the last screen
+node marketing/video/render.cjs --url=another.example.com   # a different web address on the last screen
 node marketing/video/render.cjs --stills=2.2,10.4      # only these moments, as pictures in out/stills/ (quick to check)
 ```
 
-Without `--url` the last screen shows the working Vercel address (`ellt-practice-hub.vercel.app`). Give it your own domain only once that domain opens the site (see [docs/CLOUDFLARE.md](../../docs/CLOUDFLARE.md), step 4), or people who type it will land on nothing.
+Without `--url` the last screen shows `ELLTPulse.com`, the site's own domain (it opens the site, and `www.` sends people to it: see [docs/CLOUDFLARE.md](../../docs/CLOUDFLARE.md)). The same words are the default in `video.html` (`s6-url-text`), so change that line if the address ever changes. Only ever show an address that opens the site, or people who type it will land on nothing. (Until the domain was set up, this screen showed the Vercel address.)
 
 `out/` is not kept in git: render it again whenever you need it.
 
