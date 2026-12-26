@@ -17,6 +17,33 @@ Every claim above is on the site itself (`src/components/Landing.jsx`). Keep it 
 
 The last screen carries the line *Independent study tool. Not affiliated with Oxford, Cambridge, IELTS, Duolingo or any exam board.* Keep it, and do not use any exam board's or company's logo.
 
+## The moving-text version (`kinetic.html`)
+
+A second 28-second video, made from the same pieces but in a faster style: huge capital words that slam onto the screen on each word of the voice, colour panels that cut in on the beat, slanted wipes between scenes, motion blur on every fast move, and real laptop and phone screens that swing in and tilt in 3D. It is the style of the quick moving-text clips that run on TikTok, Reels and Shorts. Nothing is taken from anyone's video: the words, the colours, the mascot, the screens and the sound are the app's own and made here.
+
+What it says, in order (all of it is on the site; the same rules as above apply):
+
+1. "Preparing for **IELTS** / **ELLT** / **DET**?" (each name cut in on its own colour, on the voice).
+2. Listening, Reading, Writing, Speaking snap in as full-width bars, then **FREE.** lands (the voice says "Practise all four skills, for free.").
+3. "Short lessons. A reason after every answer." on a phone that tilts in and zooms to a real question and its reason.
+4. "Try today's Daily 5." on a laptop, with the stickers "5 questions", "About 2 minutes" and "No account" (the Daily 5 page says exactly that), then "Share your score": the message people share, set out the way the site writes it (`shareText` in `src/lib/daily5Days.js`).
+5. "AI feedback on your writing and speaking." (the same example sentences as the landing page).
+6. "On your phone. Or your laptop." (a laptop and a phone side by side; no voice in this scene).
+7. The mascot, **ELLTPulse**, "Free English exam practice", ELLTPulse.com, "Add it to your home screen" and the same small print on the last screen as the first video.
+
+```
+node marketing/video/render.cjs --page=kinetic.html --cues      # when every sound happens -> out/cues-kinetic.json
+python3 marketing/video/audio/build_kinetic.py                   # the sound -> out/audio/mix-voice-kinetic.wav and mix-no-voice-kinetic.wav
+node marketing/video/render.cjs --page=kinetic.html              # -> out/elltpulse-kinetic-9x16.mp4 (and -no-voice)
+node marketing/video/render.cjs --page=kinetic.html --stills=1.0,5.3,9.0   # only these moments, as pictures in out/stills-kinetic/
+```
+
+- **Timing:** `T` at the bottom of `kinetic.html` lists when each scene starts. Every scene starts on the beat of the music (120 a minute), and inside a scene each word's moment is written as a number of seconds after the scene starts, taken from when the voice says that word (`audio/vo/manifest.json` has the word times). Move a scene by changing one number in `T`.
+- **Motion blur:** the page lists the moments when things move fast (`moving(a, b)`), and `render.cjs` draws each frame ten times, a little apart in time, inside those moments and blends them, the way a camera blurs a fast move. `--blur=0` turns it off (a quick check renders in about a minute), `--blur=16` is smoother, `--jobs=N` draws N frames at once. Blending needs Python with numpy and Pillow (`blend-frames.py`).
+- **Laptop pictures:** `screens/laptop-*.jpg` are pictures of the app at laptop size (the desktop layout), taken with a stand-in backend so no real data is shown. The recipe is at the top of `capture-laptop.cjs`; run it again when the desktop layout changes.
+- **Sound:** `audio/kinetic.py` makes the hits (a low thud and a crack on every word, a zip on each bar, a riser into FREE, a whoosh on each wipe) and a beat that keeps out of the hits' way (a kick or bass note that would land on a hit is left out, and the music dips on every hit). `audio/build_kinetic.py` mixes it with the same voice lines as the first video. Like the first video, it is made from sine waves and noise, so there is nothing to license. `--stems` writes the voice, the music, the hits and the small sounds as separate files; `--hits` and `--voice-gap` change the balance.
+- The scene "On your phone. Or your laptop." has no voice (only music and hits). To add a line there, add it to `audio/script.json`, make it with `audio/tts.py --only=<id>` and give it a `vo` cue in `kinetic.html`.
+
 ## Make the video
 
 Needs Node, ffmpeg and Playwright's Chromium (all there in the cloud session) and, for the sound, Python 3 with numpy and scipy (`pip install numpy scipy`, in a virtual environment if the computer asks for one). Once, in this folder: `npm install` (it only fetches the two fonts).

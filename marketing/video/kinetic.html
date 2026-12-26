@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080">
+<title>ELLTPulse moving-text video (9:16)</title>
+<style>
+  @font-face { font-family: 'Fredoka'; font-weight: 700; src: url('node_modules/@fontsource/fredoka/files/fredoka-latin-700-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Nunito'; font-weight: 700; src: url('node_modules/@fontsource/nunito/files/nunito-latin-700-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Nunito'; font-weight: 800; src: url('node_modules/@fontsource/nunito/files/nunito-latin-800-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Nunito'; font-weight: 900; src: url('node_modules/@fontsource/nunito/files/nunito-latin-900-normal.woff2') format('woff2'); }
+
+  :root { --ink: #131F24; --ink2: #1C2B33; --green: #58CC02; --blue: #1CB0F6; --purple: #CE82FF; --amber: #FF9600; --coral: #FF4B4B; --paper: #F4F6F8; }
+  * { box-sizing: border-box; margin: 0; padding: 0; animation: none !important; transition: none !important; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); font-family: 'Nunito', system-ui, sans-serif; color: var(--ink); }
+  #world { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; will-change: transform; }
+  .scene, .panel { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; overflow: hidden; display: none; }
+  .dots::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(19, 31, 36, 0.13) 3.4px, transparent 4px); background-size: 46px 46px; }
+  .abs { position: absolute; will-change: transform, opacity; }
+  /* Big moving words: Fredoka capitals, centred on the page; `top` is where the line starts, the font size is fitted to the width in fitAll() */
+  .k { position: absolute; left: 0; width: 1080px; text-align: center; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; text-transform: uppercase; line-height: 1; letter-spacing: -0.012em; white-space: nowrap; will-change: transform, opacity; text-shadow: var(--g, 0 0 0 transparent); }
+  .k i { display: inline-block; font-style: normal; will-change: transform, opacity; }
+  /* --g is the red and blue "glitch" split that each hit sets for a moment (see slam) */
+  .sh { text-shadow: var(--g, 0 0 0 transparent), 0 10px 0 rgba(19, 31, 36, 0.20); }
+  .burst { position: absolute; left: -760px; top: -360px; width: 2600px; height: 2600px; border-radius: 50%; will-change: transform;
+           background: repeating-conic-gradient(rgba(255, 255, 255, 0.14) 0deg 7.5deg, rgba(255, 255, 255, 0) 7.5deg 15deg);
+           -webkit-mask-image: radial-gradient(closest-side, #000 18%, transparent 100%); mask-image: radial-gradient(closest-side, #000 18%, transparent 100%); }
+  .burst.dark { background: repeating-conic-gradient(rgba(19, 31, 36, 0.09) 0deg 7.5deg, rgba(19, 31, 36, 0) 7.5deg 15deg); }
+  .lab { font-family: 'Nunito', system-ui, sans-serif; font-weight: 900; letter-spacing: 0.2em; }
+  svg { display: block; }
+
+  /* Scene 2: four skills as stretched, full-width bars */
+  .row { position: absolute; left: 0; width: 1080px; height: 258px; display: flex; align-items: center; justify-content: center; will-change: transform; overflow: hidden; }
+  .row .rt { display: block; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; text-transform: uppercase; line-height: 1; letter-spacing: -0.012em; color: var(--ink); white-space: nowrap; will-change: transform; }
+  .pills { position: absolute; left: 0; width: 1080px; display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; padding: 0 40px; }
+  .pill { display: inline-flex; align-items: center; gap: 12px; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 44px; text-transform: uppercase; color: var(--ink); border-radius: 99px; padding: 12px 30px 16px 22px; will-change: transform, opacity; box-shadow: 0 6px 0 rgba(19, 31, 36, 0.25); }
+  .pill svg { width: 40px; height: 40px; fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* The devices */
+  .phone { position: absolute; left: 0; top: 0; width: 418px; height: 872px; padding: 14px; border-radius: 54px; background: #0B1114; transform-origin: 0 0;
+           box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.10) inset, 0 40px 80px rgba(0, 0, 0, 0.35); will-change: transform; }
+  .screen { position: relative; width: 390px; height: 844px; border-radius: 40px; overflow: hidden; background: var(--paper); }
+  .shot { position: absolute; left: 0; top: 0; width: 390px; height: 844px; will-change: opacity, transform; }
+  .hole { position: absolute; left: 202px; top: 22px; width: 14px; height: 14px; border-radius: 50%; background: #0B1114; }
+  .finger { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(19, 31, 36, 0.20); border: 3px solid rgba(19, 31, 36, 0.40); opacity: 0; will-change: transform, opacity; }
+  .tap { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 5px solid rgba(88, 204, 2, 0.9); opacity: 0; will-change: transform, opacity; }
+
+  .lap { position: absolute; width: 1040px; height: 640px; transform-origin: 50% 100%; will-change: transform; }
+  .lid { position: absolute; left: 48px; top: 0; width: 944px; height: 606px; padding: 22px 22px 21px; border-radius: 30px 30px 6px 6px; background: #0B1114;
+         box-shadow: 0 0 0 2px #2B3A43 inset, 0 30px 70px rgba(0, 0, 0, 0.45); }
+  .scr { position: relative; width: 900px; height: 563px; border-radius: 8px; overflow: hidden; background: #000; }
+  .scr img { position: absolute; left: 0; top: 0; width: 900px; height: 563px; will-change: opacity, transform; }
+  .glare { position: absolute; inset: 0; background: linear-gradient(112deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0) 34%); }
+  .cam { position: absolute; left: 50%; top: 8px; width: 7px; height: 7px; margin-left: -3px; border-radius: 50%; background: #1F2C33; }
+  .base { position: absolute; left: 0; top: 600px; width: 1040px; height: 30px; border-radius: 3px 3px 28px 28px / 3px 3px 30px 30px; background: linear-gradient(#E3E8EB, #B3BDC3 65%, #8F9AA1); box-shadow: 0 22px 44px rgba(0, 0, 0, 0.5), 0 2px 0 #fff inset; }
+  .notch { position: absolute; left: 50%; top: 0; width: 180px; height: 11px; margin-left: -90px; border-radius: 0 0 14px 14px; background: linear-gradient(#97A2A9, #C9D0D5); }
+
+  .stk { position: absolute; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 62px; text-transform: uppercase; line-height: 1; white-space: nowrap; color: var(--ink); border-radius: 22px; padding: 16px 32px 22px; box-shadow: 0 9px 0 rgba(19, 31, 36, 0.30); will-change: transform, opacity; }
+  /* The share message, set out the way the site writes it (src/lib/daily5Days.js shareText) in a plain chat bubble */
+  .bubble { position: absolute; left: 190px; width: 800px; border-radius: 44px 44px 12px 44px; background: #DCF8C6; color: #111B21; padding: 30px 40px 26px; box-shadow: 0 9px 0 rgba(19, 31, 36, 0.30); will-change: transform, opacity; }
+  .bubble .b1 { font-weight: 900; font-size: 46px; line-height: 1.2; white-space: nowrap; }
+  .bubble .sq { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  .bubble .sq i { display: block; width: 68px; height: 68px; border-radius: 14px; background: #3FAE00; box-shadow: 0 5px 0 #2C7F00; will-change: transform, opacity; }
+  .bubble .sq b { margin-left: 14px; font-weight: 900; font-size: 56px; }
+  .bubble .b3 { margin-top: 14px; font-weight: 800; font-size: 40px; color: #027EB5; text-decoration: underline; text-underline-offset: 6px; }
+  .bubble .tm { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 4px; font-weight: 700; font-size: 26px; color: #667781; }
+  .bubble .tm svg { width: 36px; height: 36px; fill: none; stroke: #34B7F1; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Scene 5: feedback cards */
+  .card { position: absolute; left: 80px; width: 920px; background: #fff; border-radius: 56px; padding: 40px 48px; box-shadow: 0 10px 0 rgba(19, 31, 36, 0.16); will-change: transform, opacity; }
+  .label { font-weight: 900; font-size: 30px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B7A83; }
+  #k5-text { margin-top: 18px; font-weight: 800; font-size: 58px; line-height: 1.2; white-space: nowrap; min-height: 70px; }
+  #k5-text u { text-decoration: none; border-radius: 10px; padding: 0 4px; margin: 0 -4px; }
+  .caret { display: inline-block; width: 5px; height: 56px; margin-left: 4px; background: var(--ink); vertical-align: -8px; }
+  #k5-fb { margin-top: 24px; border-radius: 36px; padding: 24px 34px 26px; background: rgba(88, 204, 2, 0.15); border: 4px solid rgba(88, 204, 2, 0.55); }
+  .tag { display: inline-block; font-weight: 900; font-size: 28px; letter-spacing: 0.08em; text-transform: uppercase; background: var(--purple); color: var(--ink); border-radius: 99px; padding: 6px 20px 7px; }
+  #k5-fb p { margin-top: 14px; font-weight: 700; font-size: 42px; line-height: 1.25; white-space: normal; }
+  #k5-fb b { font-weight: 900; color: #2E7D00; }
+  .microw { display: flex; align-items: center; gap: 28px; height: 110px; }
+  .mic { position: relative; width: 100px; height: 100px; flex: none; }
+  .mic i { position: absolute; inset: 0; border-radius: 50%; border: 5px solid rgba(88, 204, 2, 0.6); will-change: transform, opacity; }
+  .mic b { position: absolute; inset: 0; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; }
+  .mic svg { width: 48px; height: 48px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .wave { display: flex; align-items: center; gap: 9px; height: 110px; }
+  .wave i { display: block; width: 14px; border-radius: 7px; background: var(--green); will-change: height, opacity; }
+  #k5-tr { margin-top: 14px; font-weight: 800; font-size: 44px; line-height: 1.25; white-space: normal; }
+  #k5-tr span { color: #B4BEC4; }
+  .chips { margin-top: 20px; display: flex; gap: 14px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; font-weight: 900; font-size: 32px; border-radius: 99px; padding: 9px 22px 10px; background: rgba(88, 204, 2, 0.16); color: #2E7D00; will-change: transform, opacity; }
+  .chip svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+  .chip.tip { background: rgba(255, 150, 0, 0.18); color: #A35A00; }
+
+  /* Scene 7: the way in */
+  .freepill { display: block; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 54px; letter-spacing: 0.03em; text-transform: uppercase; background: var(--green); color: var(--ink); border-radius: 99px; padding: 5px 30px 10px; will-change: transform; }
+  .subline { position: absolute; left: 0; width: 1080px; display: flex; justify-content: center; align-items: center; gap: 24px; font-weight: 800; font-size: 56px; color: rgba(255, 255, 255, 0.88); will-change: transform, opacity; }
+  .urlpill { position: absolute; left: 0; width: 1080px; display: flex; justify-content: center; will-change: transform, opacity; }
+  .urlpill span { display: block; background: #fff; color: var(--ink); font-weight: 900; font-size: 56px; letter-spacing: -0.01em; border-radius: 99px; padding: 26px 58px 28px; box-shadow: 0 9px 0 rgba(0, 0, 0, 0.35); }
+  .hint { position: absolute; left: 0; width: 1080px; display: flex; justify-content: center; align-items: center; gap: 26px; color: #fff; font-weight: 800; font-size: 46px; will-change: transform, opacity; }
+  .hint img { width: 108px; height: 108px; border-radius: 26px; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35); }
+  .fine { position: absolute; left: 120px; width: 840px; text-align: center; font-weight: 700; font-size: 29px; line-height: 1.35; color: rgba(255, 255, 255, 0.6); will-change: opacity; }
+
+  #fx { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; pointer-events: none; }
+  .ring { position: absolute; border-radius: 50%; border-style: solid; display: none; will-change: transform, opacity; }
+  #flash { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; background: #fff; opacity: 0; }
+  #edge { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; }
+  #edge i { position: absolute; display: block; top: -1500px; height: 3000px; }
+  #vig { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; background: radial-gradient(ellipse at 50% 46%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.30) 100%); }
+</style>
+</head>
+<body>
+<div id="stage"><div id="world">
+
+  <!-- 1. The question: three exam names, each cut in on its own colour, on the beat of the voice -->
+  <section class="scene" id="k1" style="background: var(--ink)">
+    <div class="panel" id="k1-p0" style="background: var(--ink)">
+      <div class="abs" id="k1-brand" style="left: 0; width: 1080px; top: 250px; text-align: center; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 62px; color: #fff">ELLT<span style="color: var(--green)">Pulse</span></div>
+      <div class="k" id="k1-pre" data-fit="980" style="top: 700px; color: #fff">PREPARING</div>
+      <div class="k" id="k1-for" data-fit="600" data-max="330" style="top: 900px; color: var(--green)">FOR</div>
+    </div>
+    <div class="panel dots" id="k1-p1" style="background: var(--blue)">
+      <div class="k lab" id="k1-l1" style="top: 580px; font-size: 56px; color: var(--ink); opacity: 0.85; letter-spacing: 0.22em">PREPARING FOR</div>
+      <div class="k sh" id="k1-w1" data-fit="960" style="top: 770px; color: var(--ink)">IELTS</div>
+    </div>
+    <div class="panel dots" id="k1-p2" style="background: var(--purple)">
+      <div class="k lab" id="k1-l2" style="top: 580px; font-size: 56px; color: var(--ink); opacity: 0.85; letter-spacing: 0.22em">OR</div>
+      <div class="k sh" id="k1-w2" data-fit="960" data-max="520" style="top: 740px; color: var(--ink)">ELLT</div>
+    </div>
+    <div class="panel dots" id="k1-p3" style="background: var(--amber)">
+      <div class="k lab" id="k1-l3" style="top: 580px; font-size: 56px; color: var(--ink); opacity: 0.85; letter-spacing: 0.22em">OR</div>
+      <div class="k sh" id="k1-w3" data-fit="760" data-max="640" style="top: 730px; color: var(--ink)">DET</div>
+      <div class="k sh" id="k1-q" style="top: 760px; font-size: 470px; color: #fff; left: 760px; width: 320px; text-align: center; display: none">?</div>
+    </div>
+  </section>
+
+  <!-- 2. Four skills, stretched to the full width, then FREE -->
+  <section class="scene" id="k2" style="background: var(--ink)">
+    <div class="row" id="k2-r0" style="top: 400px; background: var(--blue)"><span class="rt" data-fit="900">LISTENING</span></div>
+    <div class="row" id="k2-r1" style="top: 680px; background: var(--amber)"><span class="rt" data-fit="900">READING</span></div>
+    <div class="row" id="k2-r2" style="top: 960px; background: var(--purple)"><span class="rt" data-fit="900">WRITING</span></div>
+    <div class="row" id="k2-r3" style="top: 1240px; background: var(--coral)"><span class="rt" data-fit="900">SPEAKING</span></div>
+    <div class="panel dots" id="k2-free" style="background: var(--green)">
+      <div class="burst" id="k2-burst"></div>
+      <div class="k sh" id="k2-ft" data-fit="980" style="top: 660px; color: var(--ink)">FREE.</div>
+      <div class="pills" id="k2-pills" style="top: 1130px">
+        <span class="pill" style="background: var(--blue)"><svg data-icon="headphones" viewBox="0 0 24 24"></svg>Listening</span>
+        <span class="pill" style="background: var(--amber)"><svg data-icon="book-open" viewBox="0 0 24 24"></svg>Reading</span>
+        <span class="pill" style="background: var(--purple)"><svg data-icon="pen-line" viewBox="0 0 24 24"></svg>Writing</span>
+        <span class="pill" style="background: var(--coral)"><svg data-icon="mic" viewBox="0 0 24 24"></svg>Speaking</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Short lessons, a reason after every answer: a real phone, tilted in 3D -->
+  <section class="scene" id="k3" style="background: var(--ink)">
+    <div class="abs" id="k3-glow" style="left: -200px; top: 780px; width: 1480px; height: 1480px; border-radius: 50%; background: radial-gradient(closest-side, rgba(88, 204, 2, 0.30), rgba(88, 204, 2, 0))"></div>
+    <div class="k" id="k3-a1" data-fit="900" style="top: 236px; color: #fff">SHORT</div>
+    <div class="k" id="k3-a2" data-fit="940" style="top: 470px; color: var(--green)">LESSONS.</div>
+    <div class="k" id="k3-b1" data-fit="760" style="top: 236px; color: #fff">A REASON</div>
+    <div class="k" id="k3-b2" data-fit="940" style="top: 420px; color: #fff">AFTER EVERY</div>
+    <div class="k" id="k3-b3" data-fit="940" style="top: 604px; color: var(--green)">ANSWER.</div>
+    <div class="abs" id="k3-win" style="left: 0; top: 740px; width: 1080px; height: 1180px; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 70px, #000 100%); mask-image: linear-gradient(180deg, transparent 0, #000 70px, #000 100%)">
+      <div class="abs" id="k3-tilt" style="left: 0; top: 0; width: 1080px; height: 1180px">
+        <div class="phone" id="k3-phone"><div class="screen">
+          <img class="shot" id="k3-i0" src="screens/lesson-rule.jpg">
+          <img class="shot" id="k3-i1" src="screens/lesson-q.jpg">
+          <img class="shot" id="k3-i2" src="screens/lesson-right.jpg">
+          <div class="tap" id="k3-tap"></div><div class="finger" id="k3-finger"></div>
+          <div class="hole"></div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. The Daily 5, on a laptop that swings in -->
+  <section class="scene" id="k4" style="background: var(--ink)">
+    <div class="k" id="k4-five" style="top: 700px; font-size: 1500px; color: rgba(88, 204, 2, 0.10); left: 0">5</div>
+    <div class="k" id="k4-a1" data-fit="760" style="top: 232px; color: #fff">TRY TODAY'S</div>
+    <div class="k" id="k4-a2" data-fit="960" style="top: 360px; color: var(--green)">DAILY 5.</div>
+    <div class="k" id="k4-b1" data-fit="860" style="top: 236px; color: #fff">SHARE</div>
+    <div class="k" id="k4-b2" data-fit="940" style="top: 470px; color: var(--green)">YOUR SCORE.</div>
+    <div class="abs" id="k4-lapwrap" style="left: 20px; top: 860px; width: 1040px; height: 640px; perspective: 2200px"></div>
+    <div class="stk" id="k4-c0" style="left: 60px; top: 770px; background: var(--amber)">5 questions</div>
+    <div class="stk" id="k4-c1" style="left: 400px; top: 1010px; background: var(--blue)">About 2 minutes</div>
+    <div class="stk" id="k4-c2" style="left: 120px; top: 1530px; background: var(--purple)">No account</div>
+    <div class="bubble" id="k4-bub" style="top: 1470px">
+      <div class="b1">ELLTPulse Daily 5 &middot; 26 Dec</div>
+      <div class="sq"><i></i><i></i><i></i><i></i><i></i><b>5/5</b></div>
+      <div class="b3">elltpulse.com/play</div>
+      <div class="tm"><span>9:41</span><svg viewBox="0 0 24 24"><path d="M2 13l4 4L14 8"/><path d="M9 14l3 3L21 8"/></svg></div>
+    </div>
+  </section>
+
+  <!-- 5. AI feedback on writing and speaking -->
+  <section class="scene" id="k5" style="background: var(--amber)">
+    <div class="abs" id="k5-blob" style="left: 600px; top: 1300px; width: 960px; height: 960px; border-radius: 50%; background: #fff; opacity: 0.14"></div>
+    <div class="k" id="k5-l1" data-fit="920" style="top: 214px; color: var(--ink); text-align: left; left: 80px; width: 920px">AI FEEDBACK</div>
+    <div class="k" id="k5-l2" data-fit="920" style="top: 372px; color: var(--ink); text-align: left; left: 80px; width: 920px">ON YOUR WRITING</div>
+    <div class="k" id="k5-l3" data-fit="920" style="top: 498px; color: var(--ink); text-align: left; left: 80px; width: 920px">AND SPEAKING.</div>
+    <div class="card" id="k5-w" style="top: 700px">
+      <div class="label">Your answer</div>
+      <div id="k5-text"></div>
+      <div id="k5-fb"><span class="tag">Grammar</span><p>Use the present perfect with &ldquo;since&rdquo;: <b>I have lived here since 2019.</b></p></div>
+    </div>
+    <div class="card" id="k5-s" style="top: 1230px; padding-bottom: 36px">
+      <div class="microw">
+        <div class="mic"><i></i><i></i><b><svg data-icon="mic" viewBox="0 0 24 24"></svg></b></div>
+        <div class="wave" id="k5-wave"></div>
+      </div>
+      <div id="k5-tr"></div>
+      <div class="chips">
+        <span class="chip" id="k5-c0"><svg data-icon="check" viewBox="0 0 24 24"></svg>Clear</span>
+        <span class="chip" id="k5-c1"><svg data-icon="check" viewBox="0 0 24 24"></svg>Good pace</span>
+        <span class="chip tip" id="k5-c2">Tip: add an example</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Phone or laptop -->
+  <section class="scene dots" id="k6" style="background: var(--blue)">
+    <div class="burst dark" id="k6-burst" style="top: -160px"></div>
+    <div class="k sh" id="k6-a" data-fit="960" style="top: 226px; color: var(--ink)">ON YOUR PHONE.</div>
+    <div class="k sh" id="k6-b" data-fit="960" style="top: 408px; color: #fff">OR YOUR LAPTOP.</div>
+    <div class="abs" id="k6-lapwrap" style="left: -10px; top: 760px; width: 1040px; height: 640px; perspective: 2200px"></div>
+    <div class="abs" id="k6-phwrap" style="left: 0; top: 0; width: 1080px; height: 1920px; perspective: 2000px; pointer-events: none">
+      <div class="phone" id="k6-phone" style="left: 600px; top: 1010px; transform-origin: 50% 50%"><div class="screen">
+        <img class="shot" src="screens/daily-result.jpg"><div class="hole"></div>
+      </div></div>
+    </div>
+  </section>
+
+  <!-- 7. The way in -->
+  <section class="scene" id="k7" style="background: var(--ink)">
+    <div class="abs" id="k7-glow" style="left: -190px; top: 300px; width: 1460px; height: 1460px; border-radius: 50%; background: radial-gradient(closest-side, rgba(88, 204, 2, 0.26), rgba(88, 204, 2, 0))"></div>
+    <img class="abs" id="k7-mascot" src="assets/mascot.webp" style="left: 270px; top: 250px; width: 540px; height: 432px">
+    <div class="k" id="k7-word" style="top: 760px; font-size: 184px; color: #fff; text-transform: none"><i id="k7-w1">ELLT</i><i id="k7-w2" style="color: var(--green)">Pulse</i></div>
+    <div class="subline" id="k7-sub" style="top: 1002px"><b class="freepill" id="k7-free">Free</b><span>English exam practice</span></div>
+    <div class="urlpill" id="k7-url" style="top: 1150px"><span id="s6-url-text">ELLTPulse.com</span></div>
+    <div class="hint" id="k7-hint" style="top: 1330px"><img src="assets/app-icon.png" alt=""><span>Add it to your home screen</span></div>
+    <div class="fine" id="k7-fine" style="top: 1530px">Independent study tool. Not affiliated with Oxford, Cambridge, IELTS, Duolingo or any exam board.</div>
+  </section>
+
+</div>
+<div id="fx">
+  <div id="rings"></div>
+  <div id="edge"><i id="edge-band"></i><i id="edge-line"></i></div>
+  <div id="vig"></div>
+  <div id="flash"></div>
+</div>
+</div>
+
+<script src="icons.js"></script>
+<script src="screens/meta.js"></script>
+<script>
+// Every frame of the video is a pure function of the time t (in seconds), so each render is identical.
+// The picture, the sound and the voice all come from the numbers in this file: `node render.cjs --page=kinetic.html --cues` writes
+// the moment of every sound to out/cues-kinetic.json, and audio/build_kinetic.py turns that into music and sound.
+const W = 1080, H = 1920, FPS = 30
+const DURATION = 28.6
+// When each scene's own clock starts (its slanted wipe starts WD seconds before). Everything inside a scene is placed from these.
+// They are all on the beat of the music (120 beats a minute, one beat = half a second), so each scene lands on the beat.
+const T = { s2: 3.5, s3: 7.0, s4: 11.0, s5: 15.5, s6: 19.5, s7: 23.0 }
+const WD = 0.32
+const $ = id => document.getElementById(id)
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+const lerp = (a, b, p) => a + (b - a) * p
+const seg = (t, t0, d) => clamp((t - t0) / d)
+const easeOut = p => 1 - Math.pow(1 - clamp(p), 3)
+const easeOutExpo = p => { p = clamp(p); return p >= 1 ? 1 : 1 - Math.pow(2, -10 * p) }
+const easeInOut = p => { p = clamp(p); return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2 }
+const easeBack = (p, s = 1.7) => { p = clamp(p); const c = s + 1; return 1 + c * Math.pow(p - 1, 3) + s * Math.pow(p - 1, 2) }
+// A damped spring: 1 at the start, swings past zero and settles. It drives the "slam": a word arrives big, squashes and settles.
+const spring = (lt, k = 13, w = 15) => lt < 0 ? 1 : Math.exp(-k * lt) * Math.cos(w * lt)
+const shk = (lt, amp, k = 15) => lt < 0 || !amp ? 0 : amp * Math.exp(-k * lt) * Math.sin(lt * 97)
+const shkY = (lt, amp, k = 15) => lt < 0 || !amp ? 0 : amp * Math.exp(-k * lt) * Math.cos(lt * 79)
+const put = (el, o) => {
+  const s = o.s == null ? 1 : o.s
+  el.style.transform = `translate(${o.x || 0}px, ${o.y || 0}px) rotate(${o.r || 0}deg) scale(${s * (o.sx == null ? 1 : o.sx)}, ${s * (o.sy == null ? 1 : o.sy)})`
+  if (o.o != null) el.style.opacity = o.o
+}
+// A word slams in at t0: big, then squashes and settles, with a little shake and a tilt that straightens.
+//   o.glitch: a red and blue split for the first moments.  o.out = [t, seconds, rise]: from t the word stretches upward and fades.
+//   o.wob: a slow sway once it has settled.
+function slam(el, t, t0, o = {}) {
+  const lt = t - t0
+  if (lt < 0) { el.style.opacity = 0; return }
+  const sp = spring(lt, o.k || 13, o.w || 15), sq = o.sq == null ? 0.10 : o.sq
+  let y = (o.y || 0) + shkY(lt, o.sh || 0), sy = 1 - sq * sp, op = 1
+  if (o.out) {
+    const e = easeOut(seg(t, o.out[0], o.out[1]))
+    y -= e * (o.out[2] || 380); sy *= 1 + e * 1.3; op = 1 - e
+  }
+  put(el, {
+    x: (o.x || 0) + shk(lt, o.sh || 0), y,
+    s: 1 + ((o.s0 || 1.8) - 1) * sp, sx: 1 + sq * sp, sy,
+    r: (o.rest || 0) + (o.r || 0) * (1 - easeOut(lt / 0.3)) + (o.wob ? o.wob * Math.sin(lt * 2.2) * easeOut(lt / 0.6) : 0), o: op,
+  })
+  if (o.glitch) {
+    const g = lt < 0.14 ? 1 - lt / 0.14 : 0
+    el.style.setProperty('--g', g > 0 ? `${(-16 * g).toFixed(1)}px 0 rgba(255, 45, 85, ${(0.85 * g).toFixed(2)}), ${(16 * g).toFixed(1)}px 0 rgba(0, 200, 255, ${(0.85 * g).toFixed(2)})` : '0 0 0 transparent')
+  }
+}
+
+document.querySelectorAll('svg[data-icon]').forEach(s => { s.innerHTML = window.ICONS[s.dataset.icon] })
+
+// ── Words are fitted to a width, so each one fills the screen the way a poster would ──
+const meas = document.createElement('canvas').getContext('2d')
+function fitAll() {
+  meas.font = '700 100px Fredoka'
+  if ('letterSpacing' in meas) meas.letterSpacing = '-1.2px'
+  document.querySelectorAll('[data-fit]').forEach(el => {
+    const w = meas.measureText(el.textContent.toUpperCase()).width
+    el.style.fontSize = Math.min(Number(el.dataset.max || 900), Math.floor(Number(el.dataset.fit) / w * 100)) + 'px'
+  })
+}
+window.ready = document.fonts.load('700 100px Fredoka').then(() => document.fonts.ready).then(fitAll)
+
+// ── Devices ──────────────────────────────────────────────────────────────────
+function makeLaptop(host, images) {
+  host.innerHTML = `<div class="lap"><div class="lid"><div class="scr">${images.map((s, i) => `<img src="screens/${s}.jpg" data-i="${i}">`).join('')}<div class="glare"></div></div><i class="cam"></i></div><div class="base"><i class="notch"></i></div></div>`
+  return host.firstChild
+}
+const lap4 = makeLaptop($('k4-lapwrap'), ['laptop-daily', 'laptop-today'])
+const lap6 = makeLaptop($('k6-lapwrap'), ['laptop-today', 'laptop-learn'])
+
+// ── What happens when: the picture, the sound and the motion blur all come from these lists ──
+const CUES = [], MOTION = [], BURSTS = [], FLASHES = [], SHAKES = []
+const r3 = x => Math.round(x * 1000) / 1000
+const cue = (t, kind, o) => CUES.push(Object.assign({ t: r3(t), kind }, o || {}))
+// moving(a, b): things move fast between a and b, so the renderer draws each frame several times and blends them (motion blur)
+const moving = (a, b, n) => MOTION.push([r3(a), r3(b), n || 0])
+// An impact: a sound, a ring that flies out, a shake and a short motion blur.
+function hit(t, o = {}) {
+  cue(t, 'slam', { size: o.size || 'med' })
+  moving(t - 0.03, t + (o.blur || 0.34))
+  if (o.ring !== false) BURSTS.push({ t, x: o.x == null ? 540 : o.x, y: o.y == null ? 940 : o.y, r: o.r || 520, c: o.c || '#fff' })
+  if (o.flash) FLASHES.push({ t, peak: o.flash, d: o.fd || 0.16 })
+  if (o.shake) SHAKES.push({ t, amp: o.shake })
+}
+
+// Wipes between scenes: a slanted edge sweeps across and reveals the next scene
+const SCENES = []
+const ACCENT = [null, '#58CC02', '#1CB0F6', '#58CC02', '#FF9600', '#CE82FF', '#58CC02']
+const SLANT = 240
+function sceneWipe(i, t) {   // how far scene i's wipe has got (0 to 1), or null when it is not wiping
+  if (i === 0) return null
+  const w0 = SCENES[i].t - WD
+  if (t < w0 || t > w0 + WD) return null
+  return easeInOut(seg(t, w0, WD))
+}
+
+// ── Scene 1: the question. Each exam name is cut in on its own colour, on the beat of the voice ──
+const S1 = { cuts: [0.74, 1.52, 2.58], q: 3.0 }
+const k1 = { el: $('k1'), t: 0 }
+const k1p = [0, 1, 2, 3].map(i => $('k1-p' + i))
+k1.update = t => {
+  const idx = t < S1.cuts[0] ? 0 : t < S1.cuts[1] ? 1 : t < S1.cuts[2] ? 2 : 3
+  k1p.forEach((p, i) => { p.style.display = i === idx ? 'block' : 'none' })
+  if (idx === 0) {   // the very first picture already shows the question: it is what a feed shows before the video plays
+    slam($('k1-pre'), t, -0.5, { s0: 1.3 }); slam($('k1-for'), t, -0.4, { s0: 1.3 })
+    put($('k1-p0'), { s: 1 + 0.05 * seg(t, 0, S1.cuts[0]) })
+    return
+  }
+  const t0 = S1.cuts[idx - 1], w = $('k1-w' + idx), l = $('k1-l' + idx)
+  slam(w, t, t0, { s0: 2.1, sh: 26, r: idx === 2 ? 5 : -5, rest: idx === 2 ? -1.5 : 1.5, glitch: true, x: idx === 3 ? -190 * easeOutExpo(seg(t, S1.q, 0.3)) : 0 })
+  put(l, { y: -(1 - easeOutExpo(seg(t, t0, 0.22))) * 90, o: 0.85 * easeOut(seg(t, t0, 0.1)) })
+  if (idx === 3) {
+    const q = $('k1-q')
+    q.style.display = t >= S1.q ? 'block' : 'none'
+    slam(q, t, S1.q, { s0: 2.6, sh: 20, r: 14, rest: 8, glitch: true })
+  }
+}
+cue(0, 'start')
+S1.cuts.forEach(t => hit(t, { size: 'big', flash: 0.5, shake: 30, r: 640, c: '#131F24' }))
+hit(S1.q, { size: 'med', shake: 18, r: 420, x: 910, y: 940, c: '#fff' })
+
+// ── Scene 2: four skills, stretched to the full width, then FREE ───────────────
+const K2 = { rows: [3.66, 4.02, 4.26, 4.50], free: 5.22 }
+const k2 = { el: $('k2'), t: T.s2 }
+const rows = [0, 1, 2, 3].map(i => $('k2-r' + i))
+k2.update = t => {
+  rows.forEach((r, i) => {
+    const lt = t - K2.rows[i], side = i % 2 === 0 ? -1 : 1
+    if (lt < 0) { r.style.opacity = 0; return }
+    put(r, { x: side * (1 - easeOutExpo(lt / 0.22)) * 1180, o: 1 })
+    const sx = 1 + 0.3 * (1 - easeOut(lt / 0.3))
+    put(r.firstChild, { sx, sy: 1 / (0.7 + 0.3 * sx) })
+  })
+  const fr = $('k2-free'), fp = easeOutExpo(seg(t, K2.free, 0.3))
+  fr.style.display = t >= K2.free ? 'block' : 'none'
+  fr.style.clipPath = `circle(${(fp * 1500).toFixed(1)}px at 540px 940px)`
+  slam($('k2-ft'), t, K2.free + 0.04, { s0: 2.4, r: -9, rest: -3, wob: 1.2, glitch: true })
+  put($('k2-burst'), { r: (t - K2.free) * 16, s: 0.7 + 0.3 * easeOut(seg(t, K2.free, 0.5)) })
+  const pills = $('k2-pills').children
+  for (let i = 0; i < 4; i++) {
+    const lt = t - (K2.free + 0.45 + i * 0.09)
+    put(pills[i], { y: lt < 0 ? 60 : (1 - easeBack(lt / 0.4, 2.2)) * 60, s: lt < 0 ? 0.6 : 0.6 + 0.4 * easeBack(lt / 0.4, 2.2), o: lt < 0 ? 0 : 1 })
+  }
+}
+K2.rows.forEach((t, i) => { cue(t, 'stretch', { i }); hit(t, { size: 'small', ring: false, blur: 0.3, shake: 8 }) })
+hit(K2.free, { size: 'huge', flash: 0.6, shake: 38, r: 900, c: '#131F24' })
+hit(K2.free + 0.07, { size: 'small', r: 560, c: '#ffffff' })
+cue(K2.free - 1.0, 'riser', { dur: 1.0 })
+for (let i = 0; i < 4; i++) cue(K2.free + 0.5 + i * 0.09, 'chip', { i })
+
+// ── Scene 3: short lessons, a reason after every answer. A real phone, tilted in 3D ──
+const A3 = T.s3
+const K3 = { short: A3 + 0.15, lessons: A3 + 0.39, swap: A3 + 1.84, reason: A3 + 2.06, after: A3 + 2.34, answer: A3 + 3.04, start: A3 + 1.2, tapQ: A3 + 1.6, right: A3 + 1.93 }
+const k3 = { el: $('k3'), t: A3 }
+const B = 14   // the phone's frame, around the screen
+// The camera: k is the zoom, cy is the part of the app screen (CSS pixels from its top) at the top of the window
+const cam3 = [{ t: A3 - 0.1, k: 1.6, cy: -40 }, { t: A3 + 1.0, k: 1.6, cy: -36 }, { t: A3 + 1.55, k: 1.85, cy: 62 }, { t: A3 + 2.3, k: 1.9, cy: 128 }, { t: A3 + 4.6, k: 1.93, cy: 146 }]
+const camAt = (kfs, t) => {
+  let a = kfs[0], b = kfs[0]
+  if (t >= kfs[kfs.length - 1].t) a = b = kfs[kfs.length - 1]
+  else if (t > kfs[0].t) for (let i = 0; i < kfs.length - 1; i++) if (t >= kfs[i].t && t <= kfs[i + 1].t) { a = kfs[i]; b = kfs[i + 1]; break }
+  const p = a === b ? 1 : easeInOut((t - a.t) / (b.t - a.t))
+  return { k: lerp(a.k, b.k, p), cy: lerp(a.cy, b.cy, p) }
+}
+k3.update = t => {
+  // words: the first pair, then the second pair swaps in
+  const xo = [K3.swap, 0.22, 420]
+  slam($('k3-a1'), t, K3.short, { s0: 1.9, sh: 12, r: -3, out: xo, glitch: true }); slam($('k3-a2'), t, K3.lessons, { s0: 1.9, sh: 12, r: 3, out: xo, glitch: true })
+  slam($('k3-b1'), t, K3.reason, { s0: 1.9, sh: 12, r: -3 }); slam($('k3-b2'), t, K3.after, { s0: 1.9, sh: 12, r: 3 }); slam($('k3-b3'), t, K3.answer, { s0: 2.2, sh: 20, r: -3, glitch: true })
+  // the phone comes up from below, tilted in 3D, and straightens as the camera pushes in
+  const arrive = easeOutExpo(seg(t, A3 - 0.1, 0.8)), tilt = easeInOut(seg(t, A3, 1.6))
+  $('k3-tilt').style.transform = `translateY(${((1 - arrive) * 900).toFixed(1)}px) perspective(1700px) rotateY(${(-22 + 17 * tilt).toFixed(2)}deg) rotateX(${(12 - 9 * tilt).toFixed(2)}deg)`
+  const c = camAt(cam3, t)
+  $('k3-phone').style.transform = `translate(${(W / 2 - c.k * (B + 195)).toFixed(2)}px, ${(-c.k * (B + c.cy)).toFixed(2)}px) scale(${c.k.toFixed(4)})`
+  // which screen shows
+  $('k3-i0').style.opacity = 1
+  $('k3-i1').style.opacity = easeOut(seg(t, K3.start, 0.18)); $('k3-i2').style.opacity = t >= K3.right ? 1 : 0
+  $('k3-i1').style.transform = `translateX(${((1 - easeOutExpo(seg(t, K3.start, 0.3))) * 390).toFixed(1)}px)`
+  // the finger taps the answer
+  const f = $('k3-finger'), ring = $('k3-tap'), tp = SCREEN_META.taps.answer
+  const m = seg(t, K3.tapQ - 0.42, 0.42), fo = easeOut(seg(t, K3.tapQ - 0.42, 0.12)) * (1 - easeOut(seg(t, K3.right + 0.1, 0.25)))
+  f.style.left = lerp(340, tp.x, easeOut(m)) + 'px'; f.style.top = lerp(540, tp.y, easeOut(m)) + 'px'
+  put(f, { s: 1 - 0.28 * Math.sin(clamp(seg(t, K3.tapQ, 0.12)) * Math.PI * 0.5) * (1 - seg(t, K3.tapQ + 0.14, 0.14)), o: fo })
+  const rp = seg(t, K3.tapQ, 0.5); ring.style.left = tp.x + 'px'; ring.style.top = tp.y + 'px'
+  put(ring, { s: 0.25 + rp * 1.1, o: rp > 0 && rp < 1 ? (1 - rp) * 0.9 : 0 })
+  put($('k3-glow'), { s: 1 + 0.05 * Math.sin((t - A3) * 1.6) })
+}
+hit(K3.short, { size: 'big', shake: 14, r: 480, y: 400, c: '#58CC02' }); hit(K3.lessons, { size: 'big', shake: 14, r: 480, y: 620, c: '#58CC02' })
+cue(K3.start - 0.12, 'swish'); cue(K3.tapQ, 'tap'); cue(K3.right, 'correct')
+hit(K3.reason, { size: 'big', shake: 14, y: 320, r: 480, c: '#ffffff' }); hit(K3.after, { size: 'med', shake: 10, y: 490, r: 400, c: '#ffffff' }); hit(K3.answer, { size: 'big', shake: 22, y: 700, r: 560, c: '#58CC02', flash: 0.35 })
+moving(A3 - 0.1, A3 + 0.9); moving(K3.start - 0.05, K3.start + 0.35); moving(A3 + 1.0, A3 + 2.4); moving(K3.swap - 0.08, K3.swap + 0.3)
+
+// ── Scene 4: the Daily 5 on a laptop, then the message people share ───────────
+const A4 = T.s4
+const K4 = { try: A4 + 0.12, daily: A4 + 0.82, c: [A4 + 1.06, A4 + 1.3, A4 + 1.54], share: A4 + 1.75, score: A4 + 2.15, bub: A4 + 2.6, today2: A4 + 3.3 }
+const k4 = { el: $('k4'), t: A4 }
+k4.update = t => {
+  const xo = [K4.share - 0.08, 0.2, 380]
+  slam($('k4-a1'), t, K4.try, { s0: 1.7, sh: 10, r: -2, out: xo }); slam($('k4-a2'), t, K4.daily, { s0: 2.2, sh: 22, r: 3, rest: -1, out: xo, glitch: true })
+  slam($('k4-b1'), t, K4.share, { s0: 1.9, sh: 12, r: 3 }); slam($('k4-b2'), t, K4.score, { s0: 2.0, sh: 16, r: -3, glitch: true })
+  put($('k4-five'), { s: 1 + 0.03 * Math.sin((t - A4) * 1.3), o: easeOut(seg(t, A4, 0.5)) })   // the giant 5 behind everything breathes
+  // the laptop swings in from the side in 3D, settles facing us, and the camera slowly pushes in
+  const p = easeOutExpo(seg(t, A4 + 0.05, 0.85)), q = easeInOut(seg(t, A4 + 0.1, 1.5)), z = 1 + 0.12 * easeInOut(seg(t, A4 + 1.0, 3.0))
+  lap4.style.transform = `translate(${((1 - p) * 700).toFixed(1)}px, ${((1 - p) * 260).toFixed(1)}px) rotateY(${(-48 * (1 - q)).toFixed(2)}deg) rotateX(${(14 * (1 - q)).toFixed(2)}deg) scale(${z.toFixed(4)})`
+  const imgs = lap4.querySelectorAll('img')
+  imgs[0].style.opacity = 1; imgs[1].style.opacity = easeOut(seg(t, K4.today2, 0.25))
+  for (let i = 0; i < 3; i++) slam($('k4-c' + i), t, K4.c[i], { s0: 2.0, sh: 8, r: [10, -10, 8][i], rest: [-6, 5, -4][i], k: 13, sq: 0.05 })
+  // the share message
+  const bp = seg(t, K4.bub, 0.5)
+  put($('k4-bub'), { y: (1 - easeBack(bp, 2.0)) * 260, s: 0.7 + 0.3 * easeBack(bp, 2.0), o: easeOut(seg(t, K4.bub, 0.12)) })
+  $('k4-bub').querySelectorAll('.sq i').forEach((e, i) => { const lt = t - (K4.bub + 0.45 + i * 0.09); put(e, { s: lt < 0 ? 0.01 : easeBack(lt / 0.28, 2.6), o: lt < 0 ? 0 : 1 }) })
+  if (t >= K4.bub - 0.1) $('k4-c2').style.opacity = 1 - easeOut(seg(t, K4.bub - 0.1, 0.25))   // the stickers make way for the message
+}
+hit(K4.try, { size: 'med', shake: 10, y: 300, r: 420, c: '#fff' }); hit(K4.daily, { size: 'big', shake: 22, y: 440, r: 600, c: '#58CC02', flash: 0.4 })
+K4.c.forEach(t => hit(t, { size: 'small', ring: false, shake: 8 }))
+hit(K4.share, { size: 'big', shake: 14, y: 300, r: 480, c: '#fff' }); hit(K4.score, { size: 'big', shake: 16, y: 560, r: 520, c: '#58CC02' })
+cue(K4.bub, 'swish'); for (let i = 0; i < 5; i++) cue(K4.bub + 0.5 + i * 0.09, 'chip', { i }); cue(K4.bub + 1.0, 'ding'); cue(K4.today2, 'swish')
+moving(A4 - 0.1, A4 + 1.1); moving(K4.bub - 0.05, K4.bub + 0.5); moving(K4.today2 - 0.03, K4.today2 + 0.3)
+
+// ── Scene 5: AI feedback on writing and speaking ──────────────────────────────
+const A5 = T.s5
+const k5 = { el: $('k5'), t: A5 }
+{
+  const wave = $('k5-wave'); for (let i = 0; i < 24; i++) wave.appendChild(document.createElement('i'))
+  const words = 'I usually study in the evening because it is quiet.'.split(' ')
+  $('k5-tr').innerHTML = words.map(w => `<span>${w}</span>`).join(' ')
+}
+const SENTENCE = 'I am living here since 2019.', FLAG_FROM = 2, FLAG_TO = 11
+const K5 = { l1: A5 + 0.3, l2: A5 + 1.0, l3: A5 + 1.76, card: A5 + 0.55, type: A5 + 0.75, typeLen: 0.95, flag: A5 + 1.8, fb: A5 + 2.0, speak: A5 + 2.2, talk: A5 + 2.5, talkTo: A5 + 3.35, chips: A5 + 3.4 }
+const WAVE_H = [38, 62, 46, 80, 58, 92, 70, 44, 66, 84, 52, 74, 40, 60, 88, 54, 72, 48, 82, 64, 42, 76, 56, 90]
+k5.update = t => {
+  slam($('k5-l1'), t, K5.l1, { s0: 1.7, sh: 16, r: -2, glitch: true }); slam($('k5-l2'), t, K5.l2, { s0: 1.7, sh: 12, r: 2 }); slam($('k5-l3'), t, K5.l3, { s0: 1.8, sh: 14, r: -2, glitch: true })
+  put($('k5-blob'), { x: -(t - A5) * 14, y: -(t - A5) * 10 })
+  put($('k5-w'), { y: (1 - easeBack(seg(t, K5.card, 0.55))) * 220, o: easeOut(seg(t, K5.card, 0.2)) })
+  const n = Math.round(clamp((t - K5.type) / K5.typeLen) * SENTENCE.length), typed = SENTENCE.slice(0, n)
+  const flag = easeOut(seg(t, K5.flag, 0.25)), part = (a, b) => typed.slice(a, b)
+  const flagStyle = flag > 0 ? `background: rgba(255,75,75,${0.18 * flag}); box-shadow: 0 6px 0 rgba(255,75,75,${flag}); ` : ''
+  $('k5-text').innerHTML = `${part(0, FLAG_FROM)}<u style="${flagStyle}">${part(FLAG_FROM, FLAG_TO)}</u>${part(FLAG_TO)}` + (n < SENTENCE.length ? '<span class="caret"></span>' : '')
+  const fb = $('k5-fb'), fp = seg(t, K5.fb, 0.45)
+  fb.style.opacity = easeOut(seg(t, K5.fb, 0.2)); fb.style.transform = `translateY(${(1 - easeBack(fp)) * 40}px)`
+  put($('k5-s'), { y: (1 - easeBack(seg(t, K5.speak, 0.55))) * 260, o: easeOut(seg(t, K5.speak, 0.2)) })
+  const words = $('k5-tr').children, talking = t > K5.talk && t < K5.talkTo
+  for (let i = 0; i < words.length; i++) words[i].style.color = t > K5.talk + i * 0.095 ? '#131F24' : '#B4BEC4'
+  const bars = $('k5-wave').children
+  for (let i = 0; i < bars.length; i++) {
+    const amp = talking ? 0.35 + 0.65 * Math.abs(Math.sin((t - A5) * 7 + i * 0.9)) : 0.16
+    bars[i].style.height = Math.round(WAVE_H[i] * 1.1 * amp) + 'px'; bars[i].style.opacity = talking ? 1 : 0.35
+  }
+  document.querySelectorAll('#k5 .mic i').forEach((r, i) => { const p = talking ? (((t - A5) * 1.1 + i * 0.5) % 1) : 0; r.style.opacity = talking ? 0.7 * (1 - p) : 0; r.style.transform = `scale(${1 + p * 0.55})` })
+  for (let i = 0; i < 3; i++) put($('k5-c' + i), { y: (1 - easeBack(seg(t, K5.chips + i * 0.12, 0.4))) * 30, o: easeOut(seg(t, K5.chips + i * 0.12, 0.18)) })
+}
+hit(K5.l1, { size: 'big', shake: 14, y: 290, r: 520, c: '#131F24' }); hit(K5.l2, { size: 'med', shake: 10, y: 440, r: 420, c: '#131F24' }); hit(K5.l3, { size: 'big', shake: 12, y: 560, r: 480, c: '#131F24' })
+cue(K5.card - 0.1, 'swish')
+for (let k = 1; k <= SENTENCE.length; k++) if (SENTENCE[k - 1] !== ' ') cue(K5.type + K5.typeLen * (k - 0.5) / SENTENCE.length, 'key')
+cue(K5.flag, 'flag'); cue(K5.fb, 'feedback'); cue(K5.speak - 0.1, 'swish'); cue(K5.talk, 'mic')
+for (let i = 0; i < 3; i++) cue(K5.chips + i * 0.12 + 0.08, 'chip', { i })
+moving(K5.card - 0.05, K5.card + 0.6); moving(K5.speak - 0.05, K5.speak + 0.6)
+
+// ── Scene 6: on your phone or your laptop ─────────────────────────────────────
+const A6 = T.s6
+const K6 = { a: A6 + 0.2, b: A6 + 0.78, lap: A6 + 0.4, phone: A6 + 0.95, swap: A6 + 2.0 }
+const k6 = { el: $('k6'), t: A6 }
+k6.update = t => {
+  slam($('k6-a'), t, K6.a, { s0: 1.9, sh: 14, r: -3, rest: -1, glitch: true }); slam($('k6-b'), t, K6.b, { s0: 1.9, sh: 14, r: 3, rest: 1, glitch: true })
+  put($('k6-burst'), { r: -(t - A6) * 10 })
+  const lp = easeOutExpo(seg(t, K6.lap, 0.8)), lq = easeInOut(seg(t, K6.lap, 1.4)), fl = Math.sin((t - K6.lap) * 1.5) * 8
+  lap6.style.transform = `translate(${((1 - lp) * -820).toFixed(1)}px, ${((1 - lp) * 120 + fl).toFixed(1)}px) rotateY(${(40 * (1 - lq)).toFixed(2)}deg) scale(0.86)`
+  const ph = $('k6-phone'), pp = seg(t, K6.phone, 0.7), pf = Math.sin((t - K6.phone) * 1.7 + 1) * 10
+  ph.style.transform = `translateY(${((1 - easeBack(pp, 1.9)) * 900 + pf).toFixed(1)}px) rotateY(${(-26 * (1 - easeInOut(seg(t, K6.phone, 1.2)))).toFixed(2)}deg) rotateZ(${(-4 * (1 - easeOut(pp)) + 3).toFixed(2)}deg) scale(0.94)`
+  ph.style.opacity = t >= K6.phone - 0.05 ? 1 : 0
+  const imgs = lap6.querySelectorAll('img')
+  imgs[0].style.opacity = 1; imgs[1].style.opacity = easeOut(seg(t, K6.swap, 0.25))
+}
+hit(K6.a, { size: 'big', shake: 12, y: 290, r: 520, c: '#131F24' }); hit(K6.b, { size: 'big', shake: 12, y: 470, r: 520, c: '#ffffff' })
+cue(K6.lap - 0.1, 'swish'); cue(K6.phone - 0.05, 'swish'); hit(K6.phone + 0.25, { size: 'med', ring: false, shake: 8 }); cue(K6.swap, 'swish')
+moving(K6.lap - 0.05, K6.lap + 1.2); moving(K6.phone - 0.05, K6.phone + 1.0); moving(K6.swap - 0.03, K6.swap + 0.3)
+
+// ── Scene 7: the way in ───────────────────────────────────────────────────────
+const A7 = T.s7
+const K7 = { mascot: A7 + 0.12, ellt: A7 + 0.14, pulse: A7 + 0.9, free: A7 + 1.9, url: A7 + 2.85, fine: A7 + 3.0, hint: A7 + 3.4 }
+const k7 = { el: $('k7'), t: A7 }
+k7.update = t => {
+  const mp = seg(t, K7.mascot, 0.7), lt = t - A7
+  put($('k7-mascot'), { y: (1 - easeBack(mp, 2.2)) * 420 + (lt > 1.1 ? Math.sin((lt - 1.1) * 2.6) * 9 : 0), s: 0.5 + 0.5 * easeBack(mp, 2.2), r: (1 - easeOut(mp)) * -8, o: easeOut(seg(t, K7.mascot, 0.15)) })
+  slam($('k7-w1'), t, K7.ellt, { s0: 1.8, sh: 12, r: -4 }); slam($('k7-w2'), t, K7.pulse, { s0: 2.1, sh: 20, r: 4, glitch: true })
+  put($('k7-sub'), { y: (1 - easeBack(seg(t, K7.free, 0.5))) * 44, o: easeOut(seg(t, K7.free, 0.15)) })
+  put($('k7-free'), { s: 0.4 + 0.6 * easeBack(seg(t, K7.free, 0.5), 2.6) })
+  put($('k7-url'), { y: (1 - easeBack(seg(t, K7.url, 0.5))) * 80, s: 1 + 0.035 * Math.sin(seg(t, K7.url + 0.9, 0.7) * Math.PI), o: easeOut(seg(t, K7.url, 0.15)) })
+  put($('k7-hint'), { y: (1 - easeBack(seg(t, K7.hint, 0.5))) * 50, o: easeOut(seg(t, K7.hint, 0.15)) })
+  put($('k7-fine'), { o: easeOut(seg(t, K7.fine, 0.6)) })
+  put($('k7-glow'), { s: 1 + 0.05 * Math.sin(lt * 1.3) })
+}
+cue(K7.mascot - 0.05, 'mascot'); hit(K7.ellt, { size: 'med', shake: 10, y: 850, r: 420, c: '#58CC02' }); hit(K7.pulse, { size: 'big', shake: 22, y: 850, r: 640, c: '#58CC02', flash: 0.3 }); cue(K7.pulse, 'logo')
+hit(K7.free, { size: 'med', ring: false, shake: 6 }); cue(K7.url, 'pop'); cue(K7.hint + 0.1, 'ding')
+cue(A7 - 1.0, 'riser', { dur: 1.0 })
+moving(K7.mascot - 0.05, K7.mascot + 0.8); moving(K7.free - 0.03, K7.free + 0.4)
+
+// ── Putting it together ───────────────────────────────────────────────────────
+SCENES.push(k1, k2, k3, k4, k5, k6, k7)
+SCENES.forEach((sc, i) => {
+  sc.show = i === 0 ? -1 : sc.t - WD - 0.02
+  sc.hide = i === SCENES.length - 1 ? 1e9 : SCENES[i + 1].t + 0.04
+  if (i > 0) { moving(sc.t - WD - 0.02, sc.t + 0.1, 16); cue(sc.t - WD, 'whoosh', { dur: WD + 0.2, n: i }); cue(sc.t, 'scene', { n: i + 1 }) }
+})
+
+// The voice-over: each line starts on its cue (`sync` places a line so one of its words starts exactly there)
+cue(0.12, 'vo', { line: 'hook' }); cue(T.s2 + 0.12, 'vo', { line: 'skills' })
+cue(K3.short, 'vo', { line: 'short' }); cue(A3 + 1.9, 'vo', { line: 'reason' })
+cue(K4.try, 'vo', { line: 'daily' }); cue(A4 + 1.75, 'vo', { line: 'share' })
+cue(A5 + 0.12, 'vo', { line: 'ai' })
+cue(K7.pulse, 'vo', { line: 'brand', sync: 'pulse' }); cue(K7.free, 'vo', { line: 'free' }); cue(A7 + 3.4, 'vo', { line: 'home' })
+cue(DURATION, 'end')
+CUES.sort((a, b) => a.t - b.t)
+
+const ringPool = []
+for (let i = 0; i < 10; i++) { const d = document.createElement('div'); d.className = 'ring'; $('rings').appendChild(d); ringPool.push(d) }
+const edgeBand = $('edge-band'), edgeLine = $('edge-line')
+
+window.seek = t => {
+  // the scenes (each one clipped by its own wipe while it arrives)
+  let wipe = null
+  SCENES.forEach((sc, i) => {
+    const on = t >= sc.show && t < sc.hide
+    if (on !== sc.on) { sc.el.style.display = on ? 'block' : 'none'; sc.on = on }
+    if (!on) return
+    sc.update(t)
+    const p = sceneWipe(i, t)
+    if (p == null) sc.el.style.clipPath = 'none'
+    else {
+      const xe = lerp(-SLANT - 20, W + SLANT + 20, p)
+      sc.el.style.clipPath = `polygon(0px 0px, ${(xe + SLANT).toFixed(1)}px 0px, ${(xe - SLANT).toFixed(1)}px ${H}px, 0px ${H}px)`
+      wipe = { xe, i }
+    }
+  })
+  // the slanted edge that leads each wipe
+  const edge = $('edge')
+  if (wipe) {
+    edge.style.display = 'block'
+    edge.style.transform = `translate(${wipe.xe.toFixed(1)}px, ${H / 2}px) rotate(${(Math.atan(SLANT * 2 / H) * 180 / Math.PI).toFixed(3)}deg)`
+    edgeLine.style.cssText = 'left: -10px; width: 20px; background: #fff'
+    edgeBand.style.cssText = `left: -230px; width: 220px; background: ${ACCENT[wipe.i]}`
+  } else edge.style.display = 'none'
+  // rings, flashes, shakes
+  let n = 0
+  for (const b of BURSTS) {
+    const lt = t - b.t
+    if (lt < 0 || lt > 0.5 || n >= ringPool.length) continue
+    const d = ringPool[n++], p = easeOut(lt / 0.5), r = b.r * (0.25 + 0.95 * p)
+    d.style.display = 'block'
+    d.style.left = (b.x - r) + 'px'; d.style.top = (b.y - r) + 'px'; d.style.width = d.style.height = (2 * r) + 'px'
+    d.style.borderWidth = Math.max(2, 22 * (1 - p)) + 'px'; d.style.borderColor = b.c; d.style.opacity = 0.75 * (1 - p)
+  }
+  for (; n < ringPool.length; n++) ringPool[n].style.display = 'none'
+  let f = 0
+  for (const x of FLASHES) { const lt = t - x.t; if (lt >= 0 && lt < x.d) f = Math.max(f, x.peak * Math.pow(1 - lt / x.d, 2)) }
+  $('flash').style.opacity = f
+  let sx = 0, sy = 0
+  for (const s of SHAKES) { const lt = t - s.t; if (lt >= 0 && lt < 0.6) { sx += shk(lt, s.amp, 12); sy += shkY(lt, s.amp * 0.8, 12) } }
+  $('world').style.transform = `translate(${sx.toFixed(2)}px, ${sy.toFixed(2)}px) scale(${(1 + (Math.abs(sx) + Math.abs(sy)) / 520).toFixed(4)})`
+}
+window.VIDEO = { duration: DURATION, fps: FPS, cues: CUES, motion: MOTION }
+window.seek(0)
+</script>
+</body>
+</html>

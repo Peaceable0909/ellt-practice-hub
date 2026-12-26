@@ -43,6 +43,8 @@ One a day, in the evening in your students' time zone. The words are in `posts.c
 | 9 | Vocabulary and reviews | post-09 | /english-vocabulary-practice |
 | 10 | A daily habit | post-10 | /play |
 
+Post 1 can use either promo video in `marketing/video`: the first one (`elltpulse-promo-9x16.mp4`, calm and clear) or the faster moving-text one (`elltpulse-kinetic-9x16.mp4`, see `marketing/video/README.md`). The owner picks which goes out first; the other can go out later as a post of its own.
+
 Rules for the words (also at the top of `posts.cjs`): say only what the site itself says; no scores, "number one", testimonials or student counts; no emojis; do not mention the Google Play app until it is live; do not name exam-book practice sets as a feature.
 
 ## 4. Groups, by hand (ten minutes a day)
