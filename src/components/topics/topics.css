@@ -89,5 +89,28 @@
 
 .tp-note { margin: 34px 0 0; padding-top: 16px; border-top: 1.5px solid var(--border); font-size: 13px; font-weight: 600; line-height: 1.7; color: var(--textM); }
 
+/* The side column: only on a desktop screen (the box that says where to practise would only repeat the end of the guide on a phone) */
+.tp-cta { display: none; }
+
 @media (min-width: 640px) { .tp-h1 { font-size: 36px; } }
+
+/* From 1000px up (where the app switches to its top nav) the guide is a reading column with "In this guide" beside it, which stays in view
+   while the guide scrolls. Grid items do not share their margins, so the sections keep the space between them with their own top margin. */
+@media (min-width: 1000px) {
+  .tp { display: grid; grid-template-columns: minmax(0, 720px) 280px; column-gap: 56px; align-items: start; }
+  .tp > * { grid-column: 1; min-width: 0; }
+  .tp > .tp-side { grid-column: 2; grid-row: 1 / span 40; position: sticky; top: 24px; }   /* the extra rows are empty: they only let the side column run alongside the whole guide */
+  .tp > section { margin-top: 24px; }
+  .tp > section > .tp-h2:first-child { margin-top: 0; }
+  .tp > .tp-practise { margin-top: 38px; }
+  .tp > .tp-practise .tp-h2:first-child { margin-top: 20px; }
+  .tp > .tp-note { margin-top: 34px; }
+  .tp-side .tp-toc { margin-top: 0; }
+  .tp-toc ol { padding-left: 20px; font-size: 14.5px; }
+  .tp-cta { display: block; margin-top: 16px; padding: 16px; border-radius: 18px; border: 2px solid var(--border); border-bottom: 4px solid var(--borderB); background: var(--bg2); }
+  .tp-cta-h { margin: 0 0 4px; font-size: 16px; font-weight: 900; color: var(--text); }
+  .tp-cta-p { margin: 0 0 12px; font-size: 14px; font-weight: 600; line-height: 1.55; color: var(--textM); }
+  .tp-cta .tp-btn { display: flex; width: 100%; margin-top: 8px; padding: 0 12px; font-size: 14px; text-align: center; }
+  .tp-cta .tp-btn:first-of-type { margin-top: 0; }
+}
 @media (prefers-reduced-motion: no-preference) { .tp-related-list a, .tp-btn { transition: border-color .15s ease, filter .15s ease; } }

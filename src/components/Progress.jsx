@@ -385,88 +385,91 @@ function OverviewTab({ results, streak, top = null }) {
   const overall = overallBand != null ? overallBand.toFixed(1) : null
 
   return (
-    <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
-      {top}
+    <div className="pg-cols">
+      {/* One stack on a phone. From 1000px up the level, the recent XP and the achievements are the main column and the skill numbers sit beside them (src/index.css) */}
+      {top && <div className="pg-main">{top}</div>}
 
-      {/* Top stats */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:10 }}>
-        <StatChip label="Tests Done"   value={results.length}              color="var(--blue)"   icon={BarChart2}   />
-        <StatChip label="Avg Band"     value={overall?`Band ${overall}`:null} color="var(--green)"  icon={TrendingUp}  />
-        <StatChip label="Day Streak"   value={streak}                      color="var(--amber)"  icon={AlertTriangle} />
-      </div>
+      <div className="pg-rail">
+        {/* Top stats */}
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:10 }}>
+          <StatChip label="Tests Done"   value={results.length}              color="var(--blue)"   icon={BarChart2}   />
+          <StatChip label="Avg Band"     value={overall?`Band ${overall}`:null} color="var(--green)"  icon={TrendingUp}  />
+          <StatChip label="Day Streak"   value={streak}                      color="var(--amber)"  icon={AlertTriangle} />
+        </div>
 
-      {/* Skill summary */}
-      <div style={{ background:'var(--bg2)', border:'1.5px solid var(--border)', borderRadius:14, padding:16, boxShadow:'var(--shadow)' }}>
-        <div style={{ fontSize:11, fontWeight:800, color:'var(--textM)', textTransform:'uppercase', letterSpacing:'0.6px', marginBottom:12 }}>Performance by Skill</div>
-        {skills.map(skill => {
-          const count = results.filter(r=>r.skill===skill).length
-          const col  = SKILL_COLOR[skill]
-          const Icon = SKILL_ICON[skill]
-          const score = scoreBySkill[skill]
-          const display = score ? formatSkillScore(score) : null
-          const pctNum = score ? score.score : null
-          return (
-            <div key={skill} style={{ marginBottom:12 }}>
-              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:5 }}>
-                <div style={{ display:'flex', alignItems:'center', gap:7 }}>
-                  <Icon size={14} color={col} />
-                  <span style={{ fontSize:13, fontWeight:800, color:'var(--text)' }}>{SKILL_LABEL[skill]}</span>
-                  <span style={{ fontSize:11, color:'var(--textM)', fontWeight:600 }}>({count} tests)</span>
+        {/* Skill summary */}
+        <div style={{ background:'var(--bg2)', border:'1.5px solid var(--border)', borderRadius:14, padding:16, boxShadow:'var(--shadow)' }}>
+          <div style={{ fontSize:11, fontWeight:800, color:'var(--textM)', textTransform:'uppercase', letterSpacing:'0.6px', marginBottom:12 }}>Performance by Skill</div>
+          {skills.map(skill => {
+            const count = results.filter(r=>r.skill===skill).length
+            const col  = SKILL_COLOR[skill]
+            const Icon = SKILL_ICON[skill]
+            const score = scoreBySkill[skill]
+            const display = score ? formatSkillScore(score) : null
+            const pctNum = score ? score.score : null
+            return (
+              <div key={skill} style={{ marginBottom:12 }}>
+                <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:5 }}>
+                  <div style={{ display:'flex', alignItems:'center', gap:7 }}>
+                    <Icon size={14} color={col} />
+                    <span style={{ fontSize:13, fontWeight:800, color:'var(--text)' }}>{SKILL_LABEL[skill]}</span>
+                    <span style={{ fontSize:11, color:'var(--textM)', fontWeight:600 }}>({count} tests)</span>
+                  </div>
+                  <span style={{ fontSize:14, fontWeight:900, color:pctNum>=78?'var(--green)':pctNum>=55?'var(--amber)':'var(--coral)' }}>{display || '—'}</span>
                 </div>
-                <span style={{ fontSize:14, fontWeight:900, color:pctNum>=78?'var(--green)':pctNum>=55?'var(--amber)':'var(--coral)' }}>{display || '—'}</span>
+                <div style={{ height:7, background:'var(--bg3)', borderRadius:99, overflow:'hidden' }}>
+                  <div style={{ height:'100%', width:`${Math.min(100, pctNum||0)}%`, background:pctNum>=78?'var(--green)':pctNum>=55?'var(--amber)':'var(--coral)', borderRadius:99, transition:'width 1s ease' }} />
+                </div>
               </div>
-              <div style={{ height:7, background:'var(--bg3)', borderRadius:99, overflow:'hidden' }}>
-                <div style={{ height:'100%', width:`${Math.min(100, pctNum||0)}%`, background:pctNum>=78?'var(--green)':pctNum>=55?'var(--amber)':'var(--coral)', borderRadius:99, transition:'width 1s ease' }} />
+            )
+          })}
+        </div>
+
+        {/* Weakest skill recommendation */}
+        {(() => {
+          // The Google Play app has no Listening sets, so it never sends someone there (src/lib/playContent.js)
+          const withData = skillScores(results).filter(s => openSkills().includes(s.skill))
+          if (withData.length < 2) return null
+          const worst = lowestSkill(withData)
+          const best  = highestSkill(withData)
+          const worstDisplay = formatSkillScore(worst)
+          const bestDisplay  = formatSkillScore(best)
+          return (
+            <div style={{ background:'var(--amberBg)', border:'2px solid var(--amber)', borderRadius:14, padding:'14px 16px' }}>
+              <div style={{ display:'flex', alignItems:'flex-start', gap:10 }}>
+                <AlertTriangle size={18} color="var(--amber)" style={{ flexShrink:0, marginTop:2 }} />
+                <div>
+                  <div style={{ fontSize:13, fontWeight:900, color:'var(--text)', marginBottom:4 }}>
+                    Focus on {SKILL_LABEL[worst.skill]} this week
+                  </div>
+                  <div style={{ fontSize:12, color:'var(--textM)', fontWeight:600, lineHeight:1.6 }}>
+                    Your {SKILL_LABEL[worst.skill].toLowerCase()} average is {worstDisplay} — your lowest skill.
+                    {best.skill !== worst.skill && ` Your ${SKILL_LABEL[best.skill].toLowerCase()} is strongest at ${bestDisplay}.`}
+                    {' '}Spend extra time here before your exam.
+                  </div>
+                  <Link to={`/practice/${worst.skill}`}
+                    style={{ display:'inline-flex', alignItems:'center', marginTop:10, padding:'8px 14px', minHeight:36, borderRadius:10, border:'2px solid var(--amber)', borderBottom:'3px solid #cc7700', background:'transparent', color:'var(--amber)', fontWeight:800, fontSize:12, fontFamily:'Nunito, sans-serif', textDecoration:'none' }}>
+                    Practice {SKILL_LABEL[worst.skill]} →
+                  </Link>
+                </div>
               </div>
             </div>
           )
-        })}
-      </div>
+        })()}
 
-      {/* Weakest skill recommendation */}
-      {(() => {
-        // The Google Play app has no Listening sets, so it never sends someone there (src/lib/playContent.js)
-        const withData = skillScores(results).filter(s => openSkills().includes(s.skill))
-        if (withData.length < 2) return null
-        const worst = lowestSkill(withData)
-        const best  = highestSkill(withData)
-        const worstDisplay = formatSkillScore(worst)
-        const bestDisplay  = formatSkillScore(best)
-        return (
-          <div style={{ background:'var(--amberBg)', border:'2px solid var(--amber)', borderRadius:14, padding:'14px 16px' }}>
-            <div style={{ display:'flex', alignItems:'flex-start', gap:10 }}>
-              <AlertTriangle size={18} color="var(--amber)" style={{ flexShrink:0, marginTop:2 }} />
-              <div>
-                <div style={{ fontSize:13, fontWeight:900, color:'var(--text)', marginBottom:4 }}>
-                  Focus on {SKILL_LABEL[worst.skill]} this week
-                </div>
-                <div style={{ fontSize:12, color:'var(--textM)', fontWeight:600, lineHeight:1.6 }}>
-                  Your {SKILL_LABEL[worst.skill].toLowerCase()} average is {worstDisplay} — your lowest skill.
-                  {best.skill !== worst.skill && ` Your ${SKILL_LABEL[best.skill].toLowerCase()} is strongest at ${bestDisplay}.`}
-                  {' '}Spend extra time here before your exam.
-                </div>
-                <Link to={`/practice/${worst.skill}`}
-                  style={{ display:'inline-flex', alignItems:'center', marginTop:10, padding:'8px 14px', minHeight:36, borderRadius:10, border:'2px solid var(--amber)', borderBottom:'3px solid #cc7700', background:'transparent', color:'var(--amber)', fontWeight:800, fontSize:12, fontFamily:'Nunito, sans-serif', textDecoration:'none' }}>
-                  Practice {SKILL_LABEL[worst.skill]} →
-                </Link>
-              </div>
-            </div>
-          </div>
-        )
-      })()}
-
-      {/* 7-day activity */}
-      <div style={{ background:'var(--bg2)', border:'1.5px solid var(--border)', borderRadius:14, padding:16, boxShadow:'var(--shadow)' }}>
-        <div style={{ fontSize:11, fontWeight:800, color:'var(--textM)', textTransform:'uppercase', letterSpacing:'0.6px', marginBottom:12 }}>Activity — Last 7 Days</div>
-        <ResponsiveContainer width="100%" height={140}>
-          <BarChart data={activityData} margin={{top:5,right:10,left:-20,bottom:0}}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis dataKey="day" tick={{fontSize:10,fill:'var(--textM)'}} />
-            <YAxis tick={{fontSize:10,fill:'var(--textM)'}} allowDecimals={false} />
-            <Tooltip />
-            <Bar dataKey="tests" fill="var(--green)" radius={[5,5,0,0]} name="Tests" />
-          </BarChart>
-        </ResponsiveContainer>
+        {/* 7-day activity */}
+        <div style={{ background:'var(--bg2)', border:'1.5px solid var(--border)', borderRadius:14, padding:16, boxShadow:'var(--shadow)' }}>
+          <div style={{ fontSize:11, fontWeight:800, color:'var(--textM)', textTransform:'uppercase', letterSpacing:'0.6px', marginBottom:12 }}>Activity — Last 7 Days</div>
+          <ResponsiveContainer width="100%" height={140}>
+            <BarChart data={activityData} margin={{top:5,right:10,left:-20,bottom:0}}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="day" tick={{fontSize:10,fill:'var(--textM)'}} />
+              <YAxis tick={{fontSize:10,fill:'var(--textM)'}} allowDecimals={false} />
+              <Tooltip />
+              <Bar dataKey="tests" fill="var(--green)" radius={[5,5,0,0]} name="Tests" />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       </div>
     </div>
   )

@@ -1,0 +1,19 @@
+/* The public Daily 5 (see Play.jsx). On a phone the first screen is one centred column; from 1000px up, where the page uses the width of the
+   site, the words sit on the left and the mascot on the right, and the quiz and the result stay in one column of a sensible width. */
+.d5-intro { text-align: center; }
+.d5-art { display: block; margin: 0 auto 8px; width: 96px; height: 77px; }
+.d5-date { font-size: 12px; font-weight: 900; color: var(--textM); text-transform: uppercase; letter-spacing: 0.8px; }
+.d5-h1 { font-size: 28px; font-weight: 900; line-height: 1.2; margin: 6px 0 8px; color: var(--text); }
+.d5-lead { font-size: 16px; font-weight: 600; line-height: 1.6; color: var(--textM); max-width: 420px; margin: 0 auto 16px; }
+.d5-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 20px; }
+
+@media (min-width: 1000px) {
+  .d5-intro { display: grid; grid-template-columns: minmax(0, 1fr) 340px; column-gap: 72px; align-items: center; text-align: left; padding: 20px 0 4px; }
+  .d5-intro > * { grid-column: 1; }
+  .d5-intro > .d5-art { grid-column: 2; grid-row: 1 / span 8; justify-self: center; width: 300px; height: auto; margin: 0; }
+  .d5-intro > .d5-ad { grid-column: 1 / -1; }
+  .d5-h1 { font-size: 46px; line-height: 1.08; letter-spacing: -0.6px; margin: 8px 0 14px; }
+  .d5-lead { font-size: 19px; max-width: 540px; margin: 0 0 22px; }
+  .d5-chips { justify-content: flex-start; margin-bottom: 26px; }
+  .d5-focus { max-width: 640px; margin: 0 auto; }
+}

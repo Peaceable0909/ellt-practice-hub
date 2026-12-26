@@ -10,7 +10,7 @@ import UnitPath, { nodeCount } from './Path'
 
 // The Learn page: where the student stands, what to do next, what is due for revision, and the path itself (docs/LEARN.md).
 
-const Page = ({ children }) => <div className="app-container fade-up" style={{ maxWidth: 640 }}>{children}</div>
+const Page = ({ children }) => <div className="app-container app-narrow dt-wide fade-up">{children}</div>
 
 function UpNext({ sum, gated, label, ad, seconds }) {
   const next = sum.next
@@ -208,88 +208,97 @@ export default function Learn({ rows, ready, learn, todayKey, unlock }) {
 
   return (
     <Page>
-      <header style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-        <span aria-hidden="true" style={{ width: 48, height: 48, borderRadius: 14, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--greenD)', borderBottom: '4px solid #2f6d00', color: '#fff' }}>
-          <GraduationCap size={26} />
-        </span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 style={{ fontSize: 24, fontWeight: 900, color: 'var(--text)', lineHeight: 1.15, margin: 0 }}>Learn</h1>
-          <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--textM)', margin: '2px 0 0', lineHeight: 1.4 }}>Short lessons: learn the rule, then use it.</p>
-        </div>
-        <div style={{ textAlign: 'right', flexShrink: 0 }} aria-label={`${sum.doneCount} of ${sum.lessonCount} lessons done`}>
-          <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text)', lineHeight: 1 }}>{sum.doneCount}<span style={{ fontSize: 14, color: 'var(--textM)' }}>/{sum.lessonCount}</span></div>
-          <div style={{ fontSize: 10, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--textM)', marginTop: 3 }}>lessons done</div>
-        </div>
-      </header>
+      <div className="dt-split">
+        <div className="dt-top">
+          <header style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+            <span aria-hidden="true" style={{ width: 48, height: 48, borderRadius: 14, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--greenD)', borderBottom: '4px solid #2f6d00', color: '#fff' }}>
+              <GraduationCap size={26} />
+            </span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h1 style={{ fontSize: 24, fontWeight: 900, color: 'var(--text)', lineHeight: 1.15, margin: 0 }}>Learn</h1>
+              <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--textM)', margin: '2px 0 0', lineHeight: 1.4 }}>Short lessons: learn the rule, then use it.</p>
+            </div>
+            <div style={{ textAlign: 'right', flexShrink: 0 }} aria-label={`${sum.doneCount} of ${sum.lessonCount} lessons done`}>
+              <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text)', lineHeight: 1 }}>{sum.doneCount}<span style={{ fontSize: 14, color: 'var(--textM)' }}>/{sum.lessonCount}</span></div>
+              <div style={{ fontSize: 10, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--textM)', marginTop: 3 }}>lessons done</div>
+            </div>
+          </header>
 
-      {waiting > 0 && (
-        <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14, padding: '10px 12px', borderRadius: 14, border: '2px solid var(--amber)', background: 'var(--amberBg)' }}>
-          <CloudOff size={18} color="var(--amber)" aria-hidden="true" style={{ flexShrink: 0 }} />
-          <div style={{ flex: 1, minWidth: 180, fontSize: 13, fontWeight: 700, lineHeight: 1.45, color: 'var(--text)' }}>
-            {waiting === 1 ? '1 finished lesson is' : `${waiting} finished lessons are`} waiting to upload. {waiting === 1 ? 'It already counts' : 'They already count'} on your path, and earn XP once uploaded.
-          </div>
-          <button type="button" className="duo-btn duo-btn-outline" disabled={learn?.syncing} onClick={() => learn?.flush?.()} style={{ padding: '9px 14px', fontSize: 12, width: 'auto' }}>
-            <RefreshCw size={14} aria-hidden="true" /> {learn?.syncing ? 'Uploading…' : 'Upload now'}
-          </button>
-        </div>
-      )}
-
-      <UpNext sum={sum} gated={nextPaid} label={label} ad={nextAd} seconds={gate?.ads?.seconds} />
-      <Revision sum={sum} todayKey={todayKey} />
-
-      {SECTIONS.map((section, si) => {
-        const empty = section.units.length === 0          // a section that is only announced so far
-        return (
-        <section key={section.id} aria-labelledby={`learn-${section.id}`} style={{ marginTop: empty ? 20 : 28 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-            <h2 id={`learn-${section.id}`} style={{ fontSize: 18, fontWeight: 900, color: empty ? 'var(--textM)' : 'var(--text)', margin: 0 }}>Section {si + 1} · {section.title}</h2>
-            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--textM)' }}>{empty ? `${section.level} · coming soon` : section.level}</span>
-          </div>
-          <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--textM)', margin: empty ? '4px 0 0' : '4px 0 14px', lineHeight: 1.5 }}>{section.blurb}</p>
-
-          {!empty && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              {section.units.filter(u => !u.soon).map(u => {
-                const unit = INDEX.byUnit.get(u.id)
-                const unitState = stateOf(u.id)
-                const gated = paid(u.id)
-                const adFirst = adFor(u.id) && unitState.state === 'current'      // only the unit the student is about to start: later ones are locked by order
-                const offer = gated && !offered
-                if (offer) offered = true
-                const wave0 = wave
-                wave += nodeCount(unit)
-                return (
-                  <Fragment key={u.id}>
-                    {offer && (
-                      <div data-offer="path">
-                        <Row to="/learn/unlock" icon={LockKeyhole} tone="var(--purple)" title="The rest is the full course"
-                          sub={offerLine} label={`Unlock the full course. ${offerLine}`} />
-                      </div>
-                    )}
-                    <div data-unit={u.id} data-unit-state={unitState.state} data-unit-paid={gated ? 'true' : undefined}>
-                      <UnitHeader unit={unit} unitState={unitState} gated={gated} adFirst={adFirst} />
-                      <UnitPath unit={unit} unitState={unitState} progress={sum.progress} status={sum.path.status} wave0={wave0} blocker={sum.next?.title} onLocked={setToast} gated={gated} adFirst={adFirst} />
-                    </div>
-                  </Fragment>
-                )
-              })}
-              {section.units.some(u => u.soon) && (
-                <div>
-                  <div style={{ ...sectionLabel, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}><Sparkles size={14} aria-hidden="true" /> Coming next</div>
-                  <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {section.units.filter(u => u.soon).map(u => <Soon key={u.id} title={u.title} blurb={u.blurb} />)}
-                  </ul>
-                </div>
-              )}
+          {waiting > 0 && (
+            <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14, padding: '10px 12px', borderRadius: 14, border: '2px solid var(--amber)', background: 'var(--amberBg)' }}>
+              <CloudOff size={18} color="var(--amber)" aria-hidden="true" style={{ flexShrink: 0 }} />
+              <div style={{ flex: 1, minWidth: 180, fontSize: 13, fontWeight: 700, lineHeight: 1.45, color: 'var(--text)' }}>
+                {waiting === 1 ? '1 finished lesson is' : `${waiting} finished lessons are`} waiting to upload. {waiting === 1 ? 'It already counts' : 'They already count'} on your path, and earn XP once uploaded.
+              </div>
+              <button type="button" className="duo-btn duo-btn-outline" disabled={learn?.syncing} onClick={() => learn?.flush?.()} style={{ padding: '9px 14px', fontSize: 12, width: 'auto' }}>
+                <RefreshCw size={14} aria-hidden="true" /> {learn?.syncing ? 'Uploading…' : 'Upload now'}
+              </button>
             </div>
           )}
-        </section>
-        )
-      })}
+        </div>
 
-      <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--textM)', textAlign: 'center', margin: '28px 0 0', lineHeight: 1.5 }}>
-        Levels are a guide to how hard the lessons are, not an official CEFR result.
-      </p>
+        {/* Up next and revision: in a column beside the path on a desktop screen, above it on a phone (src/index.css, dt-split) */}
+        <div className="dt-rail dt-sticky">
+          <UpNext sum={sum} gated={nextPaid} label={label} ad={nextAd} seconds={gate?.ads?.seconds} />
+          <Revision sum={sum} todayKey={todayKey} />
+        </div>
+
+        <div className="dt-main">
+          {SECTIONS.map((section, si) => {
+            const empty = section.units.length === 0          // a section that is only announced so far
+            return (
+            <section key={section.id} aria-labelledby={`learn-${section.id}`} style={{ marginTop: empty ? 20 : 28 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                <h2 id={`learn-${section.id}`} style={{ fontSize: 18, fontWeight: 900, color: empty ? 'var(--textM)' : 'var(--text)', margin: 0 }}>Section {si + 1} · {section.title}</h2>
+                <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--textM)' }}>{empty ? `${section.level} · coming soon` : section.level}</span>
+              </div>
+              <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--textM)', margin: empty ? '4px 0 0' : '4px 0 14px', lineHeight: 1.5 }}>{section.blurb}</p>
+
+              {!empty && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                  {section.units.filter(u => !u.soon).map(u => {
+                    const unit = INDEX.byUnit.get(u.id)
+                    const unitState = stateOf(u.id)
+                    const gated = paid(u.id)
+                    const adFirst = adFor(u.id) && unitState.state === 'current'      // only the unit the student is about to start: later ones are locked by order
+                    const offer = gated && !offered
+                    if (offer) offered = true
+                    const wave0 = wave
+                    wave += nodeCount(unit)
+                    return (
+                      <Fragment key={u.id}>
+                        {offer && (
+                          <div data-offer="path">
+                            <Row to="/learn/unlock" icon={LockKeyhole} tone="var(--purple)" title="The rest is the full course"
+                              sub={offerLine} label={`Unlock the full course. ${offerLine}`} />
+                          </div>
+                        )}
+                        <div data-unit={u.id} data-unit-state={unitState.state} data-unit-paid={gated ? 'true' : undefined}>
+                          <UnitHeader unit={unit} unitState={unitState} gated={gated} adFirst={adFirst} />
+                          <UnitPath unit={unit} unitState={unitState} progress={sum.progress} status={sum.path.status} wave0={wave0} blocker={sum.next?.title} onLocked={setToast} gated={gated} adFirst={adFirst} />
+                        </div>
+                      </Fragment>
+                    )
+                  })}
+                  {section.units.some(u => u.soon) && (
+                    <div>
+                      <div style={{ ...sectionLabel, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}><Sparkles size={14} aria-hidden="true" /> Coming next</div>
+                      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {section.units.filter(u => u.soon).map(u => <Soon key={u.id} title={u.title} blurb={u.blurb} />)}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+            )
+          })}
+
+          <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--textM)', textAlign: 'center', margin: '28px 0 0', lineHeight: 1.5 }}>
+            Levels are a guide to how hard the lessons are, not an official CEFR result.
+          </p>
+        </div>
+      </div>
 
       <div role="status" aria-live="polite" className="learn-toast" data-open={toast ? 'true' : 'false'}>{toast}</div>
     </Page>

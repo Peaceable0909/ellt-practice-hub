@@ -124,6 +124,50 @@ body {
   .app-container { padding: 28px 24px 40px; }
 }
 
+/* ─── DESKTOP LAYOUT ─────────────────────────────────────
+   A screen that is one narrow column on a phone (Today, Learn) says so with `app-narrow`. From 1000px up, which is where the top
+   nav takes over from the bottom bar, `dt-wide` lets it use the width of the app and `dt-split` lays it out as a main column beside a side
+   column. Below 1000px (phones, tablets held upright, the Android app) none of this applies: each screen is the single column it always
+   was, with its parts in the same order. A lesson is a focused task, so it stays one column of the same width everywhere.
+   In a `dt-split` the parts are written in the order a phone shows them: `dt-top`, then `dt-rail` or `dt-main`, then `dt-foot`. */
+.app-narrow { max-width: 640px; }
+.dt-split > * { min-width: 0; }
+@media (min-width: 1000px) {
+  .app-narrow.dt-wide { max-width: 1100px; }
+  .dt-split {
+    display: grid; align-items: start; column-gap: 28px;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-rows: auto auto 1fr;       /* the last row takes the slack when the side column is the taller one, so the main column never stretches */
+    grid-template-areas: "top rail" "main rail" "foot rail";
+  }
+  .dt-split > .dt-top  { grid-area: top; }
+  .dt-split > .dt-main { grid-area: main; }
+  .dt-split > .dt-rail { grid-area: rail; }
+  .dt-split > .dt-foot { grid-area: foot; }
+}
+/* The side column of Learn stays in view while the long path scrolls, when the window is tall enough to hold it */
+@media (min-width: 1000px) and (min-height: 760px) {
+  .dt-split > .dt-sticky { position: sticky; top: 82px; }
+}
+
+/* A listening test (Practice/TestTaker.jsx): from 1000px up the audio is a column of its own that stays in view while the questions scroll */
+@media (min-width: 1000px) {
+  .lt-cols { display: grid; grid-template-columns: 340px minmax(0, 1fr); column-gap: 24px; align-items: start; }
+  .lt-cols > * { grid-column: 2; min-width: 0; }
+  .lt-cols > .lt-audio { grid-column: 1; grid-row: 1 / span 4; position: sticky; top: 80px; }
+}
+
+/* The Progress overview: one stack on a phone; from 1000px up the level, recent XP and achievements are the main column, with the skill numbers
+   beside them (the order of the pieces is the same in both). The side column stays in view only when the window is tall enough to hold it. */
+.pg-cols { display: flex; flex-direction: column; gap: 16px; }
+.pg-main, .pg-rail { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (min-width: 1000px) {
+  .pg-cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 24px; align-items: start; }
+}
+@media (min-width: 1000px) and (min-height: 900px) {
+  .pg-rail { position: sticky; top: 82px; }
+}
+
 /* ─── DUOLINGO BUTTON ───────────────────────────────── */
 .duo-btn {
   display: inline-flex; align-items: center; justify-content: center;

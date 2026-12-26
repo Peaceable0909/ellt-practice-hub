@@ -105,9 +105,11 @@ export default function TestTaker({ test, skill, prev, addResult, onBack, userId
         )}
       </div>
 
+      {/* From 1000px up a listening test puts the audio in a column of its own that stays in view while the questions scroll (src/index.css, lt-cols); the reading test does the same with its passage below. On a phone nothing changes. */}
+      <div className={isReading ? undefined : 'lt-cols'}>
       {/* Listening audio */}
       {!isReading && (
-        <div style={{ background:'var(--blueBg)', border:'2px solid var(--blueBdr)', borderRadius:16, padding:16, marginBottom:14 }}>
+        <div className="lt-audio" style={{ background:'var(--blueBg)', border:'2px solid var(--blueBdr)', borderRadius:16, padding:16, marginBottom:14 }}>
           <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
             <Headphones size={18} color="var(--blue)" />
             <span style={{ fontSize:13, fontWeight:800, color:'var(--blue)', textTransform:'uppercase', letterSpacing:'0.4px' }}>Listen First</span>
@@ -281,6 +283,7 @@ export default function TestTaker({ test, skill, prev, addResult, onBack, userId
       )}
       </div>{/* close inner questions div */}
       </div>{/* close two-col or plain div */}
+      </div>{/* close lt-cols */}
     </div>
   )
 }

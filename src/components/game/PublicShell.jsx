@@ -4,6 +4,7 @@ import { Moon, Sun } from 'lucide-react'
 import SiteFooter from '../SiteFooter'
 import { pageFor } from '../../lib/seo'
 import { consumeTakeOver } from '../../lib/boot'
+import './public-shell.css'
 
 // The frame around the pages anyone can open without signing in (the public Daily 5, the privacy page and the information
 // pages in components/trust): the logo, a theme switch, a way into the app, and the footer with the links people look for.
@@ -35,7 +36,9 @@ function Breadcrumb({ pathname, trail }) {
   )
 }
 
-export default function PublicShell({ children, loggedIn = false, dark, setDark, width = 560, trail }) {
+// `width` is the width of the page's text column. From 1000px up the header and the footer use the width of the whole site, and a page that
+// lays out columns of its own (the study guides) says `wide`, so that its main part can too (src/components/game/public-shell.css).
+export default function PublicShell({ children, loggedIn = false, dark, setDark, width = 560, trail, wide = false }) {
   const { hash, pathname } = useLocation()
 
   // A link such as /privacy#sponsors scrolls to its heading; any other visit starts at the top. The page counts too:
@@ -55,7 +58,7 @@ export default function PublicShell({ children, loggedIn = false, dark, setDark,
       {/* There is no bottom bar on these pages, so the space the app keeps for it is not needed */}
       <style>{'body { padding-bottom: 0 !important; }'}</style>
       <header style={{ background: 'var(--bg2)', borderBottom: '1.5px solid var(--border)' }}>
-        <div style={{ maxWidth: width, margin: '0 auto', padding: '0 16px', height: 62, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="ps-bar" style={{ '--ps-w': `${width}px` }}>
           <Link to="/" aria-label="ELLTPulse home" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none', flex: 1, minWidth: 0 }}>
             <img src="/brand/mascot.webp" alt="" width="45" height="36" style={{ display: 'block', width: 45, height: 36 }} />
             <span style={{ fontWeight: 900, fontSize: 17, color: 'var(--text)', letterSpacing: '-0.3px' }}>ELLT<span style={{ color: 'var(--green)' }}>P</span>ulse</span>
@@ -69,9 +72,9 @@ export default function PublicShell({ children, loggedIn = false, dark, setDark,
         </div>
       </header>
 
-      <main style={{ maxWidth: width, margin: '0 auto', padding: '22px 16px 28px' }}><Breadcrumb pathname={pathname} trail={trail} />{children}</main>
+      <main className={wide ? 'ps-main ps-wide' : 'ps-main'} style={{ '--ps-w': `${width}px` }}><Breadcrumb pathname={pathname} trail={trail} />{children}</main>
 
-      <footer style={{ maxWidth: width, margin: '0 auto', padding: '8px 16px 40px' }}>
+      <footer className="ps-foot" style={{ '--ps-w': `${width}px` }}>
         <SiteFooter loggedIn={loggedIn} />
       </footer>
     </div>
