@@ -73,23 +73,24 @@ export default function Today({ profile, user, addResult, results = [], learnRow
   // ── Loading / error / no plan ──────────────────────────────
   if (loading) return (
     <Page>
-      {header}
-      <div style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--textM)', fontSize: 14, fontWeight: 700 }}>Loading your plan...</div>
+      <Split top={header}>
+        <div style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--textM)', fontSize: 14, fontWeight: 700 }}>Loading your plan...</div>
+      </Split>
     </Page>
   )
 
   if (error && !schedule) return (
     <Page>
-      {header}
-      <div style={{ background: 'var(--coralBg)', border: '2px solid var(--coral)', borderBottom: '4px solid var(--coralBdr)', borderRadius: 18, padding: 18, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
-        <AlertTriangle size={20} color="var(--coral)" style={{ flexShrink: 0 }} />
-        <div style={{ flex: 1, minWidth: 180 }}>
-          <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--text)' }}>Could not load your plan</div>
-          <div style={{ fontSize: 12, color: 'var(--textM)', fontWeight: 600, marginTop: 2 }}>Check your connection and try again.</div>
+      <Split top={header} rail={play}>
+        <div style={{ background: 'var(--coralBg)', border: '2px solid var(--coral)', borderBottom: '4px solid var(--coralBdr)', borderRadius: 18, padding: 18, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
+          <AlertTriangle size={20} color="var(--coral)" style={{ flexShrink: 0 }} />
+          <div style={{ flex: 1, minWidth: 180 }}>
+            <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--text)' }}>Could not load your plan</div>
+            <div style={{ fontSize: 12, color: 'var(--textM)', fontWeight: 600, marginTop: 2 }}>Check your connection and try again.</div>
+          </div>
+          <button onClick={reload} style={outlineBtn}>Try again</button>
         </div>
-        <button onClick={reload} style={outlineBtn}>Try again</button>
-      </div>
-      {play}
+      </Split>
     </Page>
   )
 
@@ -104,16 +105,15 @@ export default function Today({ profile, user, addResult, results = [], learnRow
     const daysUntil = 1 - dayNum
     return (
       <Page>
-        {header}
-        <div style={{ textAlign: 'center', padding: '28px 20px', background: 'var(--amberBg)', border: '2px solid var(--amber)', borderBottom: '4px solid #cc7700', borderRadius: 18, marginBottom: 16 }}>
-          <Clock size={36} color="var(--amber)" style={{ margin: '0 auto 12px' }} />
-          <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--text)', marginBottom: 4 }}>Starts on {fmtDate(startDate, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-          <div style={{ fontSize: 13, color: 'var(--textM)', fontWeight: 600 }}>
-            {daysUntil === 1 ? 'That is tomorrow.' : `That is in ${daysUntil} days.`} Your {cfg?.label} plan begins then.
+        <Split top={header} rail={play} foot={<PlanFooter mock={findMock(plan, 1, startDate, dayNum)} note={`${totalDays} days, ${totalSessions} sessions`} />}>
+          <div style={{ textAlign: 'center', padding: '28px 20px', background: 'var(--amberBg)', border: '2px solid var(--amber)', borderBottom: '4px solid #cc7700', borderRadius: 18, marginBottom: 16 }}>
+            <Clock size={36} color="var(--amber)" style={{ margin: '0 auto 12px' }} />
+            <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--text)', marginBottom: 4 }}>Starts on {fmtDate(startDate, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+            <div style={{ fontSize: 13, color: 'var(--textM)', fontWeight: 600 }}>
+              {daysUntil === 1 ? 'That is tomorrow.' : `That is in ${daysUntil} days.`} Your {cfg?.label} plan begins then.
+            </div>
           </div>
-        </div>
-        {play}
-        <PlanFooter mock={findMock(plan, 1, startDate, dayNum)} note={`${totalDays} days, ${totalSessions} sessions`} />
+        </Split>
       </Page>
     )
   }
@@ -123,21 +123,20 @@ export default function Today({ profile, user, addResult, results = [], learnRow
     const wellDone = totalSessions > 0 && doneSessions / totalSessions >= 0.7
     return (
       <Page>
-        {header}
-        <div style={{ textAlign: 'center', padding: '28px 20px', background: 'var(--greenBg)', border: '2px solid var(--green)', borderBottom: '4px solid var(--greenD)', borderRadius: 20, marginBottom: 16 }}>
-          <Trophy size={40} color="var(--green)" style={{ margin: '0 auto 12px' }} />
-          <div style={{ fontSize: 20, fontWeight: 900, color: wellDone ? 'var(--green)' : 'var(--text)', marginBottom: 4 }}>{wellDone ? 'Plan complete!' : 'Your plan has ended'}</div>
-          <div style={{ fontSize: 13, color: 'var(--textM)', fontWeight: 600, lineHeight: 1.6, marginBottom: 18 }}>
-            Your {cfg?.label} plan is over and you completed {doneSessions} of {totalSessions} sessions. {mockOpen() ? 'Test yourself on a full mock, or see how your bands have moved.' : 'See how your bands have moved.'}
+        <Split top={header} rail={play} foot={<PlanFooter note={`Your plan ran for ${totalDays} days`} />}>
+          <div style={{ textAlign: 'center', padding: '28px 20px', background: 'var(--greenBg)', border: '2px solid var(--green)', borderBottom: '4px solid var(--greenD)', borderRadius: 20, marginBottom: 16 }}>
+            <Trophy size={40} color="var(--green)" style={{ margin: '0 auto 12px' }} />
+            <div style={{ fontSize: 20, fontWeight: 900, color: wellDone ? 'var(--green)' : 'var(--text)', marginBottom: 4 }}>{wellDone ? 'Plan complete!' : 'Your plan has ended'}</div>
+            <div style={{ fontSize: 13, color: 'var(--textM)', fontWeight: 600, lineHeight: 1.6, marginBottom: 18 }}>
+              Your {cfg?.label} plan is over and you completed {doneSessions} of {totalSessions} sessions. {mockOpen() ? 'Test yourself on a full mock, or see how your bands have moved.' : 'See how your bands have moved.'}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}>
+              {mockOpen() && <Link to="/mock" className="duo-btn duo-btn-green" style={{ textDecoration: 'none', maxWidth: 280 }}>Take a mock test</Link>}
+              <Link to="/progress" className="duo-btn duo-btn-outline" style={{ textDecoration: 'none', maxWidth: 280 }}>See my progress</Link>
+              <Link to="/today/plan/edit?new=1" style={{ fontSize: 12, fontWeight: 800, color: 'var(--textM)', textDecoration: 'underline', marginTop: 4 }}>Start a new plan</Link>
+            </div>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}>
-            {mockOpen() && <Link to="/mock" className="duo-btn duo-btn-green" style={{ textDecoration: 'none', maxWidth: 280 }}>Take a mock test</Link>}
-            <Link to="/progress" className="duo-btn duo-btn-outline" style={{ textDecoration: 'none', maxWidth: 280 }}>See my progress</Link>
-            <Link to="/today/plan/edit?new=1" style={{ fontSize: 12, fontWeight: 800, color: 'var(--textM)', textDecoration: 'underline', marginTop: 4 }}>Start a new plan</Link>
-          </div>
-        </div>
-        {play}
-        <PlanFooter note={`Your plan ran for ${totalDays} days`} />
+        </Split>
       </Page>
     )
   }
@@ -156,51 +155,47 @@ export default function Today({ profile, user, addResult, results = [], learnRow
 
   return (
     <Page>
-      {header}
-
-      {/* Day X of N */}
-      <div style={{ ...quietCard, padding: '14px 16px', marginBottom: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
-          <div style={{ fontSize: 17, fontWeight: 900, color: 'var(--text)' }}>Day {dayNum} of {totalDays}</div>
-          <div style={{ fontSize: 12, color: 'var(--textM)', fontWeight: 700 }}>{cfg?.label} plan</div>
-        </div>
-        <div className="xp-bar" style={{ height: 12 }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`Day ${dayNum} of ${totalDays}`}>
-          <div className="xp-bar-fill" style={{ width: `${pct}%`, background: 'var(--green)' }} />
-        </div>
-        <div style={{ fontSize: 11, color: 'var(--textM)', fontWeight: 700, marginTop: 7 }}>{doneSessions} of {totalSessions} sessions done</div>
-      </div>
-
-      {/* Up next, or all done */}
-      {next ? (
-        <UpNextCard slot={next} dayNum={dayNum} />
-      ) : (
-        <div style={{ background: 'var(--greenBg)', border: '2px solid var(--green)', borderBottom: '4px solid var(--greenD)', borderRadius: 20, padding: '20px 18px', marginBottom: 16, display: 'flex', gap: 14, alignItems: 'center' }}>
-          <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--green)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <CheckCircle size={26} color="#fff" />
+      <Split top={header} rail={play} foot={<PlanFooter mock={findMock(plan, dayNum, startDate, dayNum)} note={`${totalDays - dayNum} ${totalDays - dayNum === 1 ? 'day' : 'days'} left in your plan`} />}>
+        {/* Day X of N */}
+        <div style={{ ...quietCard, padding: '14px 16px', marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
+            <div style={{ fontSize: 17, fontWeight: 900, color: 'var(--text)' }}>Day {dayNum} of {totalDays}</div>
+            <div style={{ fontSize: 12, color: 'var(--textM)', fontWeight: 700 }}>{cfg?.label} plan</div>
           </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 900, color: 'var(--text)' }}>Today's sessions are done</div>
-            <div style={{ fontSize: 12, color: 'var(--textM)', fontWeight: 600, lineHeight: 1.5, marginTop: 2 }}>
-              {tomorrow ? `Tomorrow, Day ${tomorrow.day}: ${tomorrow.morning.label}.` : 'That was the last day of your plan. Great finish.'}
-              {' '}Want more? <Link to="/practice" state={{ from: 'today' }} style={{ color: 'var(--greenT)', fontWeight: 800, textDecoration: 'underline' }}>Open Practice</Link>.
+          <div className="xp-bar" style={{ height: 12 }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`Day ${dayNum} of ${totalDays}`}>
+            <div className="xp-bar-fill" style={{ width: `${pct}%`, background: 'var(--green)' }} />
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--textM)', fontWeight: 700, marginTop: 7 }}>{doneSessions} of {totalSessions} sessions done</div>
+        </div>
+
+        {/* Up next, or all done */}
+        {next ? (
+          <UpNextCard slot={next} dayNum={dayNum} />
+        ) : (
+          <div style={{ background: 'var(--greenBg)', border: '2px solid var(--green)', borderBottom: '4px solid var(--greenD)', borderRadius: 20, padding: '20px 18px', marginBottom: 16, display: 'flex', gap: 14, alignItems: 'center' }}>
+            <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--green)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <CheckCircle size={26} color="#fff" />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 17, fontWeight: 900, color: 'var(--text)' }}>Today's sessions are done</div>
+              <div style={{ fontSize: 12, color: 'var(--textM)', fontWeight: 600, lineHeight: 1.5, marginTop: 2 }}>
+                {tomorrow ? `Tomorrow, Day ${tomorrow.day}: ${tomorrow.morning.label}.` : 'That was the last day of your plan. Great finish.'}
+                {' '}Want more? <Link to="/practice" state={{ from: 'today' }} style={{ color: 'var(--greenT)', fontWeight: 800, textDecoration: 'underline' }}>Open Practice</Link>.
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Other sessions today */}
-      {others.length > 0 && (
-        <div style={{ marginBottom: 16 }}>
-          <div style={{ ...sectionLabel, marginBottom: 10 }}>{next ? 'Also today' : "Today's sessions"}</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {others.map(s => <SessionCard key={s.which} slot={s} dayNum={dayNum} />)}
+        {/* Other sessions today */}
+        {others.length > 0 && (
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ ...sectionLabel, marginBottom: 10 }}>{next ? 'Also today' : "Today's sessions"}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {others.map(s => <SessionCard key={s.which} slot={s} dayNum={dayNum} />)}
+            </div>
           </div>
-        </div>
-      )}
-
-      {play}
-
-      <PlanFooter mock={findMock(plan, dayNum, startDate, dayNum)} note={`${totalDays - dayNum} ${totalDays - dayNum === 1 ? 'day' : 'days'} left in your plan`} />
+        )}
+      </Split>
     </Page>
   )
 }
@@ -208,7 +203,21 @@ export default function Today({ profile, user, addResult, results = [], learnRow
 // ── Pieces ─────────────────────────────────────────────────────
 
 function Page({ children }) {
-  return <div className="app-container fade-up" style={{ maxWidth: 640 }}>{children}</div>
+  return <div className="app-container app-narrow dt-wide fade-up">{children}</div>
+}
+
+// On a desktop screen (1000px and up) Today is the plan in a main column beside a side column with the level, the next lesson and the
+// Daily 5 (src/index.css, dt-split). Below that it is one column, in the order the parts are written here: the header, the plan, the side
+// parts, then the footer. `top` and `foot` are optional.
+function Split({ top, rail, foot, children }) {
+  return (
+    <div className="dt-split">
+      <div className="dt-top">{top}</div>
+      <div className="dt-main">{children}</div>
+      <div className="dt-rail">{rail}</div>
+      <div className="dt-foot">{foot}</div>
+    </div>
+  )
 }
 
 function StreakPill({ streak }) {

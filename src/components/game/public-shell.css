@@ -1,0 +1,14 @@
+/* The frame of the public pages (see PublicShell.jsx). Each part is as wide as the page's text column (`--ps-w`, set by the page), which on a phone
+   is the whole screen. From 1000px up, where the app switches to its top nav, the header and the footer span the width of the site (the same
+   1100px as the app), so that the logo and the footer columns sit where they do everywhere else; the main part keeps the text column, unless
+   the page lays out columns of its own and says `ps-wide`. */
+.ps-bar, .ps-main, .ps-foot { max-width: var(--ps-w, 560px); margin: 0 auto; }
+.ps-bar { padding: 0 16px; height: 62px; display: flex; align-items: center; gap: 8px; }
+.ps-main { padding: 22px 16px 28px; }
+.ps-foot { padding: 8px 16px 40px; }
+@media (min-width: 1000px) {
+  .ps-bar, .ps-foot { max-width: 1100px; padding-left: 24px; padding-right: 24px; }
+  .ps-main { padding: 34px 24px 40px; }
+  .ps-main.ps-wide { max-width: 1100px; }
+  .ps-foot { padding-top: 24px; padding-bottom: 56px; }
+}

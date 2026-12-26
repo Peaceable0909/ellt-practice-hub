@@ -100,7 +100,7 @@ export default function TopicPage({ content, loggedIn = false, dark, setDark }) 
   const jumps = [...content.sections.map(s => ({ id: slug(s.h2), text: s.h2 })), { id: tryId, text: content.exercise.heading }, { id: practiseId, text: content.practise.heading }]
 
   return (
-    <PublicShell loggedIn={loggedIn} dark={dark} setDark={setDark} width={720}>
+    <PublicShell loggedIn={loggedIn} dark={dark} setDark={setDark} width={720} wide>
       <article className={`tp tp--${group}`}>
         <header>
           <p className="tp-chip"><Icon size={16} aria-hidden="true" />{group === 'exams' ? 'Exam guide' : 'Skill guide'}</p>
@@ -111,10 +111,21 @@ export default function TopicPage({ content, loggedIn = false, dark, setDark }) 
 
         <Short items={content.short} />
 
-        <nav className="tp-toc" aria-label="In this guide">
-          <p className="tp-toc-h">In this guide</p>
-          <ol>{jumps.map(j => <li key={j.id}><a href={`#${j.id}`}>{j.text}</a></li>)}</ol>
-        </nav>
+        {/* On a phone this sits between the short version and the first section; from 1000px up it is the side column (topics.css), and stays in view */}
+        <div className="tp-side">
+          <nav className="tp-toc" aria-label="In this guide">
+            <p className="tp-toc-h">In this guide</p>
+            <ol>{jumps.map(j => <li key={j.id}><a href={`#${j.id}`}>{j.text}</a></li>)}</ol>
+          </nav>
+          <div className="tp-cta">
+            <p className="tp-cta-h">Practise on ELLTPulse</p>
+            <p className="tp-cta-p">{loggedIn ? 'Pick up where you left off.' : 'Free to start. The Daily 5 needs no account.'}</p>
+            {loggedIn
+              ? <Link to="/today" className="tp-btn tp-btn--green">Open the app</Link>
+              : <Link to="/today?signup=1" className="tp-btn tp-btn--green">Create a free account</Link>}
+            <Link to="/play" className="tp-btn">Try today's Daily 5</Link>
+          </div>
+        </div>
 
         {content.sections.map(section => (
           <section key={section.h2} aria-labelledby={slug(section.h2)}>

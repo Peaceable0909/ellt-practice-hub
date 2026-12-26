@@ -10,6 +10,7 @@ import { deviceStorage } from './parts'
 import { quietCard } from '../PlanBits'
 import { CATEGORIES } from '../../data/daily5'
 import { dailyStreak, loadPlay, playedOnDevice, prettyDate, savePlay, todayOnDevice } from '../../lib/daily5Days'
+import './play.css'
 
 // /play: the Daily 5 for anyone, no account. It is the page people land on from a shared result, so it has to work on a
 // first visit, on a slow phone, and with the browser's storage switched off. What a visitor did is kept on their device only.
@@ -45,14 +46,14 @@ function PlayDay({ today, loggedIn, dark, setDark }) {
   }
 
   const intro = (
-    <div style={{ textAlign: 'center' }}>
-      <img src="/brand/mascot.webp" alt="" width="96" height="77" style={{ display: 'block', margin: '0 auto 8px', width: 96, height: 77 }} />
-      <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--textM)', textTransform: 'uppercase', letterSpacing: '0.8px' }}>{/* the copy written at build time has no day to show: the visitor's own day appears once the app takes over */ typeof window === 'undefined' ? '\u00a0' : prettyDate(today)}</div>
-      <h1 style={{ fontSize: 28, fontWeight: 900, lineHeight: 1.2, margin: '6px 0 8px', color: 'var(--text)' }}>Today's Daily 5</h1>
-      <p style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.6, color: 'var(--textM)', maxWidth: 420, margin: '0 auto 16px' }}>
+    <div className="d5-intro">
+      <img className="d5-art" src="/brand/mascot.webp" alt="" width="96" height="77" />
+      <div className="d5-date">{/* the copy written at build time has no day to show: the visitor's own day appears once the app takes over */ typeof window === 'undefined' ? '\u00a0' : prettyDate(today)}</div>
+      <h1 className="d5-h1">Today's Daily 5</h1>
+      <p className="d5-lead">
         Five quick English questions, the same for everyone today. It takes about two minutes and you do not need an account.
       </p>
-      <ul aria-label="What is in it" style={{ listStyle: 'none', display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginBottom: 20 }}>
+      <ul aria-label="What is in it" className="d5-chips">
         {CATEGORIES.map(c => (
           <li key={c.key} style={{ padding: '5px 12px', borderRadius: 99, background: 'var(--bg2)', border: '2px solid var(--border)', fontSize: 12, fontWeight: 800, color: 'var(--textM)' }}>{c.label}</li>
         ))}
@@ -67,7 +68,7 @@ function PlayDay({ today, loggedIn, dark, setDark }) {
           <PlayIcon size={18} fill="currentColor" aria-hidden="true" /> Start
         </button>
       </div>
-      <AdSlot />
+      <div className="d5-ad"><AdSlot /></div>
     </div>
   )
 
@@ -84,25 +85,25 @@ function PlayDay({ today, loggedIn, dark, setDark }) {
   )
 
   return (
-    <PublicShell loggedIn={loggedIn} dark={dark} setDark={setDark}>
+    <PublicShell loggedIn={loggedIn} dark={dark} setDark={setDark} wide>
       <AudioUnlock />
       {phase === 'intro' && intro}
 
       {phase === 'playing' && (
-        <section aria-label="Daily 5" style={{ ...quietCard, padding: 16 }}>
+        <section aria-label="Daily 5" className="d5-focus" style={{ ...quietCard, padding: 16 }}>
           <Daily5Quiz dateKey={today} onFinish={finish} onQuit={() => setPhase('intro')} />
         </section>
       )}
 
       {phase === 'done' && done && (
-        <>
+        <div className="d5-focus">
           <section aria-label="Your Daily 5 result" style={{ ...quietCard, padding: 18 }}>
             <Daily5Result dateKey={today} ok={done.ok} ids={done.ids} streak={streak} celebrate={justFinished} shareUrl={`${window.location.origin}/play`} />
             <div style={{ marginTop: 14, fontSize: 12, fontWeight: 700, color: 'var(--textM)', textAlign: 'center' }}>A new Daily 5 opens at midnight. Come back tomorrow to keep your streak.</div>
           </section>
           {cta}
           <AdSlot />
-        </>
+        </div>
       )}
     </PublicShell>
   )
