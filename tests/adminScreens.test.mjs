@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { loadModule, renderPage, visibleText } from './helpers/render.mjs'
 import { ADMIN_SQL } from '../src/lib/adminSql.js'
+import { LEAGUE_SQL } from '../src/lib/leagueSql.js'
+import { adminView } from '../src/lib/league.js'
 import { accountRow, buildOverview, campaignId, statsByUser, usersCsv } from '../src/lib/adminInsights.js'
 
 const ENV = { VITE_SUPABASE_URL: 'https://example.supabase.co', VITE_SUPABASE_ANON_KEY: 'anon-key' }
@@ -24,7 +26,7 @@ const shown = html => visibleText(html)
 test('the Admin area shows its sections and, until data arrives, says it is counting', async () => {
   const html = await page('tests/helpers/AdminHarness.jsx', { named: 'AdminInApp', route: '/admin', props: { info: { level: 'owner', service: true, mailer: true, canSend: true, source: 'ADMIN_EMAILS', siteSet: true } } })
   const t = shown(html)
-  for (const tab of ['Overview', 'New people', 'People', 'Activity', 'Email', 'System']) assert.ok(t.includes(tab), tab)
+  for (const tab of ['Overview', 'New people', 'People', 'Activity', 'Visits', 'League', 'Email', 'System']) assert.ok(t.includes(tab), tab)
   assert.ok(t.includes('Counting everyone'))
   assert.ok(!t.includes('View only'))
   assert.match(html, /href="\/admin\/users"/)
@@ -414,4 +416,118 @@ test('words for how long a big group takes, and the hour of the summary on the p
   assert.equal(spanWords(60), 'about 1 hour')
   assert.equal(spanWords(120), 'about 2 hours')
   assert.match(localHour(5), /\d{1,2}:00/)
+})
+
+// ── the weekly league ─────────────────────────────────────────────────────────
+
+const LG_WEEK = '2026-12-28'
+const lgRow = (n, nick, extra = {}) => ({
+  user_id: `00000000-0000-4000-8000-00000000${String(n).padStart(4, '0')}`, pid: `pidaaa${String(n).padStart(2, '2')}`, nickname: nick, avatar: null, tier: 1, grp: 1, week: LG_WEEK,
+  week_xp: 40 * n, hidden: false, name_changed_at: null, joined_at: at(10 - n), ...extra,
+})
+const lgData = (over = {}) => {
+  const members = [lgRow(1, 'Ada Obi'), lgRow(2, 'Kofi M', { tier: 2 }), lgRow(3, 'Zara B', { hidden: true }), lgRow(4, 'Tunde B', { grp: null })]
+  const reports = [
+    { created_at: at(2), target: members[1].user_id, reason: 'rude' }, { created_at: at(1), target: members[1].user_id, reason: 'rude' },
+    { created_at: at(1), target: members[0].user_id, reason: 'personal' },
+  ]
+  return { ok: true, ready: true, missing: false, on: true, open: 2, more: false, ...adminView({ members, reports, week: LG_WEEK, now: NOW }), ...over }
+}
+
+test('the League screen lists the reported names with their reasons, and the owner can reset, remove or dismiss each one', async () => {
+  const html = await page('tests/helpers/AdminHarness.jsx', { named: 'LeagueAs', props: { d: lgData() } })
+  const t = shown(html)
+  for (const w of ['Students in the league', 'Names reported', '3 reports waiting', 'Removed by you', 'Leagues open', '2 of 7', 'Reported names', 'Kofi M', '2 reports', 'Rude or offensive, 2 times', 'Shows personal details or contact information', 'Reset name', 'Remove from league', 'Dismiss reports', 'Everyone in the league', 'What you can do here']) assert.ok(t.includes(w), w)
+  assert.match(html, /href="\/admin\/users\/00000000-0000-4000-8000-000000000002"/, 'the account behind a reported name can be opened')
+  assert.match(html, /aria-label="Reset the name Kofi M"/)
+  assert.match(html, /aria-label="Close the reports about Kofi M and do nothing else"/)
+  assert.ok(t.includes('Who sent a report is not shown to the student'))
+  assert.ok(!/@example\.com/.test(html), 'no address on the screen')
+})
+
+test('on the League screen a removed name can be restored, and a resting one is marked', async () => {
+  const html = await page('tests/helpers/AdminHarness.jsx', { named: 'LeagueAs', props: { d: lgData() } })
+  const t = shown(html)
+  assert.ok(t.includes('Removed'))
+  assert.match(html, /aria-label="Bring Zara B back into the league"/)
+  assert.ok(t.includes('Resting'), 'Tunde has had no XP for weeks')
+  assert.ok(t.includes('Silver'), 'the league each student is in')
+  assert.match(html, /aria-label="Find a league name"/)
+})
+
+test('a mentor who is only looking sees the names but gets no buttons that change anything', async () => {
+  const html = await page('tests/helpers/AdminHarness.jsx', { named: 'LeagueAs', props: { level: 'viewer', d: lgData() } })
+  const t = shown(html)
+  assert.ok(t.includes('Kofi M'))
+  assert.ok(t.includes('Only the people in ADMIN_EMAILS can reset or remove a name'))
+  for (const w of ['Reset name', 'Remove from league', 'Dismiss reports', 'Restore']) assert.ok(!html.includes(`>${w}</button>`), `a ${w} button`)
+  assert.ok(!html.includes('aria-label="Reset the name'))
+})
+
+test('an empty league and a league with nothing reported both say what happens next', async () => {
+  const quiet = shown(await page('tests/helpers/AdminHarness.jsx', { named: 'LeagueAs', props: { d: lgData({ reports: [], totals: { members: 4, removed: 1, resting: 1, reports: 0, reported: 0 } }) } }))
+  assert.ok(quiet.includes('No names waiting'))
+  assert.ok(quiet.includes('Nothing waiting'))
+  const empty = shown(await page('tests/helpers/AdminHarness.jsx', { named: 'LeagueAs', props: { d: lgData({ members: [], reports: [], totals: { members: 0, removed: 0, resting: 0, reports: 0, reported: 0 } }) } }))
+  assert.ok(empty.includes('Nobody has joined yet'))
+  assert.ok(empty.includes('Weekly league card'))
+})
+
+test('before the league tables exist the screen explains the one step and offers the league text to copy, not the Admin one', async () => {
+  const html = await page('tests/helpers/AdminHarness.jsx', { named: 'LeagueAs', props: { d: { ok: true, ready: false, missing: true, on: true } } })
+  const t = shown(html)
+  assert.ok(t.includes('The weekly league is not turned on yet'))
+  assert.ok(t.includes('Turn on the weekly league (one step, once)'))
+  assert.ok(html.includes('create table if not exists public.league_members'))
+  assert.ok(!html.includes('public.admin_log'), 'the Admin tables text is not offered here')
+})
+
+test('a league that is switched off says so, and the names are still there', async () => {
+  const t = shown(await page('tests/helpers/AdminHarness.jsx', { named: 'LeagueAs', props: { d: lgData({ on: false }) } }))
+  assert.ok(t.includes('The league is switched off'))
+  assert.ok(t.includes('LEAGUE is set to "off"'))
+  assert.ok(t.includes('Kofi M'))
+})
+
+test('a long list shows the first part and offers the rest, and says when the newest part of a longer list is shown', async () => {
+  const members = Array.from({ length: 75 }, (_, i) => lgRow(10 + i, `Student ${i}`, { pid: `p${String(i).padStart(7, '2')}`, user_id: `00000000-0000-4000-8000-${String(5000 + i).padStart(12, '0')}`, joined_at: at(1, i % 20) }))
+  const d = lgData({ ...adminView({ members, reports: [], week: LG_WEEK, now: NOW }), more: true })
+  const t = shown(await page('tests/helpers/AdminHarness.jsx', { named: 'LeagueAs', props: { d } }))
+  assert.ok(t.includes('Show 15 more'))
+  assert.ok(t.includes('75+'), 'the count says it is at least this many')
+  assert.ok(t.includes('The newest are listed below'))
+})
+
+test('the League screen draws no emoji and shows no word from the code', async () => {
+  const t = shown(await page('tests/helpers/AdminHarness.jsx', { named: 'LeagueAs', props: { d: lgData() } }))
+  assert.ok(!/\p{Extended_Pictographic}/u.test(t), 'no emoji')
+  assert.ok(!/undefined|NaN|\[object|null/.test(t), t.match(/.{0,30}(undefined|NaN|\[object|null).{0,30}/)?.[0])
+})
+
+test('the System screen reports the league tables and whether the league is on, and offers its setup text only when it is missing', async () => {
+  const withLeague = (league, enabled) => system({ database: { serviceKey: 'ok', tables: { results: 'ok', schedules: 'ok', profiles: 'ok', library: 'ok', adminLog: 'ok', scheduled: 'ok', visits: 'ok', league } }, league: { enabled } })
+  const ok = shown(await page('src/components/Admin/System.jsx', { named: 'SystemBody', props: { s: withLeague('ok', true) } }))
+  for (const w of ['Weekly league tables', 'Weekly league', 'Students can join from the Today screen']) assert.ok(ok.includes(w), w)
+  const missing = shown(await page('src/components/Admin/System.jsx', { named: 'SystemBody', props: { s: withLeague('missing', true) } }))
+  for (const w of ['Not created', 'Waiting', 'It needs its tables first']) assert.ok(missing.includes(w), w)
+  const off = shown(await page('src/components/Admin/System.jsx', { named: 'SystemBody', props: { s: withLeague('ok', false) } }))
+  assert.ok(off.includes('LEAGUE is set to "off"'))
+  const old = shown(await page('src/components/Admin/System.jsx', { named: 'SystemBody', props: { s: system() } }))
+  assert.ok(!old.includes('Weekly league'), 'an answer from an older server still draws')
+})
+
+test('the history says what was done to a league name, with the name', async () => {
+  const rowsState = { status: 'ready', reload() {}, data: { ok: true, missing: false, ready: true, rows: [
+    { at: at(1), admin: 'owner@example.com', kind: 'league_remove', target: AMINA.id, detail: { nickname: 'Kofi M' } },
+    { at: at(2), admin: 'owner@example.com', kind: 'league_reset_name', target: AMINA.id, detail: { nickname: 'Rude Name', newName: 'Learner 4821' } },
+    { at: at(3), admin: 'owner@example.com', kind: 'league_dismiss', target: AMINA.id, detail: { nickname: 'Zara B' } },
+    { at: at(4), admin: 'owner@example.com', kind: 'league_restore', target: AMINA.id, detail: { nickname: 'Tunde B' } },
+  ] } }
+  const t = shown(await page('src/components/Admin/System.jsx', { named: 'HistoryCard', props: { state: rowsState } }))
+  for (const w of ['Removed someone from the weekly league: Kofi M', 'Reset a weekly league name: Rude Name', 'Closed the reports about a league name: Zara B', 'Let someone back into the weekly league: Tunde B']) assert.ok(t.includes(w), w)
+})
+
+test('the league text on screen is the league text in docs/sql/league.sql', () => {
+  const file = readFileSync(new URL('../docs/sql/league.sql', import.meta.url), 'utf8')
+  assert.ok(file.includes(LEAGUE_SQL))
 })

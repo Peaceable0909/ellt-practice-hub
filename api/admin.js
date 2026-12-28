@@ -24,6 +24,9 @@
 //   digest_get      is the caller's morning summary on, and is the timed job switched on        digest_now   send the caller one right now
 //   digest_set      (owner only) turn the caller's own morning summary on or off
 //   visits          the visit counts of the last 7 or 30 days (needs the site_visits table, docs/sql/admin.sql; the counting is api/visit.js)
+//   league          the weekly league: who is in it, and the names students have reported (needs docs/sql/league.sql; the league itself is api/league.js)
+//   league_act      (owner only) reset a league name to a neutral one, remove a student from the league, or let them back in
+//   league_dismiss  (owner only) close the reports about one league name without doing anything to it
 //   block, unblock, confirm, delete, gift, revoke, note   (owner only) one account at a time
 //
 // Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (already used by the app), SUPABASE_SERVICE_ROLE_KEY, ADMIN_EMAILS,
@@ -52,6 +55,8 @@ import { paymentConfig } from '../src/lib/payments/config.js'
 import { formatPrice, readUnlock } from '../src/lib/learn/access.js'
 import { adConfig } from '../src/lib/learn/ads.js'
 import { readAvatar } from '../src/lib/avatar.js'
+import { adminView } from '../src/lib/league.js'
+import { LeagueError, NotSetUp, adminAct, adminDismiss, adminLeague, ensureWeek, leagueOn, leagueTables, validPid } from '../src/lib/leagueServer.js'
 
 export const config = { runtime: 'edge' }
 
@@ -225,17 +230,17 @@ async function activity(e, who, body) {
 }
 
 async function system(e, who, level) {
-  const [ping, results, schedules, profiles, library, adminLog, scheduled, visits] = await Promise.all([
+  const [ping, results, schedules, profiles, library, adminLog, scheduled, visits, league] = await Promise.all([
     fetch(`${e.url}/auth/v1/admin/users?page=1&per_page=1`, { headers: svc(e) }).then(r => (r.ok ? 'ok' : r.status === 401 || r.status === 403 ? 'rejected' : 'error')).catch(() => 'error'),
     probeTable(e, 'ellt_test_results'), probeTable(e, 'student_schedules'), probeTable(e, 'profiles'), probeTable(e, 'library_articles'), probeTable(e, 'admin_log'),
-    probeTable(e, 'admin_scheduled'), probeTable(e, 'site_visits'),
+    probeTable(e, 'admin_scheduled'), probeTable(e, 'site_visits'), leagueTables(e),
   ])
   return json(200, {
     ok: true,
     generatedAt: new Date().toISOString(),
     runtime: runtimeName(),
     access: { level, source: adminListSource(process.env), admins: adminEmails(process.env).length, mentors: mentorList().length },
-    database: { serviceKey: ping, tables: { results, schedules, profiles, library, adminLog, scheduled, visits } },
+    database: { serviceKey: ping, tables: { results, schedules, profiles, library, adminLog, scheduled, visits, league } },
     email: {
       configured: !!(e.gas && e.gasSecret),
       replyTo: !!replyAddress(),
@@ -249,6 +254,7 @@ async function system(e, who, level) {
     cron: { enabled: String(process.env.CRON_ENABLED || '').toLowerCase() === 'true', secret: !!String(process.env.CRON_SECRET || '').trim() },
     timed: { digestHour: SCHEDULE.digestHour, tickMinutes: SCHEDULE.tickMinutes, batch: SCHEDULE.batch },
     visits: { enabled: visitsOn() },
+    league: { enabled: leagueOn() },
     ai: { key: !!process.env.GEMINI_API_KEY, dailyLimit: Number(process.env.FEEDBACK_DAILY_LIMIT) || 40 },
     payments: paymentSummary(),
     ads: adsSummary(),
@@ -413,6 +419,41 @@ async function scheduleCancel(e, who, body) {
   return json(200, { ok: true, item: scheduleItem(rows[0]), logged })
 }
 
+// ── the weekly league (the optional tables in docs/sql/league.sql; the league itself is api/league.js) ─────────
+
+const needsLeague = () => fail(409, 'needs_league', 'The weekly league needs its tables first. Run docs/sql/league.sql once in Supabase (the System screen has a Copy box for it).')
+
+async function leagueRead(e) {
+  const on = leagueOn()
+  const now = Date.now()
+  let raw, week, open
+  try {
+    ({ week, open } = await ensureWeek(e, now))
+    raw = await adminLeague(e)
+  } catch (err) {
+    if (err instanceof NotSetUp) return json(200, { ok: true, ready: false, missing: true, on })
+    throw err
+  }
+  const view = adminView({ members: raw.members, reports: raw.reports, week, now })
+  return json(200, { ok: true, ready: true, missing: false, on, open, more: raw.more, ...view })
+}
+
+/** reset_name, remove or restore one league name (by its public id), and write it down. */
+async function leagueAct(e, who, body) {
+  if (!['reset_name', 'remove', 'restore'].includes(body.op)) return fail(400, 'bad_request', 'Unknown action.')
+  if (!validPid(body.pid)) return fail(400, 'bad_request', 'Choose a student.')
+  const out = await adminAct(e, { op: body.op, pid: body.pid })
+  const logged = await logAction(e, who, `league_${body.op}`, out.user_id, { nickname: out.nickname, ...(out.newName ? { newName: out.newName } : {}) })
+  return json(200, { ok: true, op: body.op, pid: out.pid, nickname: out.newName || out.nickname, logged })
+}
+
+async function leagueDismiss(e, who, body) {
+  if (!validPid(body.pid)) return fail(400, 'bad_request', 'Choose a student.')
+  const out = await adminDismiss(e, { pid: body.pid })
+  const logged = await logAction(e, who, 'league_dismiss', out.user_id, { nickname: out.nickname })
+  return json(200, { ok: true, pid: out.pid, logged })
+}
+
 // ── the morning summary ──────────────────────────────────────────────────────
 
 // The visit counts of the last 7 or 30 days. The counting itself is api/visit.js; this only reads what it kept.
@@ -530,7 +571,7 @@ async function remove(e, who, body) {
 
 // ── entry point ──────────────────────────────────────────────────────────────
 
-const OWNER_ONLY = new Set(['email_send', 'schedule_create', 'schedule_cancel', 'digest_set', 'block', 'unblock', 'confirm', 'delete', 'gift', 'revoke', 'note'])
+const OWNER_ONLY = new Set(['email_send', 'schedule_create', 'schedule_cancel', 'digest_set', 'league_act', 'league_dismiss', 'block', 'unblock', 'confirm', 'delete', 'gift', 'revoke', 'note'])
 
 export default async function handler(req) {
   if (req.method !== 'POST') return fail(405, 'method_not_allowed', 'Method not allowed.')
@@ -571,6 +612,9 @@ export default async function handler(req) {
     if (action === 'schedule_create') return await scheduleCreate(e, who, body)
     if (action === 'schedule_cancel') return await scheduleCancel(e, who, body)
     if (action === 'visits') return await visits(e, body)
+    if (action === 'league') return await leagueRead(e)
+    if (action === 'league_act') return await leagueAct(e, who, body)
+    if (action === 'league_dismiss') return await leagueDismiss(e, who, body)
     if (action === 'digest_get') return await digestGet(e, who, level)
     if (action === 'digest_set') return await digestSet(e, who, body)
     if (action === 'digest_now') return await digestNow(e, who, req)
@@ -583,6 +627,8 @@ export default async function handler(req) {
     if (action === 'delete') return await remove(e, who, body)
     return fail(400, 'bad_request', 'Unknown action.')
   } catch (err) {
+    if (err instanceof LeagueError) return fail(err.status, err.error, err.message)
+    if (err instanceof NotSetUp) return needsLeague()
     if (/^(admin|rest) (401|403)/.test(String(err?.message))) {
       return fail(502, 'bad_service_key', 'Supabase rejected the service key. Check SUPABASE_SERVICE_ROLE_KEY in your hosting settings.')
     }

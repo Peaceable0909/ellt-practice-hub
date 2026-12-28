@@ -24,7 +24,7 @@ Everything is checked on the server (`api/admin.js`). The browser only decides w
 
 Once `ADMIN_EMAILS` is set, only the people on it can open Admin: the mentors who are not on it lose the view-only access. Owners are always treated as mentors as well (their addresses are added to the mentor list), so they can use `/mentor` too, are never counted as students and never receive the student progress emails.
 
-## The seven screens
+## The eight screens
 
 - **Overview.** Eight numbers (people, new this week, practised this week, practice done this week, how many of this month's joiners started, full course paid or gifted, writing and speaking this week, study plans), five "Worth a look" tiles (never practised, gone quiet, not confirmed, blocked, emails off) that each open the matching list, three charts for the last 30 days (new people, people practising, practice done), what people practise, the newest people and the latest practice. Staff are left out of every learner number and the page says how many accounts that is.
 - **New people.** Everyone who joined in the last 30 days, with whether they confirmed their address and started practising.
@@ -33,7 +33,8 @@ Once `ADMIN_EMAILS` is set, only the people on it can open Admin: the mentors wh
 - **Activity.** The newest things that happened: people joining, signing in and practising, day by day, newest first. Staff are left out until you switch them on. **Show older** goes back in time.
 - **Email.** Write to a group or to one person, now or at a set time, and switch your own morning summary on or off (below). The emails waiting to go out are listed here.
 - **Visits.** How often the site was opened and from where (below).
-- **System.** What is switched on and what is missing, in words: your access, the database tables, the email sender, the reply address, the site address, the unsubscribe links, the automatic emails, how many emails are left today, the daily job, **emails for later**, the **morning summary**, the **visit counter**, AI feedback, payments, the ad. It shows yes or no, never a secret. Under it, the last things admins did.
+- **League.** The names students chose for the weekly league, the names other students reported, and what you can do about them (below).
+- **System.** What is switched on and what is missing, in words: your access, the database tables, the email sender, the reply address, the site address, the unsubscribe links, the automatic emails, how many emails are left today, the daily job, **emails for later**, the **morning summary**, the **visit counter**, the **weekly league** (on, off or waiting for its tables), AI feedback, payments, the ad. It shows yes or no, never a secret. Under it, the last things admins did.
 
 ## Writing to people
 
@@ -76,6 +77,27 @@ A short email to each owner every morning at 05:00 UTC (6 am in Nigeria): how ma
 - It needs the timed job (setup step 5) and the email sender. Without them the card says what is missing.
 - It is sent once a day per person: running the job twice does not send it twice.
 - It carries no student email addresses and nothing that is not already on your Overview.
+
+## The weekly league
+
+The **League** screen is where reported names land (the league itself is explained in [LEAGUE.md](LEAGUE.md)).
+
+- **Four numbers:** students in the league, names reported (with how many reports are waiting), people you removed, and how many of the seven leagues are open.
+- **Reported names**, most reported first: the league name, the buddy, which league they are in, how many reports and why (rude, pretending to be the team, personal details, something else), and when the first and the latest came. Who sent a report is never shown, here or to the student.
+- **Everyone in the league**, newest first, with a search box. Past 300 students the number says "300+" and the list shows the newest 300, everyone you removed and every reported name, however long ago they joined.
+- **See person** opens the account behind a league name, so you can write to them or look at their account.
+- **What an owner can do:**
+
+| Button | What it does |
+| --- | --- |
+| **Reset name** | Gives the student a plain name such as "Learner 4821", closes the reports about them, and stops them changing it again for a week. Use it for a rude or misleading name. |
+| **Remove from league** | Asks first. Takes them off every board and closes the reports about them. They cannot leave and join again, and they see a short note. Use it for someone who keeps breaking the rules. |
+| **Restore** | Lets a removed student back in, under the same league name. |
+| **Dismiss reports** | Closes the reports and changes nothing. Use it for a name that is fine. |
+
+- A viewer (a mentor while `ADMIN_EMAILS` is not set) sees the names and gets no buttons.
+- Everything you do is one line in the history on the System screen (with the league name, never an email address).
+- If the league tables do not exist yet, the screen says so and shows the one step to run (`docs/sql/league.sql`, with a Copy button). The same text is on the System screen.
 
 ## Counting visits
 
@@ -145,5 +167,5 @@ Counting different people (the counter counts visits, not individuals, on purpos
 - `api/admin.js`: the one server endpoint (also in `worker/router.js`). `src/lib/adminServer.js`: the parts it shares with the timed jobs (reading accounts, sending an announcement, the morning summary's data). `src/lib/adminList.js`: who is an owner or a viewer. `src/lib/adminInsights.js`: every number, group and list, shared by the server and the browser. `src/lib/email/announcement.js` and `src/lib/email/digest.js`: the two emails. `src/lib/adminSql.js` and `docs/sql/admin.sql`: the optional tables and function (a test keeps them identical).
 - `api/admin-jobs.js`: the timed jobs (`?job=send` for emails for later, `?job=digest` for the morning summary), called by the Worker's timer with `CRON_SECRET`. `src/lib/adminSchedule.js`: the rules for Send later (time limits, what is late, how a waiting email is described). `worker/router.js`: the ten-minute tick.
 - `api/visit.js`: the visit counter's one endpoint. `src/lib/visitRules.js`: what may be counted and how a visit is grouped (pages, sources, devices, countries, robots). `src/lib/useVisitCounter.js`: the browser side. `src/lib/visitStats.js`: the totals and lists on the Visits screen.
-- `src/components/Admin/`: the screens (`Schedule.jsx` is the time picker, the waiting list and the summary card; `Visits.jsx` the Visits screen). `src/lib/adminApi.js` and `src/lib/adminReply.js`: how the browser asks.
-- `tests/adminList`, `adminInsights`, `adminEmail`, `adminApi`, `adminSchedule`, `visits` and `adminScreens`: who gets in, every number against a fixed set of accounts, the emails, every action against a stand-in for Supabase and the email script (including "nobody unconfirmed, blocked or unsubscribed is ever written to"), the timed jobs (25 at a time, late, stale, twice-at-once, quota), the visit counter (what is counted, what is never written down) and every screen drawn for an owner and a viewer.
+- `src/components/Admin/`: the screens (`Schedule.jsx` is the time picker, the waiting list and the summary card; `Visits.jsx` the Visits screen; `League.jsx` the League screen, whose server side is in `api/admin.js` and `src/lib/leagueServer.js`). `src/lib/adminApi.js` and `src/lib/adminReply.js`: how the browser asks.
+- `tests/adminList`, `adminInsights`, `adminEmail`, `adminApi`, `adminSchedule`, `visits`, `adminLeague` and `adminScreens`: who gets in, every number against a fixed set of accounts, the emails, every action against a stand-in for Supabase and the email script (including "nobody unconfirmed, blocked or unsubscribed is ever written to"), the timed jobs (25 at a time, late, stale, twice-at-once, quota), the visit counter (what is counted, what is never written down) the league screen (reports, reset, remove, restore, dismiss, and nothing private on the page) and every screen drawn for an owner and a viewer.

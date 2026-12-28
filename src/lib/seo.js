@@ -67,7 +67,7 @@ const TRUST_SEO = {
     description: 'What has changed on ELLTPulse lately: new units, new practice, and fixes you can see.',
   },
   '/help': {
-    modified: '2026-12-24', schema: 'WebPage', title: 'Help centre and FAQ | ELLTPulse',
+    modified: '2026-12-28', schema: 'WebPage', title: 'Help centre and FAQ | ELLTPulse',
     description: 'Answers to common questions about ELLTPulse: accounts, passwords, lessons, the Daily 5, XP, speaking practice and your information.',
   },
   '/contact': {
@@ -79,7 +79,7 @@ const TRUST_SEO = {
     description: 'How to delete your ELLTPulse account and everything kept on it: what is removed, what is kept for a short time, and what to do if you cannot log in.',
   },
   '/terms': {
-    modified: '2026-12-24', schema: 'WebPage', title: 'Terms of use | ELLTPulse',
+    modified: '2026-12-28', schema: 'WebPage', title: 'Terms of use | ELLTPulse',
     description: 'The rules for using ELLTPulse, in plain language: who can use it, how to use it fairly, what your scores mean and what we cannot promise.',
   },
   '/cookies': {
@@ -125,7 +125,7 @@ export const PUBLIC_PATHS = PAGES.map(p => p.path)
 
 // The signed-in app. Prefix matches on whole path pieces: '/det' covers '/det/speaking' but not '/detail'. Keep these in
 // step with the routes in src/App.jsx (a test does). '/api/' is the server.
-export const PRIVATE_PATHS = ['/today', '/learn', '/profile', '/practice', '/mock', '/det', '/progress', '/plan', '/mentor', '/admin', '/api/']
+export const PRIVATE_PATHS = ['/today', '/learn', '/profile', '/practice', '/mock', '/det', '/progress', '/league', '/plan', '/mentor', '/admin', '/api/']
 export const APP_PATHS = PRIVATE_PATHS.filter(p => p !== '/api/')
 
 /** The address without ?query, #hash or a closing slash: '/about/' and '/about?x=1' are '/about', and the home page is '/'. */

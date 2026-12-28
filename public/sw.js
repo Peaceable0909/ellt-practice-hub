@@ -31,7 +31,7 @@ const MAX_FILES = 300
 const SLOW_MS = 6000 // a page that takes longer than this is answered from its copy, if there is one
 
 // The addresses of the signed-in app. Keep in step with APP_PATHS in src/lib/seo.js (tests/app.test.mjs fails if they differ).
-const APP_PATHS = ['/today', '/learn', '/profile', '/practice', '/mock', '/det', '/progress', '/plan', '/mentor', '/admin']
+const APP_PATHS = ['/today', '/learn', '/profile', '/practice', '/mock', '/det', '/progress', '/league', '/plan', '/mentor', '/admin']
 // Left alone: the server code, the files search engines and Google read, and this file.
 const LEFT_ALONE = ['/api/', '/.well-known/']
 const LEFT_ALONE_FILES = ['/sw.js', '/sitemap.xml', '/robots.txt', '/ads.txt']

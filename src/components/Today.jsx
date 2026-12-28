@@ -7,6 +7,7 @@ import LearnCard from './learn/LearnCard'
 import MentorNote from './MentorNote'
 import ExamCard from './ExamCard'
 import InstallCard from './InstallCard'
+import LeagueCard from './League/Card'
 import PlanSetup from './PlanSetup'
 import { useSchedule, getDaySlots, sessionKey, parseLocalDate, addDays } from '../lib/useSchedule'
 import { mockOpen } from '../lib/playContent'
@@ -65,6 +66,8 @@ export default function Today({ profile, user, addResult, results = [], learnRow
       <LevelCard results={results} todayKey={todayKey} avatar={avatar} />
       <LearnCard rows={learnRows} ready={learnReady} todayKey={todayKey} gate={unlock?.gate} price={unlock?.price} />
       <Daily5Card key={todayKey} todayKey={todayKey} results={results} addResult={addResult} />
+      {/* The weekly league (docs/LEAGUE.md): a status for members, an invitation for the rest, nothing until the student has practised or the league is open */}
+      <LeagueCard userId={user?.id} avatar={avatar} engaged={results.length > 0 || learnRows.length > 0} />
       {/* Offered once the student has done something worth coming back to (src/lib/install.js, docs/APP.md) */}
       <InstallCard engaged={results.length > 0 || learnRows.length > 0} />
     </div>

@@ -160,11 +160,11 @@ export function Field({ label, hint, htmlFor, children }) {
   )
 }
 
-/** The one-time database setup: the steps, the text to copy, and a Copy button. It is safe to run twice, so it also adds what a later version needs. */
-export function SqlSetup({ title, intro }) {
+/** The one-time database setup: the steps, the text to copy, and a Copy button. It is safe to run twice, so it also adds what a later version needs. `sql` is the Admin tables unless another set is given (the league's). */
+export function SqlSetup({ title, intro, sql = ADMIN_SQL }) {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
-    try { await navigator.clipboard.writeText(ADMIN_SQL); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch { setCopied(false) }
+    try { await navigator.clipboard.writeText(sql); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch { setCopied(false) }
   }
   return (
     <Card title={title}>
@@ -175,7 +175,7 @@ export function SqlSetup({ title, intro }) {
         <li>Paste, then press Run. It is safe to run twice.</li>
         <li>Come back and press Refresh.</li>
       </ol>
-      <pre style={{ margin: 0, padding: 12, borderRadius: 12, background: 'var(--bg3)', color: 'var(--text)', fontSize: 12, lineHeight: 1.55, overflowX: 'auto', whiteSpace: 'pre', tabSize: 2, maxHeight: 320 }}><code>{ADMIN_SQL}</code></pre>
+      <pre style={{ margin: 0, padding: 12, borderRadius: 12, background: 'var(--bg3)', color: 'var(--text)', fontSize: 12, lineHeight: 1.55, overflowX: 'auto', whiteSpace: 'pre', tabSize: 2, maxHeight: 320 }}><code>{sql}</code></pre>
       <div style={{ marginTop: 10 }}><Btn small tone="blue" onClick={copy}><Copy size={14} aria-hidden="true" /> {copied ? 'Copied' : 'Copy'}</Btn></div>
     </Card>
   )
@@ -239,6 +239,8 @@ export const LOG_WORDS = {
   block: 'Blocked an account', unblock: 'Unblocked an account', confirm: 'Confirmed an email address by hand', gift: 'Gave the full course',
   revoke: 'Took back a gifted course', note: 'Added a private note', delete: 'Deleted an account', email: 'Sent an email',
   schedule: 'Wrote an email to send later', unschedule: 'Cancelled an email that was waiting',
+  league_reset_name: 'Reset a weekly league name', league_remove: 'Removed someone from the weekly league',
+  league_restore: 'Let someone back into the weekly league', league_dismiss: 'Closed the reports about a league name',
 }
 export const logWords = kind => LOG_WORDS[kind] || 'Did something'
 

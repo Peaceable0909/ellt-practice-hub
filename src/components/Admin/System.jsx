@@ -1,6 +1,7 @@
 // What is switched on and what is not, in plain words, and the record of what admins did. Only yes and no: never a key or a secret.
 import { Link } from 'react-router-dom'
 import { useAdminData } from '../../lib/adminApi'
+import { LEAGUE_SQL } from '../../lib/leagueSql'
 import { Card, Empty, Head, Loaded, SqlSetup, StatusRow, When, logWords } from './ui'
 
 const RUNTIME = { cloudflare: 'Cloudflare', vercel: 'Vercel', other: 'a server' }
@@ -19,6 +20,7 @@ export default function System() {
       <Head title="System" state={{ ...state, reload: () => { state.reload(); history.reload() } }} sub="What is switched on, what is missing, and what the admins did." />
       <Loaded state={state} label="Checking everything">{s => <SystemBody s={s} />}</Loaded>
       {setupLater(state.data) && <div style={{ marginTop: 22 }}><SqlSetup title="Turn on sending later and the visit counter (one step, once)" intro="Some tables the Admin area uses are not created yet. This text creates them. It leaves what you already have alone." /></div>}
+      {state.data?.database.tables.league === 'missing' && <div style={{ marginTop: 22 }}><SqlSetup sql={LEAGUE_SQL} title="Turn on the weekly league (one step, once)" intro="The league keeps its members, the week and the reports in a few small tables. This text creates them. It leaves what you already have alone." /></div>}
       <HistoryCard state={history} missing={state.data?.database.tables.adminLog === 'missing'} />
     </>
   )
@@ -61,6 +63,9 @@ export function SystemBody({ s }) {
     ...(db.tables.scheduled === undefined ? [] : [db.tables.scheduled === 'ok'
       ? { tone: 'good', label: 'Emails for later table', detail: 'Emails written for a set time are kept here until they go out.' }
       : { tone: 'warn', label: 'Emails for later table', word: db.tables.scheduled === 'missing' ? 'Not created' : 'Problem', detail: 'Optional. Without it the Email screen cannot send at a set time. The box below shows what to run.' }]),
+    ...(db.tables.league === undefined ? [] : [db.tables.league === 'ok'
+      ? { tone: 'good', label: 'Weekly league tables', detail: 'Members, the week and the reports are kept here. A league name, a buddy and weekly XP: nothing else about a student.' }
+      : { tone: 'warn', label: 'Weekly league tables', word: db.tables.league === 'missing' ? 'Not created' : 'Problem', detail: 'Optional. Without them the weekly league stays closed. The box below shows what to run.' }]),
     ...(db.tables.visits === undefined ? [] : [db.tables.visits === 'ok'
       ? { tone: 'good', label: 'Visit counter table', detail: 'Whole numbers per day. Nothing about any one person.' }
       : { tone: 'warn', label: 'Visit counter table', word: db.tables.visits === 'missing' ? 'Not created' : 'Problem', detail: 'Optional. Without it visits are not counted. The box below shows what to run.' }]),
@@ -104,6 +109,11 @@ export function SystemBody({ s }) {
         ? { tone: 'warn', label: 'Visit counter', word: 'Off', detail: 'VISITS is set to "off", so nothing is counted.' }
         : { tone: db.tables.visits === 'ok' ? 'good' : 'warn', label: 'Visit counter', word: db.tables.visits === 'ok' ? 'On' : 'Waiting', detail: db.tables.visits === 'ok' ? 'Counting visits without cookies or anything kept on the device. See the Visits screen.' : 'It needs its table first. The box below shows what to run.' },
     ] : []),
+    ...(s.league ? [
+      !s.league.enabled
+        ? { tone: 'warn', label: 'Weekly league', word: 'Off', detail: 'LEAGUE is set to "off", so students do not see the league. Remove that setting to open it.' }
+        : { tone: db.tables.league === 'ok' ? 'good' : 'warn', label: 'Weekly league', word: db.tables.league === 'ok' ? 'On' : 'Waiting', detail: db.tables.league === 'ok' ? 'Students can join from the Today screen. See the League screen for members and reports.' : 'It needs its tables first. The box below shows what to run.' },
+    ] : []),
     s.ai.key
       ? { tone: 'good', label: 'Writing and speaking feedback', detail: `On. Each person can ask for ${s.ai.dailyLimit} a day.` }
       : { tone: 'warn', label: 'Writing and speaking feedback', detail: 'GEMINI_API_KEY is not set, so students get no feedback on essays and speaking.' },
@@ -141,7 +151,7 @@ export function HistoryCard({ state, missing = false }) {
                 {d.rows.map((r, i) => (
                   <div key={`${r.at}${i}`} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', padding: '8px 0', borderTop: i ? '1px solid var(--border)' : 'none' }}>
                     <span style={{ flex: '1 1 220px', fontSize: 13, fontWeight: 800, color: 'var(--text)', overflowWrap: 'anywhere' }}>
-                      {logWords(r.kind)}{(r.kind === 'email' || r.kind === 'schedule') && r.detail?.subject ? `: ${r.detail.subject}` : ''}
+                      {logWords(r.kind)}{(r.kind === 'email' || r.kind === 'schedule') && r.detail?.subject ? `: ${r.detail.subject}` : ''}{String(r.kind).startsWith('league_') && r.detail?.nickname ? `: ${r.detail.nickname}` : ''}
                       {r.target && r.kind !== 'delete' && r.kind !== 'schedule' && r.kind !== 'unschedule' && <> <Link to={`/admin/users/${r.target}`} style={{ fontWeight: 700, color: 'var(--blueT)' }}>see person</Link></>}
                     </span>
                     <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--textM)' }}>{r.admin}, <When at={r.at} /></span>

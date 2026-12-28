@@ -109,3 +109,12 @@ ELLTPulse can be installed from the browser: **Install app** in the account menu
 - **Needs** `SUPABASE_SERVICE_ROLE_KEY`, like the mentor tools. Private notes, the "what admins did" history, emails for later and the visit counter need three optional tables and one function (`docs/sql/admin.sql`, run once; the System screen has it with a Copy button). The timed jobs (emails for later, the morning summary) run on the Cloudflare Worker's ten-minute timer and need `CRON_ENABLED` and `CRON_SECRET`. Deleting an account, by the owner or by the student, clears every line about it.
 - **Code:** `api/admin.js`, `api/admin-jobs.js` (the timed jobs), `api/visit.js` (the visit counter), `src/lib/adminList.js` (who), `src/lib/adminInsights.js` (every number, shared by server and browser), `src/components/Admin/` (screens). Setup, what each screen shows, the email rules, what is kept and what the free Cloudflare plan allows: [docs/ADMIN.md](docs/ADMIN.md). The visit counter in full: [docs/VISITS.md](docs/VISITS.md).
 
+## Weekly league (students rank each other by XP)
+
+An optional board on `/league` (and a card on Today): a student picks a league name (never their real name) and joins a board of up to 30 students, ranked by the XP they earn from Monday to Sunday (UTC). Every Monday the top of each board moves up a league (Bronze to Diamond) and the bottom moves down. This is stage 1 of the social layer; following friends and a small chat are planned next.
+
+- **Private by design:** other students see only the league name, the buddy picture and this week's XP. Never a real name, an email address, a score or an answer. A flag next to every name reports it; the owner sees the reports in **Admin → League** and can reset a name, remove someone, or dismiss the report. Leaving deletes the league name and every report about it.
+- **Fair:** the weekly XP is worked out on the server from the practice results already saved, with the same rules as the level card, so it cannot be typed in.
+- **Needs** `SUPABASE_SERVICE_ROLE_KEY` and one SQL step, once: `docs/sql/league.sql` (the Admin League and System screens show it with a Copy button). `LEAGUE=off` switches it off. No timer: the week closes on the first visit after Monday.
+- **Code:** `api/league.js`, `src/lib/league.js` (the rules, shared by server and browser), `src/lib/leagueServer.js`, `src/components/League/` (screens), `src/components/Admin/League.jsx`. Rules, limits and moderation: [docs/LEAGUE.md](docs/LEAGUE.md).
+

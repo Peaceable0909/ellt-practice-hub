@@ -1,6 +1,6 @@
 import { CalendarCheck, Dumbbell, ClipboardList, TrendingUp,
          Flame, Zap, Sun, Moon, LogOut, User, ChevronDown,
-         Calendar, ShieldCheck, Gauge, Languages, Lock, GraduationCap, Smile, LifeBuoy, Trash2 } from 'lucide-react'
+         Calendar, ShieldCheck, Gauge, Languages, Lock, GraduationCap, Smile, LifeBuoy, Trash2, Trophy } from 'lucide-react'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { signOut } from '../lib/supabase'
@@ -121,6 +121,7 @@ export default function Nav({ dark, setDark, user, profile, results = [], streak
                   {[
                     { icon: User,     label: 'My Profile',   to: '/progress' },
                     { icon: Smile,    label: 'My Buddy',     to: '/profile' },
+                    { icon: Trophy,   label: 'Weekly League', to: '/league' },
                     { icon: Calendar, label: 'Edit My Plan', to: '/today/plan/edit' },
                     { icon: LifeBuoy, label: 'Help',         to: '/help' },
                     { icon: Lock,     label: 'Privacy',      to: '/privacy' },

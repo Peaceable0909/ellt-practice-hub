@@ -6,7 +6,7 @@
       "destination": "/api/$1"
     },
     {
-      "source": "/(today|learn|profile|practice|mock|det|progress|plan|mentor|admin)(/.*)?",
+      "source": "/(today|learn|profile|practice|mock|det|progress|league|plan|mentor|admin)(/.*)?",
       "destination": "/app.html"
     },
     {
