@@ -2,11 +2,13 @@
 // The server decides who may receive it (api/admin.js checks every person again); this screen only asks.
 import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Send } from 'lucide-react'
+import { CalendarClock, Send } from 'lucide-react'
 import { callAdmin, failureText, useAdminData } from '../../lib/adminApi'
-import { AUDIENCES, campaignId, isAudience } from '../../lib/adminInsights'
+import { AUDIENCES, GROUP_SETS, campaignId, isAudience } from '../../lib/adminInsights'
 import { BUTTON_PAGES, announcementEmail, cleanButtonLabel } from '../../lib/email/announcement'
-import { Banner, Btn, Card, Chip, Empty, Field, Head, LinkBtn, Loaded, When, fieldStyle, useAdmin } from './ui'
+import { SCHEDULE_PROBLEMS, fromLocalInput, scheduleTime, suggestedTime, timeProblem, toLocalInput } from '../../lib/adminSchedule'
+import { Banner, Btn, Card, Chip, Empty, Field, Head, LinkBtn, Loaded, When, fieldStyle, fmtTime, useAdmin } from './ui'
+import { Digest, WhenPicker, Waiting, finishWords } from './Schedule'
 
 const BATCH = 25
 const LIMITS = { subject: 120, message: 3000 }
@@ -25,16 +27,24 @@ export function Preview({ subject, message, button, replyable = true }) {
 export default function Email() {
   const state = useAdminData('email_audiences')
   const history = useAdminData('email_history')
+  const queue = useAdminData('schedule_list')
+  const digest = useAdminData('digest_get')
+  const reloadAll = () => { state.reload(); history.reload(); queue.reload() }
   return (
     <>
-      <Head title="Email" state={state} sub="Write to people who have an account. Everyone gets a way to stop, and people who stopped are skipped." />
-      <Loaded state={state} label="Counting who can be reached">{d => <Compose mail={d.mail} audiences={d.audiences} onSent={() => { history.reload(); state.reload() }} />}</Loaded>
+      <Head title="Email" state={{ ...state, reload: reloadAll }} sub="Write to people who have an account. Everyone gets a way to stop, and people who stopped are skipped." />
+      <Loaded state={state} label="Counting who can be reached">
+        {d => <Compose mail={d.mail} audiences={d.audiences} queue={queue.data} onSent={() => { history.reload(); state.reload() }} onScheduled={() => { queue.reload(); history.reload() }} />}
+      </Loaded>
+      {queue.data && <Waiting d={queue.data} onChange={() => { queue.reload(); history.reload() }} />}
+      <section style={{ marginTop: 22 }}><Digest state={digest} /></section>
       <History state={history} />
     </>
   )
 }
 
-export function Compose({ mail, audiences, onSent = () => {} }) {
+/** `queue` is what the server said about sending later ({ ready, missing, jobs }), or null until it has answered. */
+export function Compose({ mail, audiences, queue = null, onSent = () => {}, onScheduled = () => {} }) {
   const admin = useAdmin()
   const [sp] = useSearchParams()
   const person = /^[0-9a-f-]{36}$/i.test(sp.get('person') || '') ? sp.get('person') : ''
@@ -44,7 +54,10 @@ export function Compose({ mail, audiences, onSent = () => {} }) {
   const [page, setPage] = useState(BUTTON_PAGES[0].path)
   const [label, setLabel] = useState('')
   const [audience, setAudience] = useState(isAudience(sp.get('audience')) ? sp.get('audience') : '')
-  const [stage, setStage] = useState('edit')              // edit | confirm | sending | done
+  const [stage, setStage] = useState('edit')              // edit | confirm | sending | scheduling | done | scheduled
+  const [when, setWhen] = useState(sp.get('when') === 'later' ? 'later' : 'now')   // now | later
+  const [at, setAt] = useState(() => toLocalInput(suggestedTime()))
+  const [booked, setBooked] = useState(null)               // { item, capped } or { error }
   const [progress, setProgress] = useState({ done: 0, total: 0 })
   const [result, setResult] = useState(null)
   const [test, setTest] = useState(null)                  // { busy } or { tone, text }
@@ -56,7 +69,12 @@ export function Compose({ mail, audiences, onSent = () => {} }) {
   const recipients = person ? 1 : group ? group.count : 0
   const button = useButton && cleanButtonLabel(label) ? { label: cleanButtonLabel(label), path: page } : null
   const ready = !!subject.trim() && !!message.trim() && (!useButton || !!cleanButtonLabel(label))
-  const blocked = !mailOn ? 'Email is not set up yet.' : !owner ? 'Only the owner can send to people.' : !ready ? 'Write a subject and a message first.' : !recipients ? (person ? '' : 'Choose who to write to.') : ''
+  const later = when === 'later' && !person
+  const problem = later ? timeProblem(at) : 'ok'
+  const planned = later && problem === 'ok' ? scheduleTime(fromLocalInput(at)).at : null
+  const working = stage === 'sending' || stage === 'scheduling'
+  const blocked = !mailOn ? 'Email is not set up yet.' : !owner ? 'Only the owner can send to people.' : !ready ? 'Write a subject and a message first.' : !recipients ? (person ? '' : 'Choose who to write to.')
+    : later && !queue ? 'Checking that sending later is ready.' : later && queue.missing ? 'Run the one-time setup first.' : later && problem !== 'ok' ? SCHEDULE_PROBLEMS[problem] : ''
 
   async function sendTest() {
     setTest({ busy: true })
@@ -64,6 +82,14 @@ export function Compose({ mail, audiences, onSent = () => {} }) {
     if (!res.ok) setTest({ tone: 'coral', text: failureText(res) })
     else if (res.problemMessage) setTest({ tone: 'amber', text: res.problemMessage })
     else setTest({ tone: 'green', text: `A test was sent to ${res.to}. It can take a minute to arrive. Check the spam folder too.` })
+  }
+
+  async function schedule() {
+    setStage('scheduling'); setBooked(null); setTest(null)
+    const res = await callAdmin('schedule_create', { audience, subject, message, button, sendAt: new Date(fromLocalInput(at)).toISOString() })
+    if (!res.ok) { setBooked({ error: failureText(res) }); setStage('edit'); return }
+    setBooked({ item: res.item, capped: !!res.capped })
+    setStage('scheduled'); onScheduled()
   }
 
   async function send(only = null) {
@@ -107,23 +133,26 @@ export function Compose({ mail, audiences, onSent = () => {} }) {
             ? <Who id={person} />
             : (
               <Field label="Who is it for?" htmlFor="email-audience" hint={group ? `${people(group.count)} can be reached${group.total > group.count ? `. ${group.total - group.count} more are skipped: not confirmed, blocked or stopped the emails.` : '.'} ${group.hint}` : 'Only people who confirmed their address and have not turned emails off are written to.'}>
-                <select id="email-audience" value={audience} onChange={e => setAudience(e.target.value)} disabled={stage === 'sending'} style={fieldStyle}>
+                <select id="email-audience" value={audience} onChange={e => setAudience(e.target.value)} disabled={working} style={fieldStyle}>
                   <option value="">Choose a group</option>
-                  {audiences.map(a => <option key={a.key} value={a.key}>{a.label}: {people(a.count)}</option>)}
+                  {GROUP_SETS.map(set => {
+                    const here = audiences.filter(a => (a.set || AUDIENCES.find(x => x.key === a.key)?.set) === set.key)
+                    return here.length ? <optgroup key={set.key} label={set.label}>{here.map(a => <option key={a.key} value={a.key}>{a.label}: {people(a.count)}</option>)}</optgroup> : null
+                  })}
                 </select>
               </Field>
             )}
 
           <Field label="Subject" htmlFor="email-subject" hint="It is also the big heading inside the email.">
-            <input id="email-subject" value={subject} maxLength={LIMITS.subject} onChange={e => setSubject(e.target.value)} disabled={stage === 'sending'} style={fieldStyle} placeholder="For example: Unit 8 is open" />
+            <input id="email-subject" value={subject} maxLength={LIMITS.subject} onChange={e => setSubject(e.target.value)} disabled={working} style={fieldStyle} placeholder="For example: Unit 8 is open" />
           </Field>
           <Field label="Message" htmlFor="email-message" hint={`Write {name} to put their first name. ${message.length}/${LIMITS.message}`}>
-            <textarea id="email-message" value={message} maxLength={LIMITS.message} onChange={e => setMessage(e.target.value)} disabled={stage === 'sending'} rows={9}
+            <textarea id="email-message" value={message} maxLength={LIMITS.message} onChange={e => setMessage(e.target.value)} disabled={working} rows={9}
               placeholder={'Hi {name},\n\nA short, warm note. Say what is new and why it helps them.'} style={{ ...fieldStyle, resize: 'vertical', fontFamily: 'Nunito, sans-serif', lineHeight: 1.55 }} />
           </Field>
 
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>
-            <input type="checkbox" checked={useButton} onChange={e => { setUseButton(e.target.checked); if (e.target.checked && !label) setLabel('Open ELLTPulse') }} disabled={stage === 'sending'} /> Add a button
+            <input type="checkbox" checked={useButton} onChange={e => { setUseButton(e.target.checked); if (e.target.checked && !label) setLabel('Open ELLTPulse') }} disabled={working} /> Add a button
           </label>
           {useButton && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
@@ -136,9 +165,16 @@ export function Compose({ mail, audiences, onSent = () => {} }) {
             </div>
           )}
 
+          {!person && (stage === 'edit' || stage === 'confirm') && (
+            <WhenPicker mode={when} onMode={setWhen} value={at} onValue={setAt} count={recipients} disabled={stage !== 'edit'} later={queue} />
+          )}
+          {booked?.error && stage === 'edit' && <Banner tone="coral" title="It was not scheduled">{booked.error}</Banner>}
+
           {stage === 'edit' && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <Btn tone="blue" disabled={!!blocked} onClick={() => setStage('confirm')}><Send size={15} aria-hidden="true" /> {person ? 'Send to this person' : recipients ? `Send to ${people(recipients)}` : 'Send'}</Btn>
+              <Btn tone="blue" disabled={!!blocked} onClick={() => setStage('confirm')}>
+                {later ? <CalendarClock size={15} aria-hidden="true" /> : <Send size={15} aria-hidden="true" />} {later ? (recipients ? `Schedule for ${people(recipients)}` : 'Schedule it') : person ? 'Send to this person' : recipients ? `Send to ${people(recipients)}` : 'Send'}
+              </Btn>
               <Btn disabled={!mailOn || !ready || test?.busy} onClick={sendTest}>{test?.busy ? 'Sending a test' : 'Send me a test'}</Btn>
               {blocked && <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--textM)' }}>{blocked}</span>}
             </div>
@@ -147,14 +183,22 @@ export function Compose({ mail, audiences, onSent = () => {} }) {
 
           {stage === 'confirm' && (
             <div role="alert" style={{ border: '2px solid var(--amber)', background: 'var(--amberBg)', borderRadius: 14, padding: '12px 14px' }}>
-              <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--text)' }}>Send "{subject.trim()}" to {people(recipients)}?</div>
-              <p style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)', lineHeight: 1.55, margin: '6px 0 10px' }}>
-                An email cannot be taken back. Check the preview first. It goes out in batches of {BATCH}, and you can stop at any time.
-                {typeof mail.allowance === 'number' && ` Google says about ${mail.allowance} emails are left in today's allowance${mail.allowance < recipients ? ', so the rest will wait: send this same email again tomorrow and nobody gets it twice' : ''}.`}
-                {typeof mail.allowance !== 'number' && recipients > 100 && ' A free Gmail account can send about 100 emails a day, a Google Workspace one about 1,500. If the limit is reached, send the same email again tomorrow: nobody gets it twice.'}
-              </p>
+              <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--text)' }}>{later ? `Schedule "${subject.trim()}" for ${people(recipients)}?` : `Send "${subject.trim()}" to ${people(recipients)}?`}</div>
+              {later
+                ? (
+                  <p style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)', lineHeight: 1.55, margin: '6px 0 10px' }}>
+                    It goes out about {fmtTime(planned)}, your time{finishWords(recipients) ? `, and takes ${finishWords(recipients)} more to reach everyone` : ''}. The {people(recipients)} in this group are chosen now. You can cancel it from the list below until it starts. Check the preview first: after it starts, what has been sent cannot be taken back.
+                  </p>
+                )
+                : (
+                  <p style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)', lineHeight: 1.55, margin: '6px 0 10px' }}>
+                    An email cannot be taken back. Check the preview first. It goes out in batches of {BATCH}, and you can stop at any time.
+                    {typeof mail.allowance === 'number' && ` Google says about ${mail.allowance} emails are left in today's allowance${mail.allowance < recipients ? ', so the rest will wait: send this same email again tomorrow and nobody gets it twice' : ''}.`}
+                    {typeof mail.allowance !== 'number' && recipients > 100 && ' A free Gmail account can send about 100 emails a day, a Google Workspace one about 1,500. If the limit is reached, send the same email again tomorrow: nobody gets it twice.'}
+                  </p>
+                )}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <Btn tone="blue" onClick={() => send()}>Yes, send now</Btn>
+                <Btn tone="blue" onClick={() => (later ? schedule() : send())}>{later ? 'Yes, schedule it' : 'Yes, send now'}</Btn>
                 <Btn onClick={() => setStage('edit')}>Back to editing</Btn>
               </div>
             </div>
@@ -167,6 +211,23 @@ export function Compose({ mail, audiences, onSent = () => {} }) {
                 <div style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%`, height: '100%', background: 'var(--green)', transition: 'width .3s' }} />
               </div>
               <Btn small onClick={() => { stop.current = true }}>Stop after this batch</Btn>
+            </div>
+          )}
+
+          {stage === 'scheduling' && <div role="status" aria-live="polite" style={{ fontSize: 13.5, fontWeight: 900, color: 'var(--text)' }}>Saving it for later...</div>}
+
+          {stage === 'scheduled' && booked?.item && (
+            <div>
+              <div style={{ border: '2px solid var(--green)', background: 'var(--greenBg)', borderRadius: 14, padding: '12px 14px' }}>
+                <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--text)' }}>Scheduled</div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)', lineHeight: 1.6, marginTop: 4 }}>
+                  "{booked.item.subject}" goes out about {fmtTime(booked.item.at)}, your time, to {people(booked.item.people)}. It is in the list below, where you can cancel it until it starts.
+                  {booked.capped && ' The group was larger than one email can hold, so only the first part is included.'}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                <Btn small onClick={() => { setStage('edit'); setBooked(null); setSubject(''); setMessage(''); setWhen('now') }}>Write another</Btn>
+              </div>
             </div>
           )}
 

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  AUDIENCES, GROUPS, WINDOW_DAYS, accountRow, audienceRows, buildActivity, buildOverview, describeRow, groupCampaigns, kindOf,
+  AUDIENCES, GROUPS, GROUP_SETS, WINDOW_DAYS, accountRow, audienceRows, buildActivity, buildOverview, describeRow, groupCampaigns, isGroup, kindOf,
   listUsers, mailable, statsByUser, timeAgo,
 } from '../src/lib/adminInsights.js'
 
@@ -195,6 +195,79 @@ test('the groups are what they say, and nobody on the staff list is in a learner
   assert.equal(names('nonsense').length, 9, 'an unknown group means everyone')
 })
 
+// A small world just for the groups that look at the exam date, the plan and what people practised.
+const dayAt = n => new Date(Date.parse('2026-12-28T00:00:00Z') + n * 86400000).toISOString().slice(0, 10)
+const withExam = (n, email, inDays, extra = {}) => user(n, email, 20, { user_metadata: { full_name: email.split('@')[0], exam: { type: 'IELTS', date: typeof inDays === 'string' ? inDays : dayAt(inDays) } }, ...extra })
+const E0 = withExam(20, 'today@example.com', 0)
+const E7 = withExam(21, 'week@example.com', 7)
+const E8 = withExam(22, 'eight@example.com', 8)
+const E30 = withExam(23, 'month@example.com', 30)
+const E31 = withExam(24, 'later@example.com', 31)
+const PAST3 = withExam(25, 'past3@example.com', -3)
+const PAST31 = withExam(26, 'past31@example.com', -31)
+const SILLY = withExam(27, 'silly@example.com', 'soon')                                       // not a date: the same as no date
+const NOEXAM = user(28, 'noexam@example.com', 20)
+const UNCONF = user(29, 'unconf@example.com', 20, { email_confirmed_at: null })
+const COACHEX = { ...withExam(30, 'coach@example.com', 3) }                                  // staff are in no learner group
+const examWorld = [E0, E7, E8, E30, E31, PAST3, PAST31, SILLY, NOEXAM, UNCONF, COACHEX]
+
+test('the exam groups use the date a person typed in, count whole days, and leave out staff, bad dates and unconfirmed people', () => {
+  const list = examWorld.map(u => accountRow(u, { now: NOW, staff }))
+  const names = key => listUsers(list, { filter: key, per: 100 }).rows.map(r => r.name).sort()
+  assert.deepEqual(names('exam7'), ['today', 'week'], 'today and exactly seven days ahead are both "in 7 days"')
+  assert.deepEqual(names('exam30'), ['eight', 'month', 'today', 'week'], 'the 30-day group holds the 7-day group too')
+  assert.deepEqual(names('examdone'), ['past3'], 'an exam that was a month ago is no longer "just passed"')
+  assert.deepEqual(names('noexam'), ['noexam', 'silly'], 'only people who have no usable date, and who confirmed their address: a date that is far away or long past is still a date')
+  assert.equal(accountRow(E7, { now: NOW, staff }).examDays, 7)
+  assert.equal(accountRow(PAST3, { now: NOW, staff }).examDays, -3)
+  assert.equal(accountRow(SILLY, { now: NOW, staff }).examDate, null)
+  assert.equal(accountRow(NOEXAM, { now: NOW, staff }).examDays, null)
+  assert.ok(!names('exam30').includes('coach'), 'a staff account with an exam date is in no exam group')
+  assert.equal(listUsers(list, { filter: 'exam7' }).counts.exam7, 2, 'the Overview\'s "Exam this week" tile and this list agree')
+})
+
+test('"exam in 30 days" is by the viewer\'s own day', () => {
+  const exam = accountRow(E8, { now: Date.parse('2026-12-28T23:30:00Z'), tz: 120, staff })       // already the 29th for them: 7 days to go
+  assert.equal(exam.examDays, 7)
+})
+
+test('the plan groups need the plans to have been read: unknown is neither with a plan nor without one', () => {
+  const some = u => accountRow(u, { now: NOW, staff, hasPlan: true })
+  const none = u => accountRow(u, { now: NOW, staff, hasPlan: false })
+  const unknown = u => accountRow(u, { now: NOW, staff })
+  const list = [some(KOFI), none(NEWBIE), none(GHOST), unknown(FRESH), some(COACH)]
+  const names = key => listUsers(list, { filter: key, per: 100 }).rows.map(r => r.name).sort()
+  assert.deepEqual(names('hasplan'), ['kofi'], 'staff are left out')
+  assert.deepEqual(names('noplan'), ['newbie'], 'an unconfirmed person is left out, and so is someone whose plan could not be read')
+  assert.equal(unknown(FRESH).hasPlan, null)
+})
+
+test('the practice groups count Learn lessons, writing and speaking, and the days someone practised', () => {
+  const day = (u, n, over = {}) => row(u, n, over)
+  const w = [
+    day(KOFI, 0, { test_id: 'game:learn:u1:l1' }), day(KOFI, 1, { test_id: 'game:learn:u1:l2' }),
+    day(NEWBIE, 0, { skill: 'writing' }), day(NEWBIE, 2, { skill: 'speaking' }),
+    ...[0, 1, 2, 3, 4].map(n => day(AMINA, n)),                                               // five different days
+    ...[0, 0, 0, 0, 0, 0].map(() => day(FRESH, 0)),                                            // many tries, one day
+  ]
+  const stats = statsByUser(w, 0)
+  const list = users.map(u => accountRow(u, { now: NOW, staff, stat: stats.get(u.id) || null }))
+  const names = key => listUsers(list, { filter: key, per: 100 }).rows.map(r => r.name).sort()
+  assert.deepEqual(names('learn'), ['kofi'])
+  assert.deepEqual(names('ai'), ['newbie'])
+  assert.deepEqual(names('regulars'), ['amina'], 'five days count, six tries on one day do not')
+  assert.equal(stats.get(KOFI.id).learn, 2)
+  assert.equal(stats.get(NEWBIE.id).ai, 2)
+})
+
+test('every group on the list belongs to one of the named kinds, and every audience is a group', () => {
+  const sets = new Set(GROUP_SETS.map(g => g.key))
+  for (const g of GROUPS) assert.ok(sets.has(g.set), `${g.key} has no kind`)
+  for (const a of AUDIENCES) { assert.ok(sets.has(a.set), `${a.key} has no kind`); assert.ok(isGroup(a.key), `${a.key} is not a group`) }
+  assert.equal(new Set(GROUPS.map(g => g.key)).size, GROUPS.length, 'no key is used twice')
+  assert.ok(AUDIENCES.every(a => a.hint.length > 20), 'each audience says in a sentence who it is')
+})
+
 test('searching matches a name, an address or the start of an id, and the group sizes come with the page', () => {
   const list = everyone()
   assert.deepEqual(listUsers(list, { q: 'KOFI' }).rows.map(r => r.name), ['kofi'])
@@ -230,7 +303,9 @@ test('an audience is a group of people who can be written to, and the unreachabl
   const list = everyone()
   const count = key => audienceRows(list, key).filter(mailable).length
   assert.deepEqual(AUDIENCES.map(a => [a.key, audienceRows(list, a.key).length, count(a.key)]), [
-    ['all', 9, 6], ['new7', 4, 2], ['notstarted', 2, 2], ['active7', 2, 1], ['quiet', 2, 1], ['course', 2, 2],
+    ['all', 9, 6], ['new7', 4, 2], ['notstarted', 2, 2], ['active7', 2, 1], ['quiet', 2, 1],
+    ['regulars', 0, 0], ['learn', 1, 1], ['ai', 1, 0], ['exam7', 0, 0], ['exam30', 0, 0], ['examdone', 0, 0], ['noexam', 7, 5],
+    ['hasplan', 0, 0], ['noplan', 0, 0], ['course', 2, 2],
   ])
   assert.deepEqual(audienceRows(list, 'staff'), [], 'only the listed audiences can be aimed at')
   assert.deepEqual(audienceRows(list, 'blocked'), [])

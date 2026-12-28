@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Download, Mail, Search } from 'lucide-react'
 import { callAdmin, failureText, useAdminData } from '../../lib/adminApi'
-import { GROUPS, isAudience, isGroup, usersCsv } from '../../lib/adminInsights'
-import { Banner, Btn, Empty, Head, LinkBtn, Loaded, PersonChips, PersonRow, Pager, When, downloadText, fieldStyle, pill } from './ui'
+import { GROUPS, GROUP_SETS, isAudience, isGroup, usersCsv } from '../../lib/adminInsights'
+import { Banner, Btn, Empty, Head, LinkBtn, Loaded, PersonChips, PersonRow, Pager, When, downloadText, fieldStyle } from './ui'
 
 const SORT_WORDS = { joined: 'Newest first', active: 'Practised most recently', signin: 'Signed in most recently', attempts: 'Most practice', name: 'Name, A to Z', email: 'Email, A to Z' }
 const SORTS = Object.keys(SORT_WORDS)
@@ -38,7 +38,12 @@ export default function Users({ preset = 'all', title = 'People', intro = '' }) 
     typing.current = setTimeout(() => change({ q: v.trim() }), 350)
   }
 
-  const groups = useMemo(() => (preset === 'new30' ? GROUPS.filter(g => NEW_GROUPS.includes(g.key)) : GROUPS), [preset])
+  // The groups are offered in one list, under a heading for each kind (People, Practice, Exam date, ...). The "New people" screen only has its own four.
+  const sets = useMemo(() => {
+    const list = preset === 'new30' ? GROUPS.filter(g => NEW_GROUPS.includes(g.key)) : GROUPS
+    if (preset === 'new30') return [{ key: 'new', label: 'New people', groups: list }]
+    return GROUP_SETS.map(set => ({ ...set, groups: list.filter(g => g.set === set.key) })).filter(set => set.groups.length)
+  }, [preset])
   const download = async () => {
     setExporting(true); setExportError('')
     const res = await callAdmin('export')
@@ -58,22 +63,23 @@ export default function Users({ preset = 'all', title = 'People', intro = '' }) 
           style={{ ...fieldStyle, paddingLeft: 38 }} />
       </div>
 
-      <div role="group" aria-label="Groups" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-        {groups.map(g => (
-          <button key={g.key} type="button" aria-pressed={filter === g.key} onClick={() => change({ filter: g.key === preset ? '' : g.key })} style={pill(filter === g.key)}>
-            {g.label}{counts[g.key] != null ? ` ${counts[g.key]}` : ''}
-          </button>
-        ))}
-      </div>
-
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 250px', fontSize: 12.5, fontWeight: 800, color: 'var(--textM)' }}>
+          Show
+          <select value={filter} onChange={e => change({ filter: e.target.value === preset ? '' : e.target.value })} aria-label="Group" style={{ ...fieldStyle, width: 'auto', flex: 1, minWidth: 0, padding: '7px 10px', fontSize: 13 }}>
+            {sets.map(set => (
+              <optgroup key={set.key} label={set.label}>
+                {set.groups.map(g => <option key={g.key} value={g.key}>{g.label}{counts[g.key] != null ? ` (${counts[g.key]})` : ''}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 800, color: 'var(--textM)' }}>
           Sort
           <select value={sort} onChange={e => change({ sort: e.target.value === 'joined' ? '' : e.target.value })} style={{ ...fieldStyle, width: 'auto', padding: '7px 10px', fontSize: 13 }}>
             {SORTS.map(k => <option key={k} value={k}>{SORT_WORDS[k]}</option>)}
           </select>
         </label>
-        <span style={{ flex: 1 }} />
         {isAudience(filter) && <LinkBtn small to={`/admin/email?audience=${filter}`}><Mail size={14} aria-hidden="true" /> Email this group</LinkBtn>}
         <Btn small onClick={download} disabled={exporting}><Download size={14} aria-hidden="true" /> {exporting ? 'Preparing' : 'Download list (CSV)'}</Btn>
       </div>

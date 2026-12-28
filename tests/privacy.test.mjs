@@ -10,7 +10,7 @@ const privacy = read('src/components/game/Privacy.jsx')
 const indexHtml = read('index.html')
 const indexCss = read('src/index.css')
 
-test('no external script is loaded by the page shell (the privacy page says there are no analytics scripts)', () => {
+test('no external script is loaded by the page shell (the privacy page says there are no analytics scripts from other companies)', () => {
   // The one tag that names another site is Google's AdSense tag, kept switched off with type="text/plain": the browser neither
   // downloads nor runs it. src/lib/adsense.js turns it on only when the owner has switched ads on and the visitor allowed them,
   // the privacy page says so ("Ads from Google"), and tests/adsense.test.mjs holds all of that to the code.

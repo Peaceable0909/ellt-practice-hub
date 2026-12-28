@@ -5,12 +5,14 @@
 //                                    { ok: true, sent: true | false, reason? }, so the page never shows an error for it.
 //   GET  ?a=off|on&u=<id>&t=<token>  the page behind the "Unsubscribe from progress emails" link in the small print. It shows a
 //                                    button and changes nothing, because mail scanners and link previews open every link.
+//                                    (a=digestoff|digeston is the same for the owner's morning summary.)
 //   POST a, u, t (a form)            the button on that page: turns progress emails off (or back on) for that student only.
 //
 // The recipient of a welcome is always the caller's own confirmed address, never something the browser sends. The two small
 // facts this file saves on an account live in the sign-in service's app_metadata, which a student cannot edit:
 //   welcomed   the day the welcome was claimed (set before sending, cleared again if nothing could be sent)
 //   email_off  the day the student unsubscribed from progress emails (come-back notes and weekly summaries)
+//   digest_off the day an admin stopped their own morning summary (api/admin-jobs.js)
 //
 // Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, APPS_SCRIPT_URL, APPS_SCRIPT_SECRET,
 //      SITE_URL (optional), EMAIL_REPLY_TO (optional), MENTOR_EMAILS (optional),
@@ -18,7 +20,7 @@
 //      LIFECYCLE_EMAILS (optional: "off", or a list such as "welcome,weekly").
 import { welcomeEmail } from '../src/lib/email/lifecycleTemplates.js'
 import { enabledKinds, toPerson, welcomeDecision, validEmail } from '../src/lib/email/lifecycle.js'
-import { ACTIONS, badLinkPage, checkToken, confirmPage, donePage, errorPage, signingSecret, unsubscribeUrl, validToken, validUserId } from '../src/lib/email/unsubscribe.js'
+import { ALL_ACTIONS, badLinkPage, checkToken, confirmPage, donePage, errorPage, purposeOf, signingSecret, unsubscribeUrl, validToken, validUserId } from '../src/lib/email/unsubscribe.js'
 import { siteOrigin } from '../src/lib/email/brand.js'
 import { allowanceHint, sendMail } from '../src/lib/mailer.js'
 import { mentorEmails } from '../src/lib/mentorList.js'
@@ -61,12 +63,14 @@ async function setFlags(e, id, flags) {
 async function linkPage(params, req, change) {
   const a = params.get('a'), u = params.get('u'), t = params.get('t')
   const origin = siteOrigin(process.env, req.url)
-  if (!ACTIONS.includes(a) || !validUserId(u) || !validToken(t) || !(await checkToken(signingSecret(process.env), u, t))) return page(400, badLinkPage({ origin }))
+  if (!ALL_ACTIONS.includes(a) || !validUserId(u) || !validToken(t) || !(await checkToken(signingSecret(process.env), u, t, purposeOf(a)))) return page(400, badLinkPage({ origin }))
   if (!change) return page(200, confirmPage({ action: a, userId: u, token: t, origin }))
 
   const e = env()
   if (!e.url || !e.service) return page(503, errorPage({ origin }))
-  const res = await setFlags(e, u, { email_off: a === 'off' ? today() : null })
+  // Two small facts live on an account: email_off (progress emails) and digest_off (the owner's morning summary).
+  const flag = a === 'digestoff' ? { digest_off: today() } : a === 'digeston' ? { digest_off: null } : { email_off: a === 'off' ? today() : null }
+  const res = await setFlags(e, u, flag)
   if (res?.status === 404) return page(404, badLinkPage({ origin }))
   if (!res || !res.ok) return page(502, errorPage({ origin }))
   return page(200, donePage({ action: a, userId: u, token: t, origin }))

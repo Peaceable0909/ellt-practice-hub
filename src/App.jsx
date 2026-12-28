@@ -28,6 +28,7 @@ import { TOPIC_PATHS } from './lib/topics'
 import { libraryKind } from './lib/libraryCore'
 import { detOpen, mockOpen } from './lib/playContent'
 import { applyHead, buildHead, cleanPath, isAppPath, siteOrigin } from './lib/seo'
+import useVisitCounter from './lib/useVisitCounter'
 import useLearnSync from './components/learn/useLearnSync'
 
 // The DET practice area and the mentor tools load on first visit, so they add nothing to the first page load
@@ -114,6 +115,8 @@ export default function App() {
   const mentorAccess = useMentorAccess(isPasswordRecovery ? null : session?.user?.id)
   // A student who has just joined and not started is sent one welcome email (the server decides; this only mentions them once per page load).
   useWelcomeEmail(isPasswordRecovery ? null : session?.user)
+  // A private count of visits (docs/VISITS.md): which kind of page, phone or computer, signed in or not. No cookie, no name, nothing kept on the device.
+  useVisitCounter(location.pathname, authReady, !!session)
 
   // The title, description, canonical link, share tags and "noindex" follow the address (the pages came with theirs; this keeps
   // them right when the app moves from one page to another without loading a new document)

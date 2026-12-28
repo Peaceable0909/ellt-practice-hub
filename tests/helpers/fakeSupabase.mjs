@@ -8,7 +8,7 @@ export const GAS_URL = 'https://script.test/exec'
 export const SERVICE = 'service-key-secret'
 export const ANON = 'anon-key'
 
-export function makeBackend({ tokens = {}, users = [], schedules = [], results = [], profiles = [], adminPolicy = null, gasFails = [], gasVersion = 3, gasSecret = 'gas-secret-xyz', gasQuota = 1000, adminWriteFails = false, adminLog = null, deleteFails = false } = {}) {
+export function makeBackend({ tokens = {}, users = [], schedules = [], results = [], profiles = [], adminPolicy = null, gasFails = [], gasVersion = 3, gasSecret = 'gas-secret-xyz', gasQuota = 1000, adminWriteFails = false, adminLog = null, scheduled = null, visits = null, deleteFails = false } = {}) {
   const calls = []        // every request, for assertions
   const mail = []         // emails the "Apps Script" accepted, one entry per recipient
   const gasCalls = []     // every request body the "Apps Script" received (one per call, however many emails it carried)
@@ -22,12 +22,23 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
       if (v.startsWith('eq.')) out = out.filter(r => String(r[k]) === v.slice(3))
       else if (v.startsWith('gte.')) out = out.filter(r => String(r[k]) >= v.slice(4))
       else if (v.startsWith('lt.')) out = out.filter(r => String(r[k]) < v.slice(3))
+      else if (v.startsWith('lte.')) out = out.filter(r => String(r[k]) <= v.slice(4))
+      else if (v.startsWith('gt.')) out = out.filter(r => String(r[k]) > v.slice(3))
       else if (v.startsWith('in.(')) { const set = v.slice(4, -1).split(','); out = out.filter(r => set.includes(r[k])) }
       else if (v.startsWith('not.like.')) { const p = v.slice(9).replace('*', ''); out = out.filter(r => !String(r[k]).startsWith(p)) }
       else if (v.startsWith('like.')) { const p = v.slice(5).replace('*', ''); out = out.filter(r => String(r[k]).startsWith(p)) }
     }
-    if (params.get('order')?.startsWith('at.desc')) out = [...out].sort((a, b) => String(b.at).localeCompare(String(a.at)))
-    if (params.get('order')?.startsWith('completed_at.desc')) out = [...out].sort((a, b) => String(b.completed_at).localeCompare(String(a.completed_at)))
+    const orders = (params.get('order') || '').split(',').map(o => /^([a-z_]+)\.(asc|desc)$/.exec(o.trim())).filter(Boolean)
+    if (orders.length) {
+      out = [...out].sort((a, b) => {
+        for (const [, col, dir] of orders) {
+          const x = a[col], y = b[col]
+          const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))
+          if (c) return dir === 'desc' ? -c : c
+        }
+        return 0
+      })
+    }
     const offset = Number(params.get('offset') || 0)
     const limit = Number(params.get('limit') || 1000)
     return out.slice(offset, offset + limit)
@@ -99,15 +110,50 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
       return reply(200, u)
     }
 
+    if (url.pathname.startsWith('/rest/v1/rpc/')) {
+      // The one database function the code calls: it adds a visit to the day's counts (docs/sql/admin.sql). Service key only.
+      if (url.pathname.split('/')[4] !== 'count_visit' || !visits) return reply(404, { message: 'function not found' })
+      if (!isService) return reply(401, { message: 'jwt' })
+      const { p_day, p_pairs, p_load } = JSON.parse(init.body)
+      if (!p_day || !Array.isArray(p_pairs) || p_pairs.length > 12) return new Response(null, { status: 204 })
+      for (const [d0, v0] of p_pairs) {
+        const dim = String(d0 ?? '').slice(0, 12)
+        let value = String(v0 ?? '').slice(0, 40)
+        if (!dim || !value) continue
+        const same = visits.filter(r => r.day === p_day && r.dim === 'tag')
+        if (dim === 'tag' && !same.some(r => r.value === value) && same.length >= 60) value = 'other'
+        let row = visits.find(r => r.day === p_day && r.dim === dim && r.value === value)
+        if (!row) { row = { day: p_day, dim, value, views: 0, loads: 0 }; visits.push(row) }
+        row.views += 1
+        if (p_load) row.loads += 1
+      }
+      return new Response(null, { status: 204 })
+    }
+
     if (url.pathname.startsWith('/rest/v1/')) {
       const table = url.pathname.split('/')[3]
-      const data = { student_schedules: schedules, ellt_test_results: results, profiles, ...(adminLog ? { admin_log: adminLog } : {}), library_articles: [] }[table]
+      const data = {
+        student_schedules: schedules, ellt_test_results: results, profiles, ...(adminLog ? { admin_log: adminLog } : {}),
+        ...(scheduled ? { admin_scheduled: scheduled } : {}), ...(visits ? { site_visits: visits } : {}), library_articles: [],
+      }[table]
       if (!data) return reply(404, { message: 'no table' })
+      // Tables that only the server may touch (row security on, nothing granted to the browser's roles)
+      if (!isService && ['admin_log', 'admin_scheduled', 'site_visits'].includes(table)) return reply(401, { message: 'jwt' })
+      const wantRows = String(headers.prefer || '').includes('return=representation')
       if (init.method === 'POST') {
         if (!isService) return reply(401, { message: 'jwt' })
         const row = JSON.parse(init.body)
-        data.push({ id: data.length + 1, at: new Date().toISOString(), ...row })
-        return reply(201, [])
+        const made = table === 'admin_scheduled'
+          ? { id: globalThis.crypto.randomUUID(), created_at: new Date().toISOString(), status: 'pending', next: 0, sent: 0, skipped: 0, failed: 0, tries: 0, last_run: null, note: null, ...row }
+          : { id: data.length + 1, at: new Date().toISOString(), ...row }
+        data.push(made)
+        return reply(201, wantRows ? [made] : [])
+      }
+      if (init.method === 'PATCH') {
+        if (!isService) return reply(401, { message: 'jwt' })
+        const rows = pick(data, url.searchParams)
+        for (const r of rows) Object.assign(r, JSON.parse(init.body))
+        return wantRows ? reply(200, rows) : new Response(null, { status: 204 })
       }
       if (init.method === 'DELETE') {
         if (!isService) return reply(401, { message: 'jwt' })

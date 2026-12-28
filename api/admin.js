@@ -19,6 +19,11 @@
 //   email_test      send the admin themself a preview (any admin level; never anyone else)
 //   email_send      email up to 25 people per call (owner only). Each person is checked again on the server
 //   email_history   the emails that were sent, one line per campaign
+//   schedule_list   the emails written ahead of time and where each one has got to (needs the admin_scheduled table)
+//   schedule_create, schedule_cancel   (owner only) write an email for a group to go out later, or stop one that is waiting
+//   digest_get      is the caller's morning summary on, and is the timed job switched on        digest_now   send the caller one right now
+//   digest_set      (owner only) turn the caller's own morning summary on or off
+//   visits          the visit counts of the last 7 or 30 days (needs the site_visits table, docs/sql/admin.sql; the counting is api/visit.js)
 //   block, unblock, confirm, delete, gift, revoke, note   (owner only) one account at a time
 //
 // Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (already used by the app), SUPABASE_SERVICE_ROLE_KEY, ADMIN_EMAILS,
@@ -30,11 +35,16 @@ import {
   listUsers, mailable, statsByUser,
 } from '../src/lib/adminInsights.js'
 import { adminEmails, adminLevel, adminListSource } from '../src/lib/adminList.js'
-import { mentorEmails as listedMentors } from '../src/lib/mentorList.js'
+import {
+  DAILY_EMAIL_CAP, MAX_AUDIENCE, MAX_SEND, RESULT_COLS, accountRows, allUsers, digestMessage, loadDigest, loadWindow, logAction, mentorList, oneUser,
+  probeTable, putUser, readLog, replyAddress, rest, restAll, sendAnnouncement, serverEnv, staffSet, svc,
+} from '../src/lib/adminServer.js'
+import { OPEN, SCHEDULE, SCHEDULE_PROBLEMS, newCampaignId, scheduleItem, scheduleTime } from '../src/lib/adminSchedule.js'
+import { buildVisits, lastDays, VISIT_WINDOW } from '../src/lib/visitStats.js'
 import { sendMail, PROBLEM_TEXT, allowanceHint } from '../src/lib/mailer.js'
 import { announcementEmail, cleanButtonLabel, validButtonPath } from '../src/lib/email/announcement.js'
 import { signingSecret, unsubscribeUrl } from '../src/lib/email/unsubscribe.js'
-import { enabledKinds, validEmail } from '../src/lib/email/lifecycle.js'
+import { enabledKinds } from '../src/lib/email/lifecycle.js'
 import { cleanOrigin, firstName, siteOrigin } from '../src/lib/email/brand.js'
 import { ACCOUNT_TABLES, sameEmail } from '../src/lib/account.js'
 import { giftUnlock, revokeGift } from '../src/lib/payments/grant.js'
@@ -45,13 +55,7 @@ import { readAvatar } from '../src/lib/avatar.js'
 
 export const config = { runtime: 'edge' }
 
-const PAGE = 1000                // Supabase returns at most 1000 rows per request
-const MAX_USER_PAGES = 10        // 10,000 accounts. More than that and the screens say so
-const MAX_RESULT_PAGES = 20      // 20,000 practice rows in the window: a free Cloudflare Worker is allowed 50 outgoing calls per request
-const MAX_SEND = 25              // people per email_send call (the mentor tools use the same size)
-const MAX_AUDIENCE = 2000        // people one send can be aimed at
 const EXPORT_MAX = 5000
-const DAILY_EMAIL_CAP = 500      // a brake of ours; Google's own limit (100 a day for a free Gmail, 1,500 for Workspace) is usually lower
 const BAN_FOREVER = '876000h'    // about a hundred years: how the sign-in service blocks someone
 
 const sent = new Map()           // adminId -> { day, count }. A brake, not a ledger.
@@ -62,13 +66,7 @@ const json = (status, body) => new Response(JSON.stringify(body), {
 })
 const fail = (status, error, message) => json(status, { ok: false, error, message })
 
-const env = () => ({
-  url: process.env.VITE_SUPABASE_URL,
-  anon: process.env.VITE_SUPABASE_ANON_KEY,
-  service: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
-  gas: process.env.APPS_SCRIPT_URL || '',
-  gasSecret: process.env.APPS_SCRIPT_SECRET || '',
-})
+const env = serverEnv
 
 const validTz = v => (Number.isFinite(Number(v)) ? Math.max(-840, Math.min(840, Math.round(Number(v)))) : 0)
 const validId = v => typeof v === 'string' && /^[0-9a-fA-F-]{36}$/.test(v)
@@ -96,120 +94,6 @@ async function caller(req, e) {
   }
 }
 
-const mentorList = () => listedMentors(process.env)
-const staffSet = () => new Set(mentorList())
-
-// ── talking to Supabase (always with the service key) ────────────────────────
-
-const svc = e => ({ apikey: e.service, Authorization: `Bearer ${e.service}` })
-
-async function rest(e, path) {
-  const res = await fetch(`${e.url}/rest/v1/${path}`, { headers: svc(e) })
-  if (!res.ok) throw new Error(`rest ${res.status}`)
-  return res.json()
-}
-
-// Reads every page of a query. After the first page the rest are fetched four at a time.
-async function restAll(e, path, maxPages = 20) {
-  const url = n => `${path}${path.includes('?') ? '&' : '?'}limit=${PAGE}&offset=${n * PAGE}`
-  const first = await rest(e, url(0))
-  if (!Array.isArray(first)) throw new Error('rest shape')
-  const out = [...first]
-  if (first.length < PAGE) return { rows: out, truncated: false }
-  for (let p = 1; p < maxPages; p += 4) {
-    const batch = await Promise.all(Array.from({ length: Math.min(4, maxPages - p) }, (_, i) => rest(e, url(p + i))))
-    for (const rows of batch) { if (!Array.isArray(rows)) throw new Error('rest shape'); out.push(...rows) }
-    if (batch.some(rows => rows.length < PAGE)) return { rows: out, truncated: false }
-  }
-  return { rows: out, truncated: true }
-}
-
-// Every account, a page of 1000 at a time.
-async function allUsers(e) {
-  const users = []
-  let truncated = false
-  for (let page = 1; page <= MAX_USER_PAGES; page++) {
-    const res = await fetch(`${e.url}/auth/v1/admin/users?page=${page}&per_page=${PAGE}`, { headers: svc(e) })
-    if (!res.ok) throw new Error(`admin ${res.status}`)
-    const body = await res.json()
-    const list = Array.isArray(body) ? body : body.users || []
-    users.push(...list)
-    if (list.length < PAGE) break
-    if (page === MAX_USER_PAGES) truncated = true
-  }
-  return { users, truncated }
-}
-
-// Several accounts at once, by paging through the list (one call per 1000 people) instead of one call per person.
-async function usersByIds(e, ids) {
-  const want = new Set(ids)
-  const found = new Map()
-  for (let page = 1; page <= MAX_USER_PAGES && found.size < want.size; page++) {
-    const res = await fetch(`${e.url}/auth/v1/admin/users?page=${page}&per_page=${PAGE}`, { headers: svc(e) })
-    if (!res.ok) throw new Error(`admin ${res.status}`)
-    const body = await res.json()
-    const list = Array.isArray(body) ? body : body.users || []
-    for (const u of list) if (want.has(u.id)) found.set(u.id, u)
-    if (list.length < PAGE) break
-  }
-  return found
-}
-
-async function oneUser(e, id) {
-  const res = await fetch(`${e.url}/auth/v1/admin/users/${encodeURIComponent(id)}`, { headers: svc(e) })
-  if (res.status === 404) return null
-  if (!res.ok) throw new Error(`admin ${res.status}`)
-  return res.json()
-}
-
-async function putUser(e, id, patch) {
-  const res = await fetch(`${e.url}/auth/v1/admin/users/${encodeURIComponent(id)}`, {
-    method: 'PUT', headers: { ...svc(e), 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
-  })
-  return res.ok
-}
-
-const RESULT_COLS = 'user_id,skill,test_id,test_title,score,total,band_score,completed_at'
-
-/** Accounts, the last 30 days of practice and the plans: what most screens are built from. */
-async function loadWindow(e, now) {
-  const since = new Date(now - (WINDOW_DAYS + 1) * 86400000).toISOString()   // a day extra, so every local day is whole in any time zone
-  const [accounts, results, schedules] = await Promise.all([
-    allUsers(e),
-    restAll(e, `ellt_test_results?select=${RESULT_COLS}&completed_at=gte.${encodeURIComponent(since)}&order=completed_at.desc`, MAX_RESULT_PAGES),
-    restAll(e, 'student_schedules?select=user_id,email_reminders', 5).then(r => r.rows).catch(() => []),
-  ])
-  return { users: accounts.users, rows: results.rows, schedules, truncated: accounts.truncated || results.truncated }
-}
-
-function accountRows(w, now, tz) {
-  const staff = staffSet()
-  const stats = statsByUser(w.rows, tz)
-  return w.users.map(u => accountRow(u, { now, tz, staff, stat: stats.get(u.id) || null }))
-}
-
-// ── the admin history (an optional table: docs/sql/admin.sql) ────────────────
-
-async function logAction(e, who, kind, target, detail = {}) {
-  try {
-    const res = await fetch(`${e.url}/rest/v1/admin_log`, {
-      method: 'POST',
-      headers: { ...svc(e), 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ admin: who.email, kind, target: target || null, detail }),
-    })
-    return res.ok
-  } catch { return false }
-}
-
-/** { ok: true, rows } or { ok: false, missing } (missing: the table has not been created yet). */
-async function readLog(e, query) {
-  try {
-    const res = await fetch(`${e.url}/rest/v1/admin_log?${query}`, { headers: svc(e) })
-    if (res.ok) { const rows = await res.json(); return { ok: Array.isArray(rows), missing: false, rows: Array.isArray(rows) ? rows : [] } }
-    return { ok: false, missing: res.status === 404, rows: [] }
-  } catch { return { ok: false, missing: false, rows: [] } }
-}
-
 // ── small summaries (never a key) ────────────────────────────────────────────
 
 function paymentSummary() {
@@ -227,7 +111,6 @@ function adsSummary() {
   return { enabled: c.enabled, custom: c.custom, seconds: c.seconds, sponsor: c.ad?.sponsor || '', problems: c.problems }
 }
 
-const replyAddress = () => (validEmail((process.env.EMAIL_REPLY_TO || '').trim()) ? process.env.EMAIL_REPLY_TO.trim() : undefined)
 const usedToday = (who, today) => (sent.get(who.id)?.day === today ? sent.get(who.id).count : 0)
 const mailNotice = out => (out.problem ? { problem: out.problem, problemMessage: PROBLEM_TEXT[out.problem] } : {})
 const runtimeName = () => (typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers' ? 'cloudflare' : process.env.VERCEL ? 'vercel' : 'other')
@@ -285,7 +168,7 @@ async function userDetail(e, who, body, level) {
   const light = 'user_id,skill,test_id,test_title,score,total,band_score,completed_at'
   const [u, schedRows, past, work, profile, log] = await Promise.all([
     oneUser(e, id),
-    rest(e, `student_schedules?user_id=eq.${enc}&select=*&limit=1`).catch(() => []),
+    rest(e, `student_schedules?user_id=eq.${enc}&select=*&limit=1`).catch(() => null),
     rest(e, `ellt_test_results?user_id=eq.${enc}&select=${light}&order=completed_at.desc&limit=400`).catch(() => []),
     rest(e, `ellt_test_results?user_id=eq.${enc}&skill=in.(writing,speaking)&test_id=not.like.det:*&order=completed_at.desc&limit=6&select=skill,test_id,test_title,band_score,essay_text,feedback,completed_at`).catch(() => []),
     rest(e, `profiles?id=eq.${enc}&select=full_name&limit=1`).catch(() => []),
@@ -302,7 +185,7 @@ async function userDetail(e, who, body, level) {
     user: { id: u.id, email: u.email, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at, user_metadata: um, app_metadata: am },
     schedule, rows, profileName: Array.isArray(profile) ? profile[0]?.full_name : null, now, tz,
   })
-  const account = accountRow(u, { now, tz, staff, stat: statsByUser(rows, tz).get(u.id) || null })
+  const account = accountRow(u, { now, tz, staff, stat: statsByUser(rows, tz).get(u.id) || null, hasPlan: Array.isArray(schedRows) ? !!schedule : null })
   return json(200, {
     ok: true,
     account,
@@ -341,24 +224,18 @@ async function activity(e, who, body) {
   return json(200, { ok: true, ...out, meta: { truncated: accounts.truncated } })
 }
 
-async function probeTable(e, table) {
-  try {
-    const res = await fetch(`${e.url}/rest/v1/${table}?select=*&limit=0`, { headers: svc(e) })
-    return res.ok ? 'ok' : res.status === 404 ? 'missing' : 'error'
-  } catch { return 'error' }
-}
-
 async function system(e, who, level) {
-  const [ping, results, schedules, profiles, library, adminLog] = await Promise.all([
+  const [ping, results, schedules, profiles, library, adminLog, scheduled, visits] = await Promise.all([
     fetch(`${e.url}/auth/v1/admin/users?page=1&per_page=1`, { headers: svc(e) }).then(r => (r.ok ? 'ok' : r.status === 401 || r.status === 403 ? 'rejected' : 'error')).catch(() => 'error'),
     probeTable(e, 'ellt_test_results'), probeTable(e, 'student_schedules'), probeTable(e, 'profiles'), probeTable(e, 'library_articles'), probeTable(e, 'admin_log'),
+    probeTable(e, 'admin_scheduled'), probeTable(e, 'site_visits'),
   ])
   return json(200, {
     ok: true,
     generatedAt: new Date().toISOString(),
     runtime: runtimeName(),
     access: { level, source: adminListSource(process.env), admins: adminEmails(process.env).length, mentors: mentorList().length },
-    database: { serviceKey: ping, tables: { results, schedules, profiles, library, adminLog } },
+    database: { serviceKey: ping, tables: { results, schedules, profiles, library, adminLog, scheduled, visits } },
     email: {
       configured: !!(e.gas && e.gasSecret),
       replyTo: !!replyAddress(),
@@ -370,6 +247,8 @@ async function system(e, who, level) {
       lifecycle: [...enabledKinds(process.env)],
     },
     cron: { enabled: String(process.env.CRON_ENABLED || '').toLowerCase() === 'true', secret: !!String(process.env.CRON_SECRET || '').trim() },
+    timed: { digestHour: SCHEDULE.digestHour, tickMinutes: SCHEDULE.tickMinutes, batch: SCHEDULE.batch },
+    visits: { enabled: visitsOn() },
     ai: { key: !!process.env.GEMINI_API_KEY, dailyLimit: Number(process.env.FEEDBACK_DAILY_LIMIT) || 40 },
     payments: paymentSummary(),
     ads: adsSummary(),
@@ -458,35 +337,120 @@ async function emailSend(e, who, body, req) {
   const used = usedToday(who, today)
   if (used + ids.length > DAILY_EMAIL_CAP) return fail(429, 'rate_limited', 'Daily email limit reached. Try again tomorrow.')
 
-  // Addresses are looked up here: the browser never chooses a recipient, and every person is checked again.
-  const accounts = await usersByIds(e, ids)
-  const skipped = { missing: 0, unconfirmed: 0, blocked: 0, unsubscribed: 0, noEmail: 0 }
-  const people = []
-  for (const id of ids) {
-    const u = accounts.get(id)
-    if (!u) skipped.missing++
-    else if (!(u.email_confirmed_at || u.confirmed_at)) skipped.unconfirmed++
-    else if (Date.parse(u.banned_until) > now) skipped.blocked++
-    else if (u.app_metadata?.email_off) skipped.unsubscribed++
-    else if (!validEmail(u.email)) skipped.noEmail++
-    else people.push({ id, email: u.email, name: u.user_metadata?.full_name || u.user_metadata?.name || '' })
-  }
-
+  // Addresses are looked up in sendAnnouncement: the browser never chooses a recipient, and every person is checked again.
   const origin = siteOrigin(process.env, req.url)
-  const replyTo = replyAddress()
-  const messages = await Promise.all(people.map(async p => {
-    const m = announcementEmail({ ...draft, name: p.name, origin, replyable: !!replyTo, unsubscribeUrl: await unsubscribeUrl(process.env, origin, p.id) })
-    return { to: p.email, subject: m.subject, html: m.html, text: m.text, name: 'ELLTPulse', replyTo, key: `adm:${campaign}:${p.id}` }
-  }))
-  const out = messages.length ? await sendMail({ url: e.gas, secret: e.gasSecret, messages }) : { sent: 0, duplicates: 0, failed: [], remaining: null, problem: null }
+  const { out, skipped, skippedTotal, failed } = await sendAnnouncement(e, { ids, draft, campaign, origin, now })
   sent.set(who.id, { day: today, count: used + out.sent - (out.duplicates || 0) })
-  const skippedTotal = Object.values(skipped).reduce((a, b) => a + b, 0)
-  const failed = out.failed.map(i => people[i].id)
   const logged = await logAction(e, who, 'email', null, {
     campaign, subject: draft.subject, audience: isAudience(body.audience) ? body.audience : 'custom',
     sent: out.sent - (out.duplicates || 0), failed: failed.length, skipped: skippedTotal,
   })
   return json(200, { ok: true, sent: out.sent, duplicates: out.duplicates || 0, failed, skipped, skippedTotal, remaining: out.remaining, logged, ...mailNotice(out) })
+}
+
+// ── emails written ahead of time (the optional admin_scheduled table) ────────
+
+const SCHEDULED_COLS = 'id,send_at,status,subject,audience,total,next,sent,skipped,failed,note'
+const needsScheduled = () => fail(409, 'needs_scheduled', 'Sending later needs one more table. Run docs/sql/admin.sql once in Supabase (see docs/ADMIN.md).')
+const visitsOn = () => String(process.env.VISITS || '').trim().toLowerCase() !== 'off'
+const jobsOn = () => String(process.env.CRON_ENABLED || '').trim().toLowerCase() === 'true' && !!String(process.env.CRON_SECRET || '').trim()
+
+async function scheduleList(e) {
+  const res = await fetch(`${e.url}/rest/v1/admin_scheduled?select=${SCHEDULED_COLS}&order=send_at.desc&limit=30`, { headers: svc(e) }).catch(() => null)
+  const rows = res?.ok ? await res.json().catch(() => null) : null
+  return json(200, { ok: true, ready: Array.isArray(rows), missing: res?.status === 404, jobs: jobsOn(), items: Array.isArray(rows) ? rows.map(scheduleItem) : [] })
+}
+
+async function scheduleCreate(e, who, body) {
+  if (!(e.gas && e.gasSecret)) return fail(409, 'needs_email', 'Email is not set up. Add APPS_SCRIPT_URL and APPS_SCRIPT_SECRET in your hosting settings.')
+  const draft = readDraft(body)
+  if (draft instanceof Response) return draft
+  if (!isAudience(body.audience)) return fail(400, 'bad_request', 'Choose who the email is for.')
+  const now = Date.now()
+  const when = scheduleTime(body.sendAt, now)
+  if (!when.ok) return fail(400, 'bad_time', SCHEDULE_PROBLEMS[when.reason])
+
+  // The table must exist, and only so many may wait at once (a brake against a slip of the finger).
+  const open = await fetch(`${e.url}/rest/v1/admin_scheduled?status=in.(${OPEN.join(',')})&select=id&limit=${SCHEDULE.maxPending + 1}`, { headers: svc(e) }).catch(() => null)
+  if (open?.status === 404) return needsScheduled()
+  if (!open?.ok) return fail(502, 'upstream', 'Could not reach the database. Please try again.')
+  const waiting = await open.json().catch(() => [])
+  if (Array.isArray(waiting) && waiting.length >= SCHEDULE.maxPending) return fail(409, 'too_many_waiting', `${SCHEDULE.maxPending} emails are already waiting. Cancel one, or wait until one has gone out.`)
+
+  // Who it is for is decided now, from the group as it is at this moment, and checked again when it goes out.
+  const w = await loadWindow(e, now)
+  const match = audienceRows(accountRows(w, now, validTz(body.tz)), body.audience).filter(mailable)
+  if (!match.length) return fail(400, 'nobody', 'Nobody in that group can be written to right now, so there is nobody to send it to.')
+  const ids = match.slice(0, MAX_AUDIENCE).map(r => r.id)
+
+  const res = await fetch(`${e.url}/rest/v1/admin_scheduled`, {
+    method: 'POST',
+    headers: { ...svc(e), 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify({
+      created_by: who.email, send_at: when.at, status: 'pending', campaign: newCampaignId(), audience: body.audience,
+      subject: draft.subject, message: draft.message, button_label: draft.button?.label || null, button_path: draft.button?.path || null, ids, total: ids.length,
+    }),
+  }).catch(() => null)
+  if (res?.status === 404) return needsScheduled()
+  const made = res?.ok ? await res.json().catch(() => null) : null
+  if (!Array.isArray(made) || !made[0]) return fail(502, 'upstream', 'Could not save it. Please try again.')
+  const logged = await logAction(e, who, 'schedule', made[0].id, { campaign: made[0].campaign, subject: draft.subject, audience: body.audience, people: ids.length, at: when.at })
+  return json(200, { ok: true, item: scheduleItem(made[0]), capped: match.length > MAX_AUDIENCE, logged })
+}
+
+async function scheduleCancel(e, who, body) {
+  if (!validId(body.id)) return fail(400, 'bad_request', 'Missing email.')
+  const res = await fetch(`${e.url}/rest/v1/admin_scheduled?id=eq.${encodeURIComponent(body.id)}&status=in.(${OPEN.join(',')})`, {
+    method: 'PATCH',
+    headers: { ...svc(e), 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify({ status: 'cancelled', ids: [], note: 'Cancelled.' }),
+  }).catch(() => null)
+  if (res?.status === 404) return needsScheduled()
+  if (!res?.ok) return fail(502, 'upstream', 'Could not cancel it. Please try again.')
+  const rows = await res.json().catch(() => [])
+  if (!Array.isArray(rows) || !rows.length) return fail(404, 'not_waiting', 'That email is not waiting any more. It may already have gone out.')
+  const logged = await logAction(e, who, 'unschedule', body.id, { subject: rows[0].subject, audience: rows[0].audience })
+  return json(200, { ok: true, item: scheduleItem(rows[0]), logged })
+}
+
+// ── the morning summary ──────────────────────────────────────────────────────
+
+// The visit counts of the last 7 or 30 days. The counting itself is api/visit.js; this only reads what it kept.
+async function visits(e, body) {
+  const range = Number(body?.range) === 7 ? 7 : VISIT_WINDOW
+  const since = lastDays(Date.now(), VISIT_WINDOW)[0]
+  let rows = [], truncated = false
+  try {
+    ({ rows, truncated } = await restAll(e, `site_visits?select=day,dim,value,views,loads&day=gte.${since}&order=day.asc,dim.asc,value.asc`, 5))
+  } catch (err) {
+    if (/^rest 404/.test(String(err?.message))) return json(200, { ok: true, ready: false, missing: true, enabled: visitsOn() })
+    throw err
+  }
+  return json(200, { ok: true, ready: true, missing: false, enabled: visitsOn(), truncated, ...buildVisits(rows, { now: Date.now(), range }) })
+}
+
+async function digestGet(e, who, level) {
+  const u = await oneUser(e, who.id)
+  return json(200, { ok: true, on: !u?.app_metadata?.digest_off, receives: level === 'owner', jobs: jobsOn(), canSend: !!(e.gas && e.gasSecret), hour: SCHEDULE.digestHour })
+}
+
+async function digestSet(e, who, body) {
+  const on = body.on === true
+  if (!(await putUser(e, who.id, { app_metadata: { digest_off: on ? null : new Date().toISOString().slice(0, 10) } }))) return fail(502, 'upstream', 'Could not save the change. Please try again.')
+  return json(200, { ok: true, on })
+}
+
+// One copy for the person asking, built from the same numbers the morning job uses. It is not marked as already sent, so asking again sends again.
+async function digestNow(e, who, req) {
+  if (!(e.gas && e.gasSecret)) return fail(409, 'needs_email', 'Email is not set up. Add APPS_SCRIPT_URL and APPS_SCRIPT_SECRET in your hosting settings.')
+  const today = new Date().toISOString().slice(0, 10)
+  const used = usedToday(who, today)
+  if (used + 1 > DAILY_EMAIL_CAP) return fail(429, 'rate_limited', 'Daily email limit reached. Try again tomorrow.')
+  const { data, scheduled } = await loadDigest(e, Date.now())
+  const message = await digestMessage({ id: who.id, email: who.email, name: who.name }, { data, scheduled, origin: siteOrigin(process.env, req.url), test: true })
+  const out = await sendMail({ url: e.gas, secret: e.gasSecret, messages: [message] })
+  sent.set(who.id, { day: today, count: used + out.sent })
+  return json(200, { ok: true, sent: out.sent, to: who.email, remaining: out.remaining, ...mailNotice(out) })
 }
 
 // ── doing things to one account ──────────────────────────────────────────────
@@ -566,7 +530,7 @@ async function remove(e, who, body) {
 
 // ── entry point ──────────────────────────────────────────────────────────────
 
-const OWNER_ONLY = new Set(['email_send', 'block', 'unblock', 'confirm', 'delete', 'gift', 'revoke', 'note'])
+const OWNER_ONLY = new Set(['email_send', 'schedule_create', 'schedule_cancel', 'digest_set', 'block', 'unblock', 'confirm', 'delete', 'gift', 'revoke', 'note'])
 
 export default async function handler(req) {
   if (req.method !== 'POST') return fail(405, 'method_not_allowed', 'Method not allowed.')
@@ -603,6 +567,13 @@ export default async function handler(req) {
     if (action === 'email_history') return await emailHistory(e, who)
     if (action === 'email_test') return await emailTest(e, who, body, req)
     if (action === 'email_send') return await emailSend(e, who, body, req)
+    if (action === 'schedule_list') return await scheduleList(e)
+    if (action === 'schedule_create') return await scheduleCreate(e, who, body)
+    if (action === 'schedule_cancel') return await scheduleCancel(e, who, body)
+    if (action === 'visits') return await visits(e, body)
+    if (action === 'digest_get') return await digestGet(e, who, level)
+    if (action === 'digest_set') return await digestSet(e, who, body)
+    if (action === 'digest_now') return await digestNow(e, who, req)
     if (action === 'block') return await block(e, who, body, true)
     if (action === 'unblock') return await block(e, who, body, false)
     if (action === 'confirm') return await confirmEmail(e, who, body)

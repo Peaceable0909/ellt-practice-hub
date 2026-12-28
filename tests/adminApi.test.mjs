@@ -72,7 +72,7 @@ test('only POST is accepted, and a missing or false sign-in is turned away', asy
 test('a student asking whoami gets a quiet "no", and nothing else is open to them', async () => {
   boot()
   assert.deepEqual(await read(await call('whoami', {}, 'tok-amina')), { status: 200, body: { ok: true, admin: false } })
-  for (const action of ['overview', 'users', 'export', 'user', 'activity', 'system', 'history', 'email_audiences', 'email_ids', 'email_history', 'email_test', 'email_send', 'block', 'unblock', 'confirm', 'delete', 'gift', 'revoke', 'note', 'nonsense']) {
+  for (const action of ['overview', 'users', 'export', 'user', 'activity', 'system', 'history', 'visits', 'email_audiences', 'email_ids', 'email_history', 'email_test', 'email_send', 'schedule_list', 'schedule_create', 'schedule_cancel', 'digest_get', 'digest_set', 'digest_now', 'block', 'unblock', 'confirm', 'delete', 'gift', 'revoke', 'note', 'nonsense']) {
     const r = await read(await call(action, { userId: KOFI.id, userIds: [KOFI.id], subject: 's', message: 'm', campaign: 'abcdefgh' }, 'tok-amina'))
     assert.equal(r.status, 403, action)
     assert.equal(r.body.error, 'forbidden')
@@ -105,8 +105,8 @@ test('until ADMIN_EMAILS is set a mentor can look around but only send a test to
   assert.deepEqual([w.level, w.source, w.canSend], ['viewer', 'the mentor list', false])
   const o = await ok('overview', {}, 'tok-coach')
   assert.equal(o.kpi.learners, 8, 'with ADMIN_EMAILS unset the owner is not on any staff list yet, so they are counted like anyone')
-  for (const action of ['email_send', 'block', 'unblock', 'confirm', 'delete', 'gift', 'revoke', 'note']) {
-    const r = await read(await call(action, { userId: KOFI.id, userIds: [KOFI.id], subject: 's', message: 'm', campaign: 'abcdefgh', confirm: KOFI.email, text: 'x' }, 'tok-coach'))
+  for (const action of ['email_send', 'schedule_create', 'schedule_cancel', 'digest_set', 'block', 'unblock', 'confirm', 'delete', 'gift', 'revoke', 'note']) {
+    const r = await read(await call(action, { userId: KOFI.id, userIds: [KOFI.id], subject: 's', message: 'm', campaign: 'abcdefgh', confirm: KOFI.email, text: 'x', audience: 'all', sendAt: new Date(Date.now() + 86400000).toISOString(), id: '11111111-1111-4111-8111-111111111111', on: true }, 'tok-coach'))
     assert.equal(r.status, 403, action)
     assert.equal(r.body.error, 'view_only', action)
   }
@@ -257,9 +257,37 @@ test('the system screen says what is on and healthy with yes and no, never with 
 test('each group says how many people it holds and how many of them can be written to', async () => {
   boot()
   const r = await ok('email_audiences')
-  assert.deepEqual(r.audiences.map(a => [a.key, a.total, a.count]), [['all', 9, 6], ['new7', 4, 2], ['notstarted', 1, 1], ['active7', 2, 1], ['quiet', 2, 1], ['course', 1, 1]])
+  assert.deepEqual(r.audiences.map(a => [a.key, a.total, a.count]), [
+    ['all', 9, 6], ['new7', 4, 2], ['notstarted', 1, 1], ['active7', 2, 1], ['quiet', 2, 1], ['regulars', 0, 0], ['learn', 1, 1], ['ai', 1, 0],
+    ['exam7', 0, 0], ['exam30', 0, 0], ['examdone', 0, 0], ['noexam', 6, 4], ['hasplan', 1, 1], ['noplan', 5, 3], ['course', 1, 1],
+  ])
+  assert.ok(r.audiences.every(a => a.set && a.label && a.hint), 'each group says which kind it is, so the screen can list them under headings')
   assert.equal(r.mail.configured, true)
   assert.equal(r.mail.batch, 25)
+})
+
+const EXAMER = { id: '00000000-0000-4000-8000-0000000000aa', email: 'examer@example.com', email_confirmed_at: '2026-01-01', created_at: iso(20), user_metadata: { full_name: 'Exam Er', exam: { type: 'IELTS', date: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10), target: '7.0' } }, app_metadata: {} }
+
+test('the exam and plan groups come from what the app already stores, for the list, the email screen and the send', async () => {
+  boot({}, { users: [...everyone, EXAMER], schedules: [...makeSchedules(), { user_id: EXAMER.id, user_email: EXAMER.email, period: '1_month', start_date: iso(1).slice(0, 10), completed_sessions: {}, email_reminders: false }] })
+  const list = await ok('users', { filter: 'exam7' })
+  assert.deepEqual(list.rows.map(r => r.name), ['Exam Er'])
+  assert.deepEqual([list.counts.exam7, list.counts.exam30, list.counts.examdone, list.counts.hasplan], [1, 1, 0, 2])
+  assert.equal(list.rows[0].examDate, EXAMER.user_metadata.exam.date, 'the row carries the date, so the CSV can show it')
+  assert.equal((await ok('overview')).kpi.examWeek, 1, 'the Overview tile and the list agree')
+  const aud = (await ok('email_audiences')).audiences
+  assert.deepEqual(aud.filter(a => ['exam7', 'hasplan'].includes(a.key)).map(a => [a.key, a.count]), [['exam7', 1], ['hasplan', 2]])
+  assert.deepEqual((await ok('email_ids', { audience: 'exam7' })).ids, [EXAMER.id])
+  assert.deepEqual((await ok('users', { filter: 'noplan' })).rows.map(r => r.name).sort(), ['Fresh Face', 'Kofi <b>Mensah</b>', 'Rosa Diaz', 'Tunde B', 'newbie'].sort())
+})
+
+test('when the plans cannot be read nobody is called "without a plan"', async () => {
+  boot()
+  const inner = globalThis.fetch
+  globalThis.fetch = (input, init) => (String(input?.url || input).includes('/rest/v1/student_schedules') ? Promise.resolve(new Response('boom', { status: 500 })) : inner(input, init))
+  const r = await ok('users', { filter: 'noplan' })
+  assert.deepEqual([r.total, r.counts.hasplan, r.counts.noplan], [0, 0, 0])
+  assert.ok((await ok('overview')).kpi.learners > 0, 'everything else still works')
 })
 
 test('a group is turned into the people who can really be written to', async () => {

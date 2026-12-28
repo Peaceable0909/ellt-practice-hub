@@ -4,6 +4,7 @@
 // The API handlers are the same modules Vercel runs from /api, so there is one copy of the server code.
 import account from '../api/account.js'
 import admin from '../api/admin.js'
+import adminJobs from '../api/admin-jobs.js'
 import email from '../api/email.js'
 import feedback from '../api/feedback.js'
 import library from '../api/library.js'
@@ -12,12 +13,15 @@ import sendLifecycle from '../api/send-lifecycle.js'
 import sendReminder from '../api/send-reminder.js'
 import unlock from '../api/unlock.js'
 import unlockWebhook from '../api/unlock-webhook.js'
+import visit from '../api/visit.js'
 import { handleLibrary, isLibraryAddress } from './library.js'
 import { cleanPath, isAppPath, pageFor } from '../src/lib/seo.js'
+import { SCHEDULE } from '../src/lib/adminSchedule.js'
 
 const ROUTES = {
   '/api/account': account,
   '/api/admin': admin,
+  '/api/admin-jobs': adminJobs,
   '/api/email': email,
   '/api/feedback': feedback,
   '/api/library': library,
@@ -26,6 +30,7 @@ const ROUTES = {
   '/api/send-reminder': sendReminder,
   '/api/unlock': unlock,
   '/api/unlock-webhook': unlockWebhook,
+  '/api/visit': visit,
 }
 
 const json = (status, body) => new Response(JSON.stringify(body), {
@@ -95,18 +100,30 @@ export async function handle(request, env) {
   return fromStaticFiles(request, env)
 }
 
+/** The UTC hour of the daily reminders. The same as the reminder schedule in vercel.json (a test keeps them together). */
+export const MORNING_HOUR = 6
+
 /**
- * The daily email jobs (what the Vercel cron does at 06:00 UTC for the reminders). They are switched off until
- * CRON_ENABLED is "true", so connecting this Worker while Vercel still runs the same job cannot
- * send every student two emails.
+ * What the Worker's schedule runs. The schedule fires every ten minutes (wrangler.jsonc) and each tick does ONE thing, so no run is
+ * heavier than the free plan allows (10 ms of work per run, see docs/CLOUDFLARE.md):
  *
- * Two jobs run one after the other from the single schedule: the daily plan reminders first, then the come-back notes and Monday
- * summaries (api/send-lifecycle.js), which leave part of the day's email allowance unused. One failing never stops the other.
- * Resolves with the reminder job's { status, body } (as before) and the second job's answer as `lifecycle`.
+ *   06:00 UTC   the daily emails: the plan reminders first, then the come-back notes and Monday summaries (api/send-lifecycle.js),
+ *               which leave part of the day's email allowance unused. One failing never stops the other.
+ *   05:00 UTC   the owner's morning summary (api/admin-jobs.js?job=digest), an hour earlier so it is waiting when the day starts.
+ *   any other   the emails written ahead of time (api/admin-jobs.js?job=send): finds one whose time has come and sends its next
+ *               25 people. Does nothing, quickly, when nothing is waiting.
+ *
+ * All of it is switched off until CRON_ENABLED is "true", so connecting this Worker while Vercel still runs the same jobs cannot
+ * send every student two emails. `event` is what Cloudflare passes to scheduled(); without one (a test, a manual call) the daily emails run.
+ * Resolves with the daily reminder job's { status, body } (as before) and the second job's answer as `lifecycle`; for the other ticks with { status, body, job }.
  */
-export async function runScheduled(env, log = console) {
+export async function runScheduled(env, log = console, event = null) {
+  const when = event && Number.isFinite(Number(event.scheduledTime)) ? new Date(Number(event.scheduledTime)) : null
+  const onTheHour = when ? when.getUTCMinutes() === 0 : true
+  const hour = when ? when.getUTCHours() : MORNING_HOUR
+  const daily = onTheHour && hour === MORNING_HOUR
   if (String(env.CRON_ENABLED || '').trim().toLowerCase() !== 'true') {
-    log.log('Daily emails are off. Set CRON_ENABLED to true to switch them on.')
+    if (daily) log.log('Daily emails are off. Set CRON_ENABLED to true to switch them on.')   // once a day, not on every tick
     return null
   }
   const run = async (name, path, handler) => {
@@ -120,6 +137,9 @@ export async function runScheduled(env, log = console) {
       return { status: 500, body: JSON.stringify({ error: 'job_failed' }) }
     }
   }
+  if (onTheHour && hour === SCHEDULE.digestHour) return { ...(await run('Morning summary', '/api/admin-jobs?job=digest', adminJobs)), job: 'digest' }
+  if (!daily) return { ...(await run('Emails written ahead of time', '/api/admin-jobs?job=send', adminJobs)), job: 'send' }
+
   const reminders = await run('Daily reminders', '/api/send-reminder', sendReminder)
   const lifecycle = await run('Come-back and weekly emails', '/api/send-lifecycle', sendLifecycle)
   return { ...reminders, lifecycle }

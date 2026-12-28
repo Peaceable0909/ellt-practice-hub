@@ -8,6 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { mentorMessage, dailyReminder, sampleReminder } from '../src/lib/email/templates.js'
 import { authTemplates } from '../src/lib/email/authTemplates.js'
 import { welcomeEmail, comeBackEmail, weeklySummaryEmail, sampleWelcome, sampleComeBack, sampleWeekly } from '../src/lib/email/lifecycleTemplates.js'
+import { digestEmail } from '../src/lib/email/digest.js'
 
 // Emoji and pictograph blocks, variation selectors, joiners, keycaps, flags, arrows, dingbats and the misc-symbol blocks.
 // The middle dot (U+00B7) is ordinary punctuation and is allowed.
@@ -34,6 +35,12 @@ function allEmails() {
     ['sample weekly', sampleWeekly({ origin: ORIGIN, unsubscribeUrl: UNSUB })],
     ['weekly', weeklySummaryEmail({ name: 'Amina', origin: ORIGIN, unsubscribeUrl: UNSUB, week: { from: '2026-12-14', to: '2026-12-20', daysActive: 7, items: 21, xp: 640, lastXp: 300, streak: 12, kinds: { learn: 9, daily5: 7, mock: 2, det: 3 } } })],
   ]
+  // The owner's morning summary: a busy day, a quiet one, with and without emails waiting, and as a test.
+  const day = { yesterday: { day: '2026-12-27', signups: 3, active: 5, attempts: 12 }, week: { signups: 14, active: 31 }, look: { quiet: [{ id: 'a', name: 'Amina Bello', lastDay: '2026-12-10' }], stuck: [], nearExam: [] }, recent: [{ id: 'b', name: 'Kofi Mensah', joinedAt: '2026-12-27T08:00:00Z', confirmed: true, practised: false }], examSoon: [{ id: 'c', name: 'Chidi Okeke', examDate: '2026-12-30', days: 2 }] }
+  const waiting = [{ subject: 'Unit 8 is open', at: '2026-12-28T18:00:00.000Z', status: 'pending', people: 33, sent: 0, note: '' }, { subject: 'Went out', at: '2026-12-27T09:00:00.000Z', status: 'done', people: 12, sent: 12, note: '' }]
+  out.push(['morning summary', digestEmail({ name: 'Amina Bello', data: day, scheduled: waiting, origin: ORIGIN, offUrl: UNSUB })])
+  out.push(['morning summary, quiet day', digestEmail({ name: '', data: {}, origin: ORIGIN })])
+  out.push(['morning summary, test', digestEmail({ name: 'Amina', data: day, origin: ORIGIN, offUrl: UNSUB, test: true })])
   // The daily plan reminder in each of its moods: first day, middle, high progress, final day, no activity known, a streak of 1 and 0.
   for (const [label, over] of [
     ['day 1', { dayNum: 1 }], ['halfway', { dayNum: 15 }], ['75 percent', { dayNum: 23 }], ['final day', { dayNum: 30 }],
@@ -49,7 +56,7 @@ function allEmails() {
 
 test('no email the site can build contains an emoji or pictogram, in the subject, the page or the plain text', () => {
   const emails = allEmails()
-  assert.ok(emails.length >= 25, 'every kind is covered')
+  assert.ok(emails.length >= 28, 'every kind is covered')
   for (const [label, m] of emails) {
     assert.equal(found(m.subject), '', `${label} subject`)
     assert.equal(found(m.html), '', `${label} html`)
