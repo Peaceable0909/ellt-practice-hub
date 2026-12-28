@@ -10,6 +10,7 @@ import UserPage from './UserPage'
 import Activity from './Activity'
 import Email from './Email'
 import Visits from './Visits'
+import League from './League'
 import System from './System'
 
 const TABS = [
@@ -18,6 +19,7 @@ const TABS = [
   { to: '/admin/users', label: 'People' },
   { to: '/admin/activity', label: 'Activity' },
   { to: '/admin/visits', label: 'Visits' },
+  { to: '/admin/league', label: 'League' },
   { to: '/admin/email', label: 'Email' },
   { to: '/admin/system', label: 'System' },
 ]
@@ -66,6 +68,7 @@ export default function Admin({ info }) {
                 <Route path="users/:id" element={<UserPage />} />
                 <Route path="activity" element={<Activity />} />
                 <Route path="visits" element={<Visits />} />
+                <Route path="league" element={<League />} />
                 <Route path="email" element={<Email />} />
                 <Route path="system" element={<System />} />
                 <Route path="*" element={<Navigate to="/admin" replace />} />

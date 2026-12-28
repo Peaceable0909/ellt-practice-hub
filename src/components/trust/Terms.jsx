@@ -5,7 +5,7 @@ import { Page, H2, P, UL, A, Short, WriteToUs } from './Doc'
 // them for ads or payments. What is deliberately NOT here, because only the owner can decide it: which country's law
 // applies, a refund policy, and the legal name of whoever runs the site.
 
-const UPDATED = '24 December 2026'
+const UPDATED = '28 December 2026'
 
 export default function Terms(props) {
   return (
@@ -15,6 +15,7 @@ export default function Terms(props) {
         'ELLTPulse is a practice tool, not an exam. Scores and feedback are estimates.',
         'Be 13 or older, keep your password private and use the site fairly.',
         'What you write is yours. We keep it and share it only as the privacy page says.',
+        'The weekly league is optional. Keep your league name kind, and free of personal details.',
         'We may change or stop parts of the site, and we may change these terms.',
       ]} />
 
@@ -39,7 +40,7 @@ export default function Terms(props) {
       <UL>
         <li>try to get into accounts, mentor tools or information that are not yours;</li>
         <li>overload, attack or copy the site in bulk, or use bots to sign up or play;</li>
-        <li>cheat the XP, level or streak system, for example by sending false results;</li>
+        <li>cheat the XP, level, streak or weekly league, for example by sending false results;</li>
         <li>put unlawful or abusive text, or other people's private information, in your answers. A mentor may read them, and they are sent to an AI service for feedback;</li>
         <li>copy or sell the lessons, questions, pictures or design, except for your own studying.</li>
       </UL>
@@ -48,6 +49,14 @@ export default function Terms(props) {
       <UL>
         <li><b>What you write is yours.</b> By using the site you let us store it, show it to you and to your mentor, and send it to the AI service for feedback, as the privacy page describes. That permission ends when your account is deleted.</li>
         <li><b>The site's content.</b> The lessons, questions, pictures and design belong to ELLTPulse, except material that belongs to someone else and is credited. The Duolingo English Test practice uses sample questions that Duolingo publishes, and those belong to Duolingo (see the <A to="/disclaimer">exam disclaimer</A>). You may use all of it for your own studying.</li>
+      </UL>
+
+      <H2>The weekly league</H2>
+      <P>The weekly league is optional. You are only in it if you join, and you can leave at any time. Other students see your league name, your buddy picture and your XP for the week.</P>
+      <UL>
+        <li>Choose a name that is kind and clean. Please do not use a rude or offensive name, a name that pretends to be the ELLTPulse team, a mentor or another person, or a name that shows your real name, phone number, email address or social media account.</li>
+        <li>If you see a name that breaks these rules, tap the flag next to it. The site owner reads every report.</li>
+        <li>We may reset a league name, take someone out of the league, or switch the league off. A reset gives a plain name such as "Learner 4821" and does not touch your lessons, results or XP.</li>
       </UL>
 
       <H2>Mentors</H2>

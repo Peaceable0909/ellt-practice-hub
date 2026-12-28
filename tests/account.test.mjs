@@ -40,6 +40,13 @@ function makeProject() {
           { id: 12, target: KOFI.id, kind: 'note', detail: { text: 'gifted the course', email: KOFI.email } },
           { id: 13, target: null, kind: 'email', detail: { subject: 'Unit 8 is open' } },
         ],
+        // The weekly league (docs/LEAGUE.md): each student's row, and reports about nicknames (sent by one student, about another)
+        league_members: [{ user_id: ADA.id, pid: 'adapid22', nickname: 'Ada' }, { user_id: KOFI.id, pid: 'kofipid2', nickname: 'Kofi' }],
+        league_reports: [
+          { id: 21, reporter: ADA.id, target: KOFI.id, reason: 'rude' },
+          { id: 22, reporter: KOFI.id, target: ADA.id, reason: 'other' },
+          { id: 23, reporter: KOFI.id, target: 'u-someone-else', reason: 'rude' },
+        ],
       },
     },
   }
@@ -121,7 +128,7 @@ const ownedBy = id => ACCOUNT_TABLES.reduce((n, t) => n + rowsOf(t.table).filter
 // ── the server ─────────────────────────────────────────────────────────────────────────────────────────────
 
 test('deleting works for the person asking: their rows go from every table, then the sign-in account, and nobody else is touched', async () => {
-  assert.equal(ownedBy(ADA.id), 5)
+  assert.equal(ownedBy(ADA.id), 8, 'two results, a plan, a name, a history line, a league row, one report sent and one report received')
   const { status, body, headers } = await answer(await post({ action: 'delete', confirm: 'ada@example.com' }))
   assert.equal(status, 200)
   assert.deepEqual(body, { ok: true })
@@ -129,6 +136,8 @@ test('deleting works for the person asking: their rows go from every table, then
   assert.deepEqual(rowsOf('ellt_test_results'), [{ id: 3, user_id: KOFI.id }])
   assert.deepEqual(rowsOf('student_schedules'), [{ user_id: KOFI.id, user_email: KOFI.email }])
   assert.deepEqual(rowsOf('profiles'), [{ id: KOFI.id, full_name: 'Kofi' }])
+  assert.deepEqual(rowsOf('league_members').map(r => r.pid), ['kofipid2'], 'their place in the league goes, and nobody else\'s')
+  assert.deepEqual(rowsOf('league_reports').map(r => r.id), [23], 'the reports they sent and the reports about them go; a report between two other students stays')
   assert.deepEqual(project.state.users.map(u => u.id), [KOFI.id])
 })
 
@@ -241,7 +250,7 @@ test('a table that fails stops everything before the sign-in account is touched,
     assert.equal(again.status, 200, 'every step can be repeated')
     assert.ok(!project.state.users.some(u => u.id === ADA.id))
     assert.equal(ownedBy(ADA.id), 0, 'nothing of hers is left')
-    assert.equal(ownedBy(KOFI.id), 4, 'and nothing of his is gone')
+    assert.equal(ownedBy(KOFI.id), 6, 'and nothing of his is gone: a result, a plan, a name, a history line, his league row, and the report he sent about someone else')
   }
 })
 

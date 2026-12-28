@@ -14,6 +14,9 @@ export const ACCOUNT_TABLES = [
   { table: 'ellt_test_results', column: 'user_id' },   // every lesson, test and mock result, with written answers and AI feedback
   { table: 'student_schedules', column: 'user_id' },   // the study plan, the reminder choices and which sessions are done
   { table: 'profiles', column: 'id' },                 // the name shown in the app
+  { table: 'league_members', column: 'user_id' },      // the weekly league: the nickname they chose, their buddy, their place and this week's XP (docs/LEAGUE.md). Optional table
+  { table: 'league_reports', column: 'reporter' },     // reports they sent about other students' nicknames
+  { table: 'league_reports', column: 'target' },       // reports other students sent about their nickname
 ]
 
 /**
@@ -23,8 +26,9 @@ export const ACCOUNT_TABLES = [
  *                      and clears them as soon as the email has gone out, been cancelled or been stopped. A number whose account was deleted
  *                      points to nothing, and the send skips it
  *   site_visits        the private visit counter: counts of page views by day, page, source, country and device, never a person
+ *   league_state       which week the weekly league is in: one row, no student in it
  */
-export const SHARED_TABLES = ['library_articles', 'admin_scheduled', 'site_visits']
+export const SHARED_TABLES = ['library_articles', 'admin_scheduled', 'site_visits', 'league_state']
 
 /** Whether what was typed is the address on the account (case and spaces around it do not matter). */
 export function sameEmail(typed, email) {

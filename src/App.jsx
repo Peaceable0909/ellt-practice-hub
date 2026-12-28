@@ -29,6 +29,7 @@ import { libraryKind } from './lib/libraryCore'
 import { detOpen, mockOpen } from './lib/playContent'
 import { applyHead, buildHead, cleanPath, isAppPath, siteOrigin } from './lib/seo'
 import useVisitCounter from './lib/useVisitCounter'
+import { forgetLeagueAnswer, useLeagueSync } from './lib/leagueApi'
 import useLearnSync from './components/learn/useLearnSync'
 
 // The DET practice area and the mentor tools load on first visit, so they add nothing to the first page load
@@ -39,6 +40,8 @@ const AdminGate = lazy(() => import('./components/Admin/Gate'))   // the owner's
 const LearnArea = lazy(() => import('./components/learn'))
 // The buddy editor loads when someone opens it; the picture itself is part of the app (the header shows it)
 const Profile = lazy(() => import('./components/Profile'))
+// The weekly league page (docs/LEAGUE.md) loads on first visit; only its small Today card is part of the app itself
+const League = lazy(() => import('./components/League'))
 // The pages anyone can open without signing in (Landing, Play, Privacy, TrustPage, the study guides, the library, NotFound) are in src/lib/pages.js:
 // they load on their own, so they add nothing to the app itself, and signed-in students never download the home page.
 const PUBLIC_PAGES = ['/play', '/privacy', ...TRUST_PATHS, ...TOPIC_PATHS]
@@ -147,7 +150,7 @@ export default function App() {
       if (event === 'PASSWORD_RECOVERY') { setIsPasswordRecovery(true); setSession(sess); setAuthReady(true); return }
       if (event === 'SIGNED_IN' && isPasswordRecovery) setIsPasswordRecovery(false)
       setSession(sess)
-      if (!sess) { setResults([]); setProfile(null); setIsPasswordRecovery(false); setResultsReady(false) }
+      if (!sess) { setResults([]); setProfile(null); setIsPasswordRecovery(false); setResultsReady(false); forgetLeagueAnswer() }
     })
     return () => subscription.unsubscribe()
   }, [])
@@ -185,6 +188,8 @@ export default function App() {
   // Whether the full Learn course needs paying for (and whether this student has), and whether a short ad comes before each new unit.
   // Both are off unless the server says they are on. It takes the Learn rows so that a unit the student has already begun never asks for the ad.
   const unlock = useUnlock(isPasswordRecovery ? null : session?.user, learnRows)
+  // After practice, tells the weekly league (docs/LEAGUE.md) so that other students see the XP. Does nothing for someone who has not joined.
+  useLeagueSync(isPasswordRecovery ? null : session?.user?.id, results, resultsReady, session?.user?.user_metadata?.avatar)
 
   // Loading screen (not over a public page that is already there: see atOnce)
   if (!authReady && !atOnce) return (
@@ -265,6 +270,11 @@ export default function App() {
           <Route path="/profile" element={
             <Suspense fallback={<div className="app-container" style={{ textAlign: 'center', color: 'var(--textM)', fontWeight: 700, fontSize: 14, paddingTop: 60 }}>Loading…</div>}>
               <Profile user={session.user} results={results} profile={profile} />
+            </Suspense>
+          } />
+          <Route path="/league" element={
+            <Suspense fallback={<div className="app-container" style={{ textAlign: 'center', color: 'var(--textM)', fontWeight: 700, fontSize: 14, paddingTop: 60 }}>Loading the league…</div>}>
+              <League user={session.user} avatar={avatar} />
             </Suspense>
           } />
           <Route path="/practice/:skill?/:testId?" element={<Practice {...sharedProps} />} />

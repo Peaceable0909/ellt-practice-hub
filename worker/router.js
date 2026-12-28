@@ -7,6 +7,7 @@ import admin from '../api/admin.js'
 import adminJobs from '../api/admin-jobs.js'
 import email from '../api/email.js'
 import feedback from '../api/feedback.js'
+import league from '../api/league.js'
 import library from '../api/library.js'
 import mentor from '../api/mentor.js'
 import sendLifecycle from '../api/send-lifecycle.js'
@@ -24,6 +25,7 @@ const ROUTES = {
   '/api/admin-jobs': adminJobs,
   '/api/email': email,
   '/api/feedback': feedback,
+  '/api/league': league,
   '/api/library': library,
   '/api/mentor': mentor,
   '/api/send-lifecycle': sendLifecycle,
