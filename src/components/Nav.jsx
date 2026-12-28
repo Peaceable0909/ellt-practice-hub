@@ -1,6 +1,6 @@
 import { CalendarCheck, Dumbbell, ClipboardList, TrendingUp,
          Flame, Zap, Sun, Moon, LogOut, User, ChevronDown,
-         Calendar, ShieldCheck, Languages, Lock, GraduationCap, Smile, LifeBuoy, Trash2 } from 'lucide-react'
+         Calendar, ShieldCheck, Gauge, Languages, Lock, GraduationCap, Smile, LifeBuoy, Trash2 } from 'lucide-react'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { signOut } from '../lib/supabase'
@@ -23,7 +23,7 @@ const NAV_ITEMS = [
   { to: '/progress', icon: TrendingUp,    label: 'Progress' },
 ]
 
-export default function Nav({ dark, setDark, user, profile, results = [], streak = 0, isMentor = false }) {
+export default function Nav({ dark, setDark, user, profile, results = [], streak = 0, isMentor = false, isAdmin = false }) {
   // The Google Play app leaves out the Duolingo area and the mock tests (src/lib/playContent.js)
   const items = useMemo(() => NAV_ITEMS.filter(i => (i.to !== '/det' || detOpen()) && (i.to !== '/mock' || mockOpen())), [])
   const [dropdownOpen, setDropdownOpen] = useState(false)
@@ -138,6 +138,14 @@ export default function Nav({ dark, setDark, user, profile, results = [], streak
                       onMouseEnter={e => e.currentTarget.style.background='var(--bg3)'}
                       onMouseLeave={e => e.currentTarget.style.background='transparent'}>
                       <ShieldCheck size={15} color="var(--purple)" style={{marginRight:6}}/> Mentor tools
+                    </Link>
+                  )}
+                  {isAdmin && (
+                    <Link to="/admin" onClick={() => setDropdownOpen(false)}
+                      style={{ width:'100%', boxSizing:'border-box', padding:'12px 16px', border:'none', background:'transparent', display:'flex', alignItems:'center', gap:10, cursor:'pointer', fontFamily:'Nunito, sans-serif', fontSize:14, fontWeight:700, color:'var(--blueT)', borderBottom:'1px solid var(--border)', textAlign:'left', textDecoration:'none', transition:'background .15s' }}
+                      onMouseEnter={e => e.currentTarget.style.background='var(--bg3)'}
+                      onMouseLeave={e => e.currentTarget.style.background='transparent'}>
+                      <Gauge size={15} color="var(--blue)" style={{marginRight:6}}/> Admin
                     </Link>
                   )}
                   <InstallRow onDone={() => setDropdownOpen(false)} />

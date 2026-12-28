@@ -5,10 +5,12 @@
  * Every table that holds rows about one student, and the column that says whose they are. api/account.js empties them with the
  * service key BEFORE it deletes the sign-in account, so a failure half-way leaves an account the student can still use to try again.
  * Everything else we keep about a student is on the sign-in account itself (the name, the buddy, the mentor's note, the email
- * choices and the record of a payment or gift), so it goes when the account does.
+ * choices and the record of a payment or gift), so it goes when the account does. The admin history goes first, so that what the
+ * site owner wrote about a person (a note, their address in an earlier line) never outlives them.
  * A new table with students' rows must be added here: a test reads every table the app and the server touch.
  */
 export const ACCOUNT_TABLES = [
+  { table: 'admin_log', column: 'target' },            // the site owner's private notes and history about the account (docs/ADMIN.md). Optional: a project without the table is skipped
   { table: 'ellt_test_results', column: 'user_id' },   // every lesson, test and mock result, with written answers and AI feedback
   { table: 'student_schedules', column: 'user_id' },   // the study plan, the reminder choices and which sessions are done
   { table: 'profiles', column: 'id' },                 // the name shown in the app

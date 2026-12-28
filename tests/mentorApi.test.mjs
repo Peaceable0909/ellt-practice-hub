@@ -104,6 +104,17 @@ test('whoami tells the page how emails are signed and where replies go, so the p
   assert.equal((await read(await call('whoami'))).body.replyTo, 'hello@example.org')
 })
 
+test('whoami tells a mentor whether they may also open the Admin area, and an admin is always a mentor', async () => {
+  boot({ ADMIN_EMAILS: 'boss@example.com' })
+  assert.equal((await read(await call('whoami'))).body.admin, false, 'a mentor who is not an admin')
+  boot({ MENTOR_EMAILS: 'second@example.com', ADMIN_EMAILS: 'coach@example.com' })
+  const w = (await read(await call('whoami'))).body
+  assert.deepEqual([w.mentor, w.admin], [true, 'owner'], 'listed only as an admin, and still a mentor')
+  boot({ MENTOR_EMAILS: 'coach@example.com', ADMIN_EMAILS: undefined })
+  assert.equal((await read(await call('whoami'))).body.admin, 'viewer', 'until ADMIN_EMAILS is set, a mentor can look')
+  assert.deepEqual((await read(await call('whoami', {}, 'tok-amina'))).body, { ok: true, mentor: false }, 'a student learns nothing')
+})
+
 test('missing Supabase settings is a server error, not a crash', async () => {
   boot({ VITE_SUPABASE_URL: undefined })
   const r = await read(await call('whoami'))

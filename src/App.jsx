@@ -33,6 +33,7 @@ import useLearnSync from './components/learn/useLearnSync'
 // The DET practice area and the mentor tools load on first visit, so they add nothing to the first page load
 const DET = lazy(() => import('./components/DET'))
 const Mentor = lazy(() => import('./components/Mentor'))
+const AdminGate = lazy(() => import('./components/Admin/Gate'))   // the owner's Admin area (docs/ADMIN.md)
 // Learn (lessons, unit challenges, reviews) loads on first visit too; only its small Today card is part of the app itself
 const LearnArea = lazy(() => import('./components/learn'))
 // The buddy editor loads when someone opens it; the picture itself is part of the app (the header shows it)
@@ -48,6 +49,16 @@ const ORIGIN = siteOrigin(typeof __SITE_ORIGIN__ === 'string' ? __SITE_ORIGIN__ 
 function RedirectTo({ to }) {
   const { search, hash } = useLocation()
   return <Navigate to={{ pathname: to, search, hash }} replace />
+}
+
+// /admin is only for the site owner. The server decides who that is (api/admin.js); the gate inside asks it and shows the answer.
+function AdminRoute({ user }) {
+  const note = { textAlign: 'center', color: 'var(--textM)', fontWeight: 700, fontSize: 14, paddingTop: 60 }
+  return (
+    <Suspense fallback={<div className="app-container" style={note}>Loading the Admin area...</div>}>
+      <AdminGate user={user} />
+    </Suspense>
+  )
 }
 
 // /mentor is only for mentors. The server decides who that is (see api/mentor.js); this just waits for its answer.
@@ -222,7 +233,7 @@ export default function App() {
 
   return (
     <div style={{ background:'var(--bg)', minHeight:'100vh', color:'var(--text)' }}>
-      <Nav dark={dark} setDark={setDark} user={session.user} profile={profile} results={results} streak={scheduleStore.streak} isMentor={mentorAccess.status === 'mentor'} />
+      <Nav dark={dark} setDark={setDark} user={session.user} profile={profile} results={results} streak={scheduleStore.streak} isMentor={mentorAccess.status === 'mentor'} isAdmin={mentorAccess.status === 'mentor' && !!mentorAccess.info?.admin} />
 
       {loadingResults && (
         <div style={{ position:'fixed', top:70, right:16, zIndex:999, background:'var(--bg2)', border:'2px solid var(--border)', borderRadius:12, padding:'8px 14px', fontSize:12, fontWeight:700, color:'var(--textM)', display:'flex', alignItems:'center', gap:8, boxShadow:'0 4px 16px rgba(0,0,0,0.1)' }}>
@@ -264,8 +275,8 @@ export default function App() {
           {/* Plan used to be a top-level tab; keep old links and bookmarks working */}
           <Route path="/plan" element={<RedirectTo to="/today/plan" />} />
           <Route path="/mentor/*" element={<MentorGate access={mentorAccess} user={session.user} />} />
-          {/* The old admin panel is now the mentor area */}
-          <Route path="/admin" element={<RedirectTo to="/mentor" />} />
+          {/* The owner's Admin area. (The old #admin link, from when the mentor tools were called that, still goes to /mentor.) */}
+          <Route path="/admin/*" element={<AdminRoute user={session.user} />} />
           <Route path="*" element={<RedirectTo to="/today" />} />
         </Routes>
       </ScheduleProvider>
