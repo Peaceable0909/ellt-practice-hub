@@ -41,11 +41,13 @@ async function load(file, env) {
 }
 
 /**
- * The HTML of a page. `file` is the component's path from the project root (its default export is drawn, with `props`),
- * `route` is the address the visitor is on, and `env` holds the build variables (for example { VITE_ADSENSE_LIVE: 'true' }).
+ * The HTML of a page. `file` is the component's path from the project root (its default export is drawn, or the export called `named`,
+ * with `props`), `route` is the address the visitor is on, and `env` holds the build variables (for example { VITE_ADSENSE_LIVE: 'true' }).
  */
-export async function renderPage(file, { route = '/', props = {}, env = {} } = {}) {
-  const { default: Component } = await load(file, env)
+export async function renderPage(file, { route = '/', props = {}, env = {}, named = null } = {}) {
+  const mod = await load(file, env)
+  const Component = named ? mod[named] : mod.default
+  if (!Component) throw new Error(`${file} has no export called ${named || 'default'}`)
   return renderToStaticMarkup(React.createElement(StaticRouter, { location: route }, React.createElement(Component, props)))
 }
 

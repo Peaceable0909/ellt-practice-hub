@@ -34,6 +34,12 @@ function makeProject() {
         ellt_test_results: [{ id: 1, user_id: ADA.id }, { id: 2, user_id: ADA.id }, { id: 3, user_id: KOFI.id }],
         student_schedules: [{ user_id: ADA.id, user_email: ADA.email }, { user_id: KOFI.id, user_email: KOFI.email }],
         profiles: [{ id: ADA.id, full_name: 'Ada' }, { id: KOFI.id, full_name: 'Kofi' }],
+        // The site owner's private history (docs/ADMIN.md): a note about each student, and an email line that is about nobody in particular
+        admin_log: [
+          { id: 11, target: ADA.id, kind: 'note', detail: { text: 'asked to stop the emails', email: ADA.email } },
+          { id: 12, target: KOFI.id, kind: 'note', detail: { text: 'gifted the course', email: KOFI.email } },
+          { id: 13, target: null, kind: 'email', detail: { subject: 'Unit 8 is open' } },
+        ],
       },
     },
   }
@@ -115,7 +121,7 @@ const ownedBy = id => ACCOUNT_TABLES.reduce((n, t) => n + rowsOf(t.table).filter
 // ── the server ─────────────────────────────────────────────────────────────────────────────────────────────
 
 test('deleting works for the person asking: their rows go from every table, then the sign-in account, and nobody else is touched', async () => {
-  assert.equal(ownedBy(ADA.id), 4)
+  assert.equal(ownedBy(ADA.id), 5)
   const { status, body, headers } = await answer(await post({ action: 'delete', confirm: 'ada@example.com' }))
   assert.equal(status, 200)
   assert.deepEqual(body, { ok: true })
@@ -123,6 +129,21 @@ test('deleting works for the person asking: their rows go from every table, then
   assert.deepEqual(rowsOf('ellt_test_results'), [{ id: 3, user_id: KOFI.id }])
   assert.deepEqual(rowsOf('student_schedules'), [{ user_id: KOFI.id, user_email: KOFI.email }])
   assert.deepEqual(rowsOf('profiles'), [{ id: KOFI.id, full_name: 'Kofi' }])
+  assert.deepEqual(project.state.users.map(u => u.id), [KOFI.id])
+})
+
+test('what the site owner wrote about the student goes too: notes and history lines about them, and nobody else\'s', async () => {
+  const { status } = await answer(await post({ action: 'delete', confirm: ADA.email }))
+  assert.equal(status, 200)
+  assert.deepEqual(rowsOf('admin_log').map(r => r.id), [12, 13], 'the other student\'s note and the email line about nobody stay')
+  assert.ok(!JSON.stringify(rowsOf('admin_log')).includes(ADA.email), 'no line is left with the deleted address in it')
+})
+
+test('a project that never made the history table (it is optional) deletes the account all the same', async () => {
+  delete project.state.tables.admin_log
+  const { status, body } = await answer(await post({ action: 'delete', confirm: ADA.email }))
+  assert.equal(status, 200)
+  assert.deepEqual(body, { ok: true })
   assert.deepEqual(project.state.users.map(u => u.id), [KOFI.id])
 })
 
@@ -220,7 +241,7 @@ test('a table that fails stops everything before the sign-in account is touched,
     assert.equal(again.status, 200, 'every step can be repeated')
     assert.ok(!project.state.users.some(u => u.id === ADA.id))
     assert.equal(ownedBy(ADA.id), 0, 'nothing of hers is left')
-    assert.equal(ownedBy(KOFI.id), 3, 'and nothing of his is gone')
+    assert.equal(ownedBy(KOFI.id), 4, 'and nothing of his is gone')
   }
 })
 

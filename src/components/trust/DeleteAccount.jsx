@@ -87,7 +87,7 @@ export default function DeleteAccount(props) {
         <li>your sign-in account: your email address, your name, your buddy and your password;</li>
         <li>every result: lessons, practice tests and mock tests, with the answers you wrote and the AI feedback on them;</li>
         <li>your study plan, your reminder choices and which sessions you finished (your XP, level, streak, goals and achievements are worked out from these, so they go too);</li>
-        <li>the notes your mentor saved on your profile;</li>
+        <li>the notes your mentor or the site owner saved about you, and what the site owner's private history says about your account;</li>
         <li>your email choices, such as having unsubscribed from progress emails;</li>
         <li>the record that you unlocked the full course, if you did. It cannot be moved to a new account.</li>
       </UL>
@@ -95,7 +95,7 @@ export default function DeleteAccount(props) {
 
       <H2>What we keep</H2>
       <UL>
-        <li><b>Nothing about you in our own records.</b> We do not keep a copy, and we cannot bring the account back.</li>
+        <li><b>Nothing about you in our own records.</b> We do not keep a copy, and we cannot bring the account back. There is one small exception: if the site owner deleted the account for you (for example because you asked by email), their private history keeps one short line saying so, with the day the account was created and a private number, never your name or email address. Deleting your own account writes no such line.</li>
         <li><b>Backups.</b> The routine backups our database provider makes can hold a copy for a short while after you delete. We cannot edit them, and the provider replaces them on its own schedule.</li>
         <li><b>Payment records, if you ever paid.</b> The payment company (Stripe, Paystack or Flutterwave) keeps its own record, as the law requires of it. We never held your card details.</li>
         <li><b>Server logs.</b> Our hosting companies keep the usual records of visits (such as an IP address and the time) for a short time. They are not linked to your account.</li>

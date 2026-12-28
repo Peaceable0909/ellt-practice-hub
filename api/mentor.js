@@ -31,6 +31,7 @@ import { sampleWelcome, sampleComeBack, sampleWeekly } from '../src/lib/email/li
 import { unsubscribeUrl } from '../src/lib/email/unsubscribe.js'
 import { siteOrigin, cleanOrigin, firstName } from '../src/lib/email/brand.js'
 import { mentorEmails as listedMentors, isMentorUser } from '../src/lib/mentorList.js'
+import { adminLevel } from '../src/lib/adminList.js'
 import { paymentConfig } from '../src/lib/payments/config.js'
 import { giftUnlock, revokeGift } from '../src/lib/payments/grant.js'
 import { formatPrice } from '../src/lib/learn/access.js'
@@ -208,6 +209,7 @@ async function whoami(e, who) {
     canBroadcast: !!(e.gas && e.gasSecret),
     siteSet: siteIsSet(),
     mentors: mentorEmails().length,
+    admin: adminLevel(who, process.env, mentorEmails()) || false,   // 'owner' or 'viewer' opens the Admin area (api/admin.js decides again on every call)
     payments: paymentSummary(),
     ads: adsSummary(),
   })

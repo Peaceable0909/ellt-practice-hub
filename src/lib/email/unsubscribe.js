@@ -96,11 +96,11 @@ const planLink = origin => (cleanOrigin(origin) ? `<a href="${esc(cleanOrigin(or
 export function confirmPage({ action, userId, token, origin = '' }) {
   if (action === 'on') {
     return shell('Turn progress emails on', `<h1>Turn progress emails back on?</h1>
-<p>You will receive a short note if you stop practising for a few days, and a summary after a week in which you practised.</p>
+<p>You will receive a short note if you stop practising for a few days, a summary after a week in which you practised, and occasional news from the team.</p>
 ${form('on', userId, token, 'Turn on progress emails')}${home(origin, 'Not now')}`)
   }
   return shell('Unsubscribe from progress emails', `<h1>Unsubscribe from progress emails?</h1>
-<p>You will stop receiving come-back notes and weekly summaries from ELLTPulse.</p>
+<p>You will stop receiving come-back notes, weekly summaries and occasional news from ELLTPulse.</p>
 <p class="small">You will still receive sign-in and password emails. Daily plan reminders are separate, and you can change them in ${planLink(origin)}.</p>
 ${form('off', userId, token, 'Unsubscribe')}${home(origin, 'Keep my emails')}`)
 }
@@ -109,11 +109,11 @@ ${form('off', userId, token, 'Unsubscribe')}${home(origin, 'Keep my emails')}`)
 export function donePage({ action, userId, token, origin = '' }) {
   if (action === 'on') {
     return shell('Progress emails are on', `<h1>Progress emails are back on</h1>
-<p>You will receive a short note if you stop practising for a few days, and a summary after a week in which you practised.</p>
+<p>You will receive a short note if you stop practising for a few days, a summary after a week in which you practised, and occasional news from the team.</p>
 ${home(origin)}`)
   }
   return shell('You are unsubscribed', `<h1>You are unsubscribed</h1>
-<p>ELLTPulse will not send you come-back notes or weekly summaries any more.</p>
+<p>ELLTPulse will not send you come-back notes, weekly summaries or news any more.</p>
 <p class="small">Daily plan reminders are separate. You can change them in ${planLink(origin)}.</p>
 ${form('on', userId, token, 'Turn progress emails back on', 'quiet')}${home(origin)}`)
 }

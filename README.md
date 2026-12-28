@@ -101,3 +101,11 @@ ELLTPulse can be installed from the browser: **Install app** in the account menu
 - **Code:** `api/mentor.js` (server), `src/lib/mentorInsights.js` (flags, streaks, trends; shared by server and browser), `src/components/Mentor/` (screens).
 - **Tests:** `npm test` runs the unit tests: insights, message templates, and the API against an in-memory fake of Supabase and the email script.
 
+## Admin area (the owner's control room)
+
+`/admin` is for the owner: an overview of who is joining and practising (numbers, charts, who needs a look), every account with search, filters and a spreadsheet download, one page per person, a live activity feed, an email screen for announcements, and a System screen that says in plain words what is switched on and what is missing. The owner can write to a group or one person (with a preview, a test to themselves, a confirmation, batches of 25, an unsubscribe link in every email, and nobody who is unconfirmed, blocked or unsubscribed written to), block or unblock an account, mark an address confirmed, give or take back the full course, keep private notes, and delete an account after typing its address.
+
+- **Who:** the confirmed addresses in `ADMIN_EMAILS` (a Text variable you type in your hosting settings; the address is never in this repository). Until it is set, mentors can open Admin to look but cannot change anything. Owners are always mentors too. Everything is checked on the server in `api/admin.js`.
+- **Needs** `SUPABASE_SERVICE_ROLE_KEY`, like the mentor tools. Private notes and the "what admins did" history need one optional table (`docs/sql/admin.sql`, run once; the System screen has it with a Copy button). Deleting an account, by the owner or by the student, clears every line about it.
+- **Code:** `api/admin.js`, `src/lib/adminList.js` (who), `src/lib/adminInsights.js` (every number, shared by server and browser), `src/components/Admin/` (screens). Setup, what each screen shows, the email rules, what is kept and what the free Cloudflare plan allows: [docs/ADMIN.md](docs/ADMIN.md).
+

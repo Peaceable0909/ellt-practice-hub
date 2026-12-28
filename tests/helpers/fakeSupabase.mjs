@@ -8,7 +8,7 @@ export const GAS_URL = 'https://script.test/exec'
 export const SERVICE = 'service-key-secret'
 export const ANON = 'anon-key'
 
-export function makeBackend({ tokens = {}, users = [], schedules = [], results = [], profiles = [], adminPolicy = null, gasFails = [], gasVersion = 3, gasSecret = 'gas-secret-xyz', gasQuota = 1000, adminWriteFails = false } = {}) {
+export function makeBackend({ tokens = {}, users = [], schedules = [], results = [], profiles = [], adminPolicy = null, gasFails = [], gasVersion = 3, gasSecret = 'gas-secret-xyz', gasQuota = 1000, adminWriteFails = false, adminLog = null, deleteFails = false } = {}) {
   const calls = []        // every request, for assertions
   const mail = []         // emails the "Apps Script" accepted, one entry per recipient
   const gasCalls = []     // every request body the "Apps Script" received (one per call, however many emails it carried)
@@ -21,10 +21,12 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
       if (['select', 'order', 'limit', 'offset'].includes(k)) continue
       if (v.startsWith('eq.')) out = out.filter(r => String(r[k]) === v.slice(3))
       else if (v.startsWith('gte.')) out = out.filter(r => String(r[k]) >= v.slice(4))
+      else if (v.startsWith('lt.')) out = out.filter(r => String(r[k]) < v.slice(3))
       else if (v.startsWith('in.(')) { const set = v.slice(4, -1).split(','); out = out.filter(r => set.includes(r[k])) }
       else if (v.startsWith('not.like.')) { const p = v.slice(9).replace('*', ''); out = out.filter(r => !String(r[k]).startsWith(p)) }
       else if (v.startsWith('like.')) { const p = v.slice(5).replace('*', ''); out = out.filter(r => String(r[k]).startsWith(p)) }
     }
+    if (params.get('order')?.startsWith('at.desc')) out = [...out].sort((a, b) => String(b.at).localeCompare(String(a.at)))
     if (params.get('order')?.startsWith('completed_at.desc')) out = [...out].sort((a, b) => String(b.completed_at).localeCompare(String(a.completed_at)))
     const offset = Number(params.get('offset') || 0)
     const limit = Number(params.get('limit') || 1000)
@@ -85,15 +87,36 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
         if (adminWriteFails) return reply(500, { message: 'boom' })
         const patch = JSON.parse(init.body)
         for (const [k, v] of Object.entries(patch.app_metadata || {})) { if (v === null) delete u.app_metadata[k]; else u.app_metadata[k] = v }
+        if (patch.ban_duration) u.banned_until = patch.ban_duration === 'none' ? null : new Date(Date.now() + 876000 * 3600000).toISOString()
+        if (patch.email_confirm) u.email_confirmed_at = new Date().toISOString()
         return reply(200, u)
+      }
+      if (init.method === 'DELETE') {
+        if (deleteFails) return reply(500, { message: 'boom' })
+        state.users = state.users.filter(x => x.id !== id)
+        return reply(200, {})
       }
       return reply(200, u)
     }
 
     if (url.pathname.startsWith('/rest/v1/')) {
       const table = url.pathname.split('/')[3]
-      const data = { student_schedules: schedules, ellt_test_results: results, profiles }[table]
+      const data = { student_schedules: schedules, ellt_test_results: results, profiles, ...(adminLog ? { admin_log: adminLog } : {}), library_articles: [] }[table]
       if (!data) return reply(404, { message: 'no table' })
+      if (init.method === 'POST') {
+        if (!isService) return reply(401, { message: 'jwt' })
+        const row = JSON.parse(init.body)
+        data.push({ id: data.length + 1, at: new Date().toISOString(), ...row })
+        return reply(201, [])
+      }
+      if (init.method === 'DELETE') {
+        if (!isService) return reply(401, { message: 'jwt' })
+        if (deleteFails) return reply(500, { message: 'boom' })
+        const col = [...url.searchParams.keys()][0]
+        const want = url.searchParams.get(col).slice(3)
+        for (let i = data.length - 1; i >= 0; i--) if (String(data[i][col]) === want) data.splice(i, 1)
+        return new Response(null, { status: 204 })
+      }
       let visible = data
       if (!isService) {
         const owner = tokens[bearer]?.id

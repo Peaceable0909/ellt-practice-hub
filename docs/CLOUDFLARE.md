@@ -51,6 +51,7 @@ The website only needs the two values above. The server code (the `/api/*` route
 | `EMAIL_REPLY_TO` | Text | Optional: one address for all replies |
 | `CRON_SECRET` | Secret | Any long random string |
 | `MENTOR_EMAILS` | Text | Optional, comma separated |
+| `ADMIN_EMAILS` | Text | The email address you sign in with, so that you can open the owner's Admin area at `/admin` (comma separated for more than one person). Until it is set, mentors can only look. Type it in the dashboard yourself: it is not kept in this repository. See [ADMIN.md](ADMIN.md) |
 | `GEMINI_MODEL`, `FEEDBACK_DAILY_LIMIT` | Text | Optional |
 | `STRIPE_SECRET_KEY`, `PAYSTACK_SECRET_KEY` or `FLUTTERWAVE_SECRET_KEY` | Secret | Optional: charge for the full course. Leave it out until you have read [PAYMENTS.md](PAYMENTS.md) and tried a test key. A saved key does nothing until `UNLOCK_ENABLED` is `true` |
 | `STRIPE_WEBHOOK_SECRET` | Secret | Optional, only with Stripe |
@@ -157,6 +158,7 @@ Waiting for another service, such as Gemini or Supabase, does not count as proce
 
 - **AI feedback and student screens** use almost no processing time and fit easily.
 - **The mentor student list** is the heaviest call. Roughly, 10 ms covers about 40 to 100 active students. If the mentor page starts failing with "Worker exceeded resource limits" (error 1102), switch on the $5 plan.
+- **The Admin screens** (`/admin`, see [ADMIN.md](ADMIN.md)) read every account too. In the same kind of test the Overview needed about 5 ms for 100 accounts, 8 ms for 250 and 15 ms for 500, and the People list a little more. **About 150 accounts is a safe size.** Past it a screen can say "The server ran out of time" (error 1102): switch on the $5 plan.
 - **The Learning Library's pages** (`/library`, each article, and `/sitemap.xml`) are drawn by the Worker for each visit, so each one counts as a call and uses about 1 to 3 ms of processing time (measured, with a stand-in database; see [docs/LIBRARY.md](LIBRARY.md)). Ordinary pages and files do not touch the Worker.
 - **A batch of 25 emails** is sent to the email script in 3 groups, so it uses about 6 outgoing requests.
 - **The daily reminder job** is one run a day, and the free plan gives that whole run 10 ms of processing time, however many students it emails. Each student costs about a quarter of a millisecond (building their email and working out their streak and XP). In a test against a simulated database on an ordinary computer, 40 students took about 9 ms and 80 took about 18 ms. So **about 30 to 40 students is the most the free plan can email each morning**. Cloudflare's machines will differ a little, so treat that as an estimate. The 50 outgoing requests allow far more (about 150 students), so processing time is the limit to watch.

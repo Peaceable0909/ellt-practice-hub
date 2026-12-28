@@ -16,7 +16,7 @@ Anyone with an account can delete it themselves, straight away, without asking t
 
 1. Checks who is asking: the Supabase sign-in token of the person on the page. Nobody can name another account; the id always comes from the token.
 2. Checks that the address typed is the address on the account (capitals and spaces do not matter). This only stops accidental taps.
-3. Deletes the person's rows from `ellt_test_results`, `student_schedules` and `profiles` with the service key (the list is `ACCOUNT_TABLES` in `src/lib/account.js`).
+3. Deletes the person's rows from `admin_log` (the site owner's private notes and history about them, see [ADMIN.md](ADMIN.md); the table is optional, so a project without it is skipped), `ellt_test_results`, `student_schedules` and `profiles` with the service key (the list is `ACCOUNT_TABLES` in `src/lib/account.js`).
 4. Deletes the sign-in account. Everything kept on it goes with it: the name, the buddy, the mentor's note and history, the email choices (welcome sent, unsubscribed) and the record of a payment or gift.
 
 The rows go before the account so that a failure half-way leaves an account the student can still sign in to and try again. Every step can be repeated safely. If a step fails the page says so and nothing is hidden: the student can press the button again.
@@ -33,13 +33,13 @@ It runs unchanged on Cloudflare (the Worker) and on Vercel.
 
 For someone who cannot log in, from the address on the account:
 
-1. In Supabase → Table Editor, delete that person's rows in `ellt_test_results` and `student_schedules` (filter on `user_id`) and `profiles` (filter on `id`). Their id is in Authentication → Users.
+1. In Supabase → Table Editor, delete that person's rows in `ellt_test_results` and `student_schedules` (filter on `user_id`), `profiles` (filter on `id`) and, if you ran the Admin history setup, `admin_log` (filter on `target`). Their id is in Authentication → Users.
 2. In Authentication → Users, delete the user.
 3. Write back to say it is done.
 
 ## What is kept, and for how long
 
-- Nothing about the person in our own database.
+- Nothing about the person in our own database. The one exception: when **you** delete an account from the Admin area (see [ADMIN.md](ADMIN.md)), the Admin history keeps one line that it happened, with the private account number and the day it was created, never the address. A student deleting their own account writes no such line.
 - **Backups:** the database provider's routine backups can hold a copy for a short while. We cannot edit them. Check how long your Supabase plan keeps them and, if you want, put the number on the page (`src/components/trust/DeleteAccount.jsx`).
 - **Payment records:** the payment company (Stripe, Paystack or Flutterwave) keeps its own, as the law requires of it. We never held card details. If the law requires you to keep your own record of a sale, keep only that, outside this database.
 - **Server logs** at Cloudflare and Vercel (IP address, time, address visited) are not linked to the account and are not ours to edit.
