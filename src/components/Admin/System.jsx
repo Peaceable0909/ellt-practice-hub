@@ -1,10 +1,7 @@
 // What is switched on and what is not, in plain words, and the record of what admins did. Only yes and no: never a key or a secret.
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Copy } from 'lucide-react'
 import { useAdminData } from '../../lib/adminApi'
-import { ADMIN_SQL } from '../../lib/adminSql'
-import { Banner, Btn, Card, Empty, Head, Loaded, StatusRow, When, logWords } from './ui'
+import { Card, Empty, Head, Loaded, SqlSetup, StatusRow, When, logWords } from './ui'
 
 const RUNTIME = { cloudflare: 'Cloudflare', vercel: 'Vercel', other: 'a server' }
 const TABLE_NEED = {
@@ -21,10 +18,14 @@ export default function System() {
     <>
       <Head title="System" state={{ ...state, reload: () => { state.reload(); history.reload() } }} sub="What is switched on, what is missing, and what the admins did." />
       <Loaded state={state} label="Checking everything">{s => <SystemBody s={s} />}</Loaded>
+      {setupLater(state.data) && <div style={{ marginTop: 22 }}><SqlSetup title="Turn on sending later and the visit counter (one step, once)" intro="Some tables the Admin area uses are not created yet. This text creates them. It leaves what you already have alone." /></div>}
       <HistoryCard state={history} missing={state.data?.database.tables.adminLog === 'missing'} />
     </>
   )
 }
+
+// The history box shows the setup text when the history table is missing. When only the newer tables are missing, this shows it instead.
+const setupLater = s => !!s && s.database.tables.adminLog !== 'missing' && (s.database.tables.scheduled === 'missing' || s.database.tables.visits === 'missing')
 
 export function SystemBody({ s }) {
   const db = s.database
@@ -57,6 +58,12 @@ export function SystemBody({ s }) {
     db.tables.adminLog === 'ok'
       ? { tone: 'good', label: 'Admin history table', detail: 'Private notes and the record of what admins did are kept.' }
       : { tone: 'warn', label: 'Admin history table', word: db.tables.adminLog === 'missing' ? 'Not created' : 'Problem', detail: 'Optional. Without it there are no private notes and no list of sent emails. The box at the bottom shows what to run.' },
+    ...(db.tables.scheduled === undefined ? [] : [db.tables.scheduled === 'ok'
+      ? { tone: 'good', label: 'Emails for later table', detail: 'Emails written for a set time are kept here until they go out.' }
+      : { tone: 'warn', label: 'Emails for later table', word: db.tables.scheduled === 'missing' ? 'Not created' : 'Problem', detail: 'Optional. Without it the Email screen cannot send at a set time. The box below shows what to run.' }]),
+    ...(db.tables.visits === undefined ? [] : [db.tables.visits === 'ok'
+      ? { tone: 'good', label: 'Visit counter table', detail: 'Whole numbers per day. Nothing about any one person.' }
+      : { tone: 'warn', label: 'Visit counter table', word: db.tables.visits === 'missing' ? 'Not created' : 'Problem', detail: 'Optional. Without it visits are not counted. The box below shows what to run.' }]),
   ]
   const email = [
     em.configured
@@ -76,10 +83,27 @@ export function SystemBody({ s }) {
       : { tone: 'warn', label: 'Automatic emails', word: 'Off', detail: 'Welcome, come-back and weekly emails are not switched on.' },
     { tone: 'good', label: 'Daily sending', word: typeof em.allowance === 'number' ? `${em.allowance} left` : 'Limit', detail: `Admin emails stop at ${em.dailyCap} a day. Google's own limit is lower for a free Gmail address (about 100 a day) than for Workspace (about 1,500).` },
   ]
+  const timed = s.cron.enabled && s.cron.secret
+  const hour = s.timed ? new Date(Date.UTC(2026, 5, 15, s.timed.digestHour, 0)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''
   const services = [
-    s.cron.enabled && s.cron.secret
+    timed
       ? { tone: 'good', label: 'Daily job', word: 'On', detail: 'The morning run that sends come-back and weekly emails is switched on.' }
       : { tone: 'warn', label: 'Daily job', word: s.cron.enabled ? 'No secret' : 'Off', detail: s.cron.enabled ? 'CRON_SECRET is not set.' : 'CRON_ENABLED is not "true", so the morning run does nothing.' },
+    ...(s.timed ? [
+      !timed
+        ? { tone: 'warn', label: 'Emails for later', word: 'Waiting', detail: 'They are kept, but nothing sends them until the daily job above is on (the same two settings switch it on).' }
+        : s.runtime === 'cloudflare'
+          ? { tone: 'good', label: 'Emails for later', word: 'On', detail: `Looked for every ${s.timed.tickMinutes} minutes, ${s.timed.batch} people at a time.` }
+          : { tone: 'warn', label: 'Emails for later', word: 'Not here', detail: 'Only the Cloudflare Worker checks every few minutes. On Vercel an email written for later is kept but not sent.' },
+      !timed || !em.configured || !s.access.admins || s.runtime !== 'cloudflare'
+        ? { tone: 'warn', label: 'Morning summary', word: 'Off', detail: !s.access.admins ? 'ADMIN_EMAILS is not set, so there is nobody to send it to.' : !em.configured ? 'Email is not set up.' : s.runtime !== 'cloudflare' ? 'Only the Cloudflare Worker sends it.' : 'The daily job above is off.' }
+        : { tone: 'good', label: 'Morning summary', word: 'On', detail: `Sent about ${hour} your time to ${s.access.admins} ${s.access.admins === 1 ? 'address' : 'addresses'} on the ADMIN_EMAILS list. Each can turn theirs off on the Email screen.` },
+    ] : []),
+    ...(s.visits ? [
+      !s.visits.enabled
+        ? { tone: 'warn', label: 'Visit counter', word: 'Off', detail: 'VISITS is set to "off", so nothing is counted.' }
+        : { tone: db.tables.visits === 'ok' ? 'good' : 'warn', label: 'Visit counter', word: db.tables.visits === 'ok' ? 'On' : 'Waiting', detail: db.tables.visits === 'ok' ? 'Counting visits without cookies or anything kept on the device. See the Visits screen.' : 'It needs its table first. The box below shows what to run.' },
+    ] : []),
     s.ai.key
       ? { tone: 'good', label: 'Writing and speaking feedback', detail: `On. Each person can ask for ${s.ai.dailyLimit} a day.` }
       : { tone: 'warn', label: 'Writing and speaking feedback', detail: 'GEMINI_API_KEY is not set, so students get no feedback on essays and speaking.' },
@@ -104,27 +128,12 @@ export function SystemBody({ s }) {
 
 /** The record of what admins did, or what to copy so there is one. */
 export function HistoryCard({ state, missing = false }) {
-  const [copied, setCopied] = useState(false)
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(ADMIN_SQL); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch { setCopied(false) }
-  }
   return (
     <section style={{ marginTop: 22 }}>
       <h3 style={{ fontSize: 12, fontWeight: 900, color: 'var(--textM)', textTransform: 'uppercase', letterSpacing: '.6px', margin: '0 0 8px' }}>What admins did</h3>
       <Loaded state={state} label="Loading the record">
         {d => (d.missing || missing)
-          ? (
-            <Card title="Turn on notes and history (one step, once)">
-              <ol style={{ margin: '4px 0 10px', paddingLeft: 20, fontSize: 13, fontWeight: 600, color: 'var(--text)', lineHeight: 1.7 }}>
-                <li>Press Copy.</li>
-                <li>Open your project in Supabase and choose SQL Editor.</li>
-                <li>Paste, then press Run. It is safe to run twice.</li>
-                <li>Come back and press Refresh.</li>
-              </ol>
-              <pre style={{ margin: 0, padding: 12, borderRadius: 12, background: 'var(--bg3)', color: 'var(--text)', fontSize: 12, lineHeight: 1.55, overflowX: 'auto', whiteSpace: 'pre', tabSize: 2 }}><code>{ADMIN_SQL}</code></pre>
-              <div style={{ marginTop: 10 }}><Btn small tone="blue" onClick={copy}><Copy size={14} aria-hidden="true" /> {copied ? 'Copied' : 'Copy'}</Btn></div>
-            </Card>
-          )
+          ? <SqlSetup title="Turn on notes and history, sending later and the visit counter (one step, once)" />
           : d.rows.length === 0
             ? <Empty title="Nothing yet">When you send an email or change an account, it is written here.</Empty>
             : (
@@ -132,8 +141,8 @@ export function HistoryCard({ state, missing = false }) {
                 {d.rows.map((r, i) => (
                   <div key={`${r.at}${i}`} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', padding: '8px 0', borderTop: i ? '1px solid var(--border)' : 'none' }}>
                     <span style={{ flex: '1 1 220px', fontSize: 13, fontWeight: 800, color: 'var(--text)', overflowWrap: 'anywhere' }}>
-                      {logWords(r.kind)}{r.kind === 'email' && r.detail?.subject ? `: ${r.detail.subject}` : ''}
-                      {r.target && r.kind !== 'delete' && <> <Link to={`/admin/users/${r.target}`} style={{ fontWeight: 700, color: 'var(--blueT)' }}>see person</Link></>}
+                      {logWords(r.kind)}{(r.kind === 'email' || r.kind === 'schedule') && r.detail?.subject ? `: ${r.detail.subject}` : ''}
+                      {r.target && r.kind !== 'delete' && r.kind !== 'schedule' && r.kind !== 'unschedule' && <> <Link to={`/admin/users/${r.target}`} style={{ fontWeight: 700, color: 'var(--blueT)' }}>see person</Link></>}
                     </span>
                     <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--textM)' }}>{r.admin}, <When at={r.at} /></span>
                   </div>

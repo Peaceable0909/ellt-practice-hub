@@ -319,7 +319,7 @@ test('every table the app and the server read is on the deletion list, or is sha
   for (const file of files) {
     const text = code(read(file))
     for (const m of text.matchAll(/\.from\(\s*['"]([a-z_]+)['"]\s*\)/g)) found.add(m[1])
-    for (const m of text.matchAll(/rest\/v1\/([a-z_]+)/g)) found.add(m[1])
+    for (const m of text.matchAll(/rest\/v1\/([a-z_]+)/g)) { if (m[1] !== 'rpc') found.add(m[1]) }   // 'rpc' is a call to a database function, not a table (the visit counter, which only ever adds to site_visits)
     for (const m of text.matchAll(/['"`]([a-z]+(?:_[a-z]+)+)\?(?:select|user_id|id|status|order|limit)=/g)) found.add(m[1])
     for (const m of text.matchAll(/\bTABLE\s*=\s*['"]([a-z_]+)['"]/g)) found.add(m[1])
   }

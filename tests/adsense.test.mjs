@@ -207,7 +207,7 @@ test('with ads off, the pages say Google ads are connected but switched off, and
   assert.ok(privacy.includes('connected to Google AdSense'))
   assert.ok(privacy.includes('no Google ad code is loaded or run on any page'))
   assert.ok(privacy.includes('no advertising or tracking code runs on this site'))
-  assert.ok(privacy.includes('We set no cookies of our own, we do not use advertising or tracking cookies, and we do not run analytics scripts.'))
+  assert.ok(privacy.includes('We set no cookies of our own, we do not use advertising or tracking cookies, and we do not run analytics scripts from other companies.'))
   assert.ok(!privacy.includes('Allow ads') && !privacy.includes('Cookie settings'), 'there is no choice to describe while ads are off')
 
   const cookiesHtml = await renderPage(PAGES.cookies, { route: '/cookies' })
@@ -243,7 +243,7 @@ test('with ads on, the privacy page describes the cookies, the choice and how to
   for (const phrase of [
     'Ads from Google', 'Google AdSense', 'Allow ads', 'No thanks', 'Cookie settings', 'ellt-consent', 'cookies and similar identifiers',
     'based on your earlier visits to this site and to other websites', 'We do not give Google your name, your email address, your results or your answers',
-    'We set no cookies of our own and we do not run analytics scripts', 'Google, if you allow ads',
+    'We set no cookies of our own and we do not run analytics scripts from other companies', 'Google, if you allow ads',
   ]) assert.ok(privacy.includes(phrase), `the privacy page should say "${phrase}" when ads are on`)
   for (const gone of ['no advertising or tracking code runs on this site', 'we do not use advertising or tracking cookies', 'there are no advertising trackers', 'we do not share it with advertisers', 'no Google ad code is loaded or run on any page']) {
     assert.ok(!privacy.includes(gone), `"${gone}" is not true once Google ads can run`)

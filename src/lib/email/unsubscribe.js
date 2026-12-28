@@ -9,7 +9,12 @@
 import { BRAND, FONT, cleanOrigin, esc } from './brand.js'
 
 export const TOKEN_LENGTH = 32          // characters of the base64url HMAC kept: 192 bits
-export const ACTIONS = ['off', 'on']
+export const ACTIONS = ['off', 'on']                         // progress emails (come-back notes, weekly summaries, news)
+export const DIGEST_ACTIONS = ['digestoff', 'digeston']      // the owner's morning summary (api/admin-jobs.js); a link for one is no good for the other
+export const ALL_ACTIONS = [...ACTIONS, ...DIGEST_ACTIONS]
+
+/** What a link is for: its own word goes into the signature, so a link for one thing can never switch another. */
+export const purposeOf = action => (DIGEST_ACTIONS.includes(action) ? 'digest' : 'unsub')
 
 export const validUserId = v => typeof v === 'string' && /^[0-9a-fA-F-]{36}$/.test(v)
 export const validToken = v => typeof v === 'string' && new RegExp(`^[A-Za-z0-9_-]{${TOKEN_LENGTH}}$`).test(v)
@@ -36,15 +41,15 @@ async function hmac(secret, message) {
   return bytesToBase64Url(new Uint8Array(await subtle.sign('HMAC', key, enc.encode(message))))
 }
 
-/** The token for one student. */
-export async function makeToken(secret, userId) {
-  return (await hmac(secret, `unsub:${String(userId).toLowerCase()}`)).slice(0, TOKEN_LENGTH)
+/** The token for one person and one purpose ('unsub' for progress emails, 'digest' for the owner's morning summary). */
+export async function makeToken(secret, userId, purpose = 'unsub') {
+  return (await hmac(secret, `${purpose}:${String(userId).toLowerCase()}`)).slice(0, TOKEN_LENGTH)
 }
 
-/** True only for the token made for exactly this student. Compares without stopping at the first different character. */
-export async function checkToken(secret, userId, token) {
+/** True only for the token made for exactly this person and purpose. Compares without stopping at the first different character. */
+export async function checkToken(secret, userId, token, purpose = 'unsub') {
   if (!secret || !validUserId(userId) || !validToken(token)) return false
-  const want = await makeToken(secret, userId)
+  const want = await makeToken(secret, userId, purpose)
   let diff = want.length ^ token.length
   for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ (token.charCodeAt(i) || 0)
   return diff === 0
@@ -54,8 +59,8 @@ export async function checkToken(secret, userId, token) {
 export async function unsubscribeUrl(env, origin, userId, action = 'off') {
   const secret = signingSecret(env)
   const base = cleanOrigin(origin)
-  if (!secret || !base || !validUserId(userId) || !ACTIONS.includes(action)) return ''
-  return `${base}/api/email?a=${action}&u=${encodeURIComponent(userId)}&t=${await makeToken(secret, userId)}`
+  if (!secret || !base || !validUserId(userId) || !ALL_ACTIONS.includes(action)) return ''
+  return `${base}/api/email?a=${action}&u=${encodeURIComponent(userId)}&t=${await makeToken(secret, userId, purposeOf(action))}`
 }
 
 // ── the pages ────────────────────────────────────────────────────────────────
@@ -92,8 +97,21 @@ const form = (action, userId, token, label, cls = '') =>
 const home = (origin, label = 'Go to ELLTPulse') => (cleanOrigin(origin) ? `<p><a href="${esc(cleanOrigin(origin))}/today">${esc(label)}</a></p>` : '')
 const planLink = origin => (cleanOrigin(origin) ? `<a href="${esc(cleanOrigin(origin))}/today/plan/edit">Edit my plan</a>` : 'Edit my plan')
 
+const adminLink = (origin, label) => (cleanOrigin(origin) ? `<p><a href="${esc(cleanOrigin(origin))}/admin/email">${esc(label)}</a></p>` : '')
+
 /** The page a link opens. It only asks; the button below it does the change. */
 export function confirmPage({ action, userId, token, origin = '' }) {
+  if (action === 'digestoff') {
+    return shell('Stop the morning summary', `<h1>Stop the morning summary?</h1>
+<p>ELLTPulse will stop sending you the short email about new people and who may need a nudge.</p>
+<p class="small">You can turn it back on at any time in the Email screen of the Admin area.</p>
+${form('digestoff', userId, token, 'Stop the morning summary')}${adminLink(origin, 'Keep it')}`)
+  }
+  if (action === 'digeston') {
+    return shell('Turn the morning summary on', `<h1>Turn the morning summary back on?</h1>
+<p>You will get one short email each morning about new people and who may need a nudge.</p>
+${form('digeston', userId, token, 'Turn on the morning summary')}${adminLink(origin, 'Not now')}`)
+  }
   if (action === 'on') {
     return shell('Turn progress emails on', `<h1>Turn progress emails back on?</h1>
 <p>You will receive a short note if you stop practising for a few days, a summary after a week in which you practised, and occasional news from the team.</p>
@@ -107,6 +125,16 @@ ${form('off', userId, token, 'Unsubscribe')}${home(origin, 'Keep my emails')}`)
 
 /** The page after the button. `action` is what was just done. The unsubscribe page offers an undo. */
 export function donePage({ action, userId, token, origin = '' }) {
+  if (action === 'digestoff') {
+    return shell('The morning summary is off', `<h1>The morning summary is off</h1>
+<p>You will not get it any more. Everything it shows is still in the Admin area.</p>
+${form('digeston', userId, token, 'Turn the morning summary back on', 'quiet')}${adminLink(origin, 'Open the Admin area')}`)
+  }
+  if (action === 'digeston') {
+    return shell('The morning summary is on', `<h1>The morning summary is back on</h1>
+<p>You will get one short email each morning.</p>
+${adminLink(origin, 'Open the Admin area')}`)
+  }
   if (action === 'on') {
     return shell('Progress emails are on', `<h1>Progress emails are back on</h1>
 <p>You will receive a short note if you stop practising for a few days, a summary after a week in which you practised, and occasional news from the team.</p>

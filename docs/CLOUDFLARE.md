@@ -50,6 +50,7 @@ The website only needs the two values above. The server code (the `/api/*` route
 | `SITE_URL` | Text | Your site's address (this one is a runtime variable; the build one above is separate). Emails link to it and load the logo from it. Optional: without it emails already use `https://elltpulse.com`, so set it only if the site is at another address |
 | `EMAIL_REPLY_TO` | Text | Optional: one address for all replies |
 | `CRON_SECRET` | Secret | Any long random string |
+| `VISITS` | Text | Optional: `off` stops the visit counter ([VISITS.md](VISITS.md)). Leave it out to count |
 | `MENTOR_EMAILS` | Text | Optional, comma separated |
 | `ADMIN_EMAILS` | Text | The email address you sign in with, so that you can open the owner's Admin area at `/admin` (comma separated for more than one person). Until it is set, mentors can only look. Type it in the dashboard yourself: it is not kept in this repository. See [ADMIN.md](ADMIN.md) |
 | `GEMINI_MODEL`, `FEEDBACK_DAILY_LIMIT` | Text | Optional |
@@ -61,7 +62,7 @@ The website only needs the two values above. The server code (the `/api/*` route
 | `ADS_ENABLED` | Text | The switch for the short ad before each new unit: `true` switches it on, anything else (or nothing) keeps it off. See [ADS.md](ADS.md) |
 | `AD_IMAGE_URL`, `AD_VIDEO_URL`, `AD_TITLE`, `AD_TEXT`, `AD_LINK_URL`, `AD_SPONSOR`, `AD_ALT`, `AD_SECONDS` | Text | Optional: your own ad. Without them students see a built-in ELLTPulse message. See [ADS.md](ADS.md) |
 
-Do **not** add `CRON_ENABLED` yet (see step 6). Deploy again after saving. Settings you add in the dashboard are kept on every later deploy.
+Do **not** add `CRON_ENABLED` yet (see step 6). It also switches on the Admin area's timed jobs (emails for later and the morning summary, [ADMIN.md](ADMIN.md)). Deploy again after saving. Settings you add in the dashboard are kept on every later deploy.
 
 ## 3. Try it on the test address
 
@@ -124,10 +125,12 @@ Open your domain and repeat the checks in step 3. Then look at **Worker → Obse
 
 ## 6. Hand the daily reminders over (important)
 
-Vercel runs the daily emails: the plan reminders at 06:00 UTC and the come-back notes and weekly summaries (see docs/EMAIL.md) in the 07:00 hour. The Worker has the same jobs, run one after the other from its single 06:00 UTC schedule, but they stay off until you switch them on, so connecting the Worker cannot send everyone two emails. To move them:
+Vercel runs the daily emails: the plan reminders at 06:00 UTC and the come-back notes and weekly summaries (see docs/EMAIL.md) in the 07:00 hour. The Worker has the same jobs, run one after the other when its timer reaches 06:00 UTC, but they stay off until you switch them on, so connecting the Worker cannot send everyone two emails. (The timer is `*/10 * * * *` in `wrangler.jsonc`: it wakes the Worker every ten minutes. At 06:00 UTC it runs the daily reminders and the come-back and weekly emails, at 05:00 UTC the owners' morning summary, and on the other ticks it only looks for **emails for later** that are due, which costs a fraction of a millisecond when there are none.) To move them:
 
 1. Turn the Vercel one off: Vercel → your project → **Settings → Cron Jobs → Disable**.
 2. In Cloudflare add the variable `CRON_ENABLED` = `true` and deploy.
+
+Vercel cannot run the Admin area's **emails for later** or **morning summary**: its free plan allows two daily timers, and both are used by the emails above. Those two jobs run on the Cloudflare Worker's timer only, and they share the switch `CRON_ENABLED` with the daily emails. So if you decide to keep the daily emails on Vercel (see "What the free plan allows" below) and leave `CRON_ENABLED` off here, emails for later and the morning summary do not run at all. The Admin **System** screen says which timed jobs are on.
 
 The morning job has no visitor, so its email links use `SITE_URL` when it is set and otherwise the real address, `https://elltpulse.com` (never the old Vercel address).
 
@@ -159,6 +162,8 @@ Waiting for another service, such as Gemini or Supabase, does not count as proce
 - **AI feedback and student screens** use almost no processing time and fit easily.
 - **The mentor student list** is the heaviest call. Roughly, 10 ms covers about 40 to 100 active students. If the mentor page starts failing with "Worker exceeded resource limits" (error 1102), switch on the $5 plan.
 - **The Admin screens** (`/admin`, see [ADMIN.md](ADMIN.md)) read every account too. In the same kind of test the Overview needed about 5 ms for 100 accounts, 8 ms for 250 and 15 ms for 500, and the People list a little more. **About 150 accounts is a safe size.** Past it a screen can say "The server ran out of time" (error 1102): switch on the $5 plan.
+- **The timer** (`*/10 * * * *`) is one of the **five timed triggers the free plan allows across the whole Cloudflare account**, shared with every other Worker you have. A timed run gets the same 10 ms of processing time as a call and up to 15 minutes of waiting. An idle tick (nothing due) measured about 0.2 ms. **Emails for later** send 25 people per tick (the same as one press of Send): measured 3 to 8 ms typically and up to about 17 ms in the worst run, whatever the size of the site, so about 150 people an hour. The **morning summary** reads the Overview's data once a day for each owner and shares the Overview's limit: about 3 ms for 50 accounts, 9 ms for 150, 16 ms for 400 and 32 ms for 1,000. On the $5 plan none of this is a limit.
+- **The visit counter** (`/api/visit`, see [VISITS.md](VISITS.md)) is one Worker call for every page a visitor opens. It uses well under 1 ms, but the calls add up against the **100,000 a day** the free plan allows for everything the Worker does. If the site comes close, set `VISITS` to `off` or move to the $5 plan (10 million a month).
 - **The Learning Library's pages** (`/library`, each article, and `/sitemap.xml`) are drawn by the Worker for each visit, so each one counts as a call and uses about 1 to 3 ms of processing time (measured, with a stand-in database; see [docs/LIBRARY.md](LIBRARY.md)). Ordinary pages and files do not touch the Worker.
 - **A batch of 25 emails** is sent to the email script in 3 groups, so it uses about 6 outgoing requests.
 - **The daily reminder job** is one run a day, and the free plan gives that whole run 10 ms of processing time, however many students it emails. Each student costs about a quarter of a millisecond (building their email and working out their streak and XP). In a test against a simulated database on an ordinary computer, 40 students took about 9 ms and 80 took about 18 ms. So **about 30 to 40 students is the most the free plan can email each morning**. Cloudflare's machines will differ a little, so treat that as an estimate. The 50 outgoing requests allow far more (about 150 students), so processing time is the limit to watch.
@@ -169,7 +174,7 @@ Waiting for another service, such as Gemini or Supabase, does not count as proce
 
 ## For developers
 
-- `worker/index.js` is the entry point and `worker/router.js` holds the routing and the daily job. Both are tested in `tests/worker.test.mjs`.
+- `worker/index.js` is the entry point and `worker/router.js` holds the routing and the timer's work (the ten-minute tick: the daily emails, the morning summary and the due emails for later). Both are tested in `tests/worker.test.mjs`.
 - `wrangler.jsonc` serves `dist/` as static files and sends `/api/*`, `/library`, `/library/*` and `/sitemap.xml` to the Worker first (`run_worker_first`). Any other address that is not a file also reaches the Worker, which answers the signed-in app's addresses with the app shell (`noindex`) and everything else with a real 404 (`worker/router.js`, `docs/SEO.md`).
 - Add every new `api/*.js` file to the route table in `worker/router.js`. A test fails if you forget.
 - To try it locally: `npm run build`, create a `.dev.vars` file (git-ignored) with the same names as step 2, then run `npx wrangler dev`.

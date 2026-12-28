@@ -43,6 +43,7 @@ export function OverviewBody({ o, state = null }) {
         <Kpi value={k.unconfirmed} label="Not confirmed" sub="never opened the confirmation email" tone={k.unconfirmed ? 'bad' : 'good'} to="/admin/users?filter=unconfirmed" />
         <Kpi value={k.blocked} label="Blocked" sub="cannot sign in" to="/admin/users?filter=blocked" />
         <Kpi value={k.emailOff} label="Emails off" sub="turned off progress emails and news" to="/admin/users?filter=emailoff" />
+        <Kpi value={k.examWeek} label="Exam this week" sub="a short good-luck note fits well" to="/admin/users?filter=exam7" />
       </div>
 
       <div style={{ ...TWO, marginTop: 20 }}>

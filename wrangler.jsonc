@@ -1,4 +1,4 @@
-// Cloudflare Worker settings: the website, the /api/* routes and the daily reminder job in one place.
+// Cloudflare Worker settings: the website, the /api/* routes and the timed email jobs in one place.
 // Step-by-step setup is in docs/CLOUDFLARE.md. Vercel ignores this file.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -19,8 +19,10 @@
     // The library's pages and the sitemap are drawn from the database for each visit (worker/library.js, docs/LIBRARY.md).
     "run_worker_first": ["/api/*", "/library", "/library/*", "/sitemap.xml"]
   },
-  // Daily reminder emails, 06:00 UTC. Does nothing until the CRON_ENABLED variable is "true".
-  "triggers": { "crons": ["0 6 * * *"] },
+  // One schedule, every ten minutes. Each tick does one small job (worker/router.js runScheduled): the daily reminder and come-back emails
+  // at 06:00 UTC, the owner's morning summary at 05:00 UTC, and otherwise the emails written ahead of time in the Admin area.
+  // Does nothing until the CRON_ENABLED variable is "true".
+  "triggers": { "crons": ["*/10 * * * *"] },
   // Variables and secrets live in the Cloudflare dashboard, never in this file. Keep them on every deploy.
   "keep_vars": true,
   "observability": { "enabled": true }

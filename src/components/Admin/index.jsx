@@ -9,6 +9,7 @@ import Users from './Users'
 import UserPage from './UserPage'
 import Activity from './Activity'
 import Email from './Email'
+import Visits from './Visits'
 import System from './System'
 
 const TABS = [
@@ -16,6 +17,7 @@ const TABS = [
   { to: '/admin/new', label: 'New people' },
   { to: '/admin/users', label: 'People' },
   { to: '/admin/activity', label: 'Activity' },
+  { to: '/admin/visits', label: 'Visits' },
   { to: '/admin/email', label: 'Email' },
   { to: '/admin/system', label: 'System' },
 ]
@@ -47,7 +49,7 @@ export default function Admin({ info }) {
           ? <Setup />
           : (
             <>
-              <nav aria-label="Admin sections" className="no-print" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6, marginBottom: 16 }}>
+              <nav aria-label="Admin sections" className="no-print" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingBottom: 4, marginBottom: 16 }}>
                 {TABS.map(t => (
                   <NavLink key={t.label} to={t.to} end={t.end}
                     style={({ isActive }) => ({ padding: '8px 12px', borderRadius: 12, flexShrink: 0, fontWeight: 900, fontSize: 13, textDecoration: 'none', fontFamily: 'Nunito, sans-serif',
@@ -63,6 +65,7 @@ export default function Admin({ info }) {
                 <Route path="users" element={<Users />} />
                 <Route path="users/:id" element={<UserPage />} />
                 <Route path="activity" element={<Activity />} />
+                <Route path="visits" element={<Visits />} />
                 <Route path="email" element={<Email />} />
                 <Route path="system" element={<System />} />
                 <Route path="*" element={<Navigate to="/admin" replace />} />

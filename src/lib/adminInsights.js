@@ -6,7 +6,7 @@
 //   - Practice is read for the last 30 days only (WINDOW_DAYS). So "never practised" is only certain for people who joined inside that
 //     window; for older accounts the screens say "no practice in 30 days".
 //   - People on the staff lists (mentors and admins) are left out of every learner number, so testing the site does not look like growth.
-import { SKILLS, dayKey, shiftDay, daysBetween, isLocalOnly } from './mentorInsights.js'
+import { SKILLS, dayKey, shiftDay, daysBetween, examInfo, isLocalOnly } from './mentorInsights.js'
 import { readUnlock } from './learn/access.js'
 import { validEmail } from './email/lifecycle.js'
 
@@ -73,7 +73,7 @@ function providerOf(u) {
   return p
 }
 
-/** What a person did in the window, from their result rows: { n, last (ms), days:Set }. Local-only rows (never saved to the account) are skipped. */
+/** What a person did in the window, from their result rows: { n, last (ms), days:Set, learn (Learn lessons), ai (writing and speaking tests) }. Local-only rows (never saved to the account) are skipped. */
 export function statsByUser(rows, tz = 0) {
   const by = new Map()
   for (const r of rows) {
@@ -81,8 +81,11 @@ export function statsByUser(rows, tz = 0) {
     const t = Date.parse(r.completed_at)
     if (!Number.isFinite(t)) continue
     let s = by.get(r.user_id)
-    if (!s) { s = { n: 0, last: 0, days: new Set() }; by.set(r.user_id, s) }
+    if (!s) { s = { n: 0, last: 0, days: new Set(), learn: 0, ai: 0 }; by.set(r.user_id, s) }
     s.n++
+    const kind = kindOf(r)
+    if (kind === 'learn') s.learn++
+    else if (kind === 'writing' || kind === 'speaking') s.ai++
     if (t > s.last) s.last = t
     const k = dayKey(t, tz)
     if (k) s.days.add(k)
@@ -92,9 +95,10 @@ export function statsByUser(rows, tz = 0) {
 
 /**
  * The light row the lists use. `u` is the account from the sign-in service, `stat` the person's entry from statsByUser (or null:
- * no practice in the window), `staff` a Set of lower-case addresses of mentors and admins.
+ * no practice in the window), `staff` a Set of lower-case addresses of mentors and admins, `hasPlan` whether they have a study plan
+ * (true or false, or null when the plans could not be read, so nobody is called "without a plan" by mistake).
  */
-export function accountRow(u, { now, tz = 0, staff = new Set(), stat = null }) {
+export function accountRow(u, { now, tz = 0, staff = new Set(), stat = null, hasPlan = null }) {
   const um = isObj(u.user_metadata) ? u.user_metadata : {}
   const am = isObj(u.app_metadata) ? u.app_metadata : {}
   const email = String(u.email || '')
@@ -102,6 +106,7 @@ export function accountRow(u, { now, tz = 0, staff = new Set(), stat = null }) {
   const joinDay = u.created_at ? dayKey(u.created_at, tz) : null
   const unlock = readUnlock(am.unlocks?.learn)
   const lastMs = stat?.last || 0
+  const exam = examInfo(um.exam, now, tz)
   return {
     id: u.id,
     name: clip(um.full_name || um.name, 60) || email.split('@')[0] || 'Unknown',
@@ -121,6 +126,11 @@ export function accountRow(u, { now, tz = 0, staff = new Set(), stat = null }) {
     emailOff: !!am.email_off,
     welcomed: !!am.welcomed,
     staff: staff.has(email.toLowerCase()),
+    examDate: exam ? exam.date : null,
+    examDays: exam ? exam.daysLeft : null,          // days to go (0 = today, negative = it has passed)
+    hasPlan: hasPlan === null ? null : !!hasPlan,
+    learnLessons: stat?.learn || 0,                 // Learn lessons done in the window
+    aiTries: stat?.ai || 0,                         // writing and speaking tests done in the window
   }
 }
 
@@ -129,31 +139,62 @@ export const mailable = row => !!row.confirmed && !row.blocked && !row.emailOff 
 
 // ── filters, audiences ───────────────────────────────────────────────────────
 
-/** Groups of people. `test(row)` decides who is in; staff are in none of them except "everyone" and "staff". */
+/** How the groups are laid out: the People screen shows one row of buttons for each, the Email screen one heading in its list. */
+export const GROUP_SETS = [
+  { key: 'people', label: 'People' },
+  { key: 'practice', label: 'Practice' },
+  { key: 'exam', label: 'Exam date' },
+  { key: 'plan', label: 'Study plan and course' },
+  { key: 'account', label: 'Account' },
+]
+
+/**
+ * Groups of people. `test(row)` decides who is in; staff are in none of them except "everyone" and "staff".
+ * The exam groups use the date a student typed into the app, the plan groups use whether they made a study plan, and the practice
+ * groups look at the last WINDOW_DAYS days only.
+ */
 export const GROUPS = [
-  { key: 'all', label: 'Everyone', test: () => true },
-  { key: 'new7', label: 'Joined this week', test: r => !r.staff && r.joinedDays != null && r.joinedDays < 7 },
-  { key: 'new30', label: 'Joined this month', test: r => !r.staff && r.joinedDays != null && r.joinedDays < WINDOW_DAYS },
-  { key: 'active7', label: 'Practised this week', test: r => !r.staff && r.daysSinceActive != null && r.daysSinceActive < 7 },
-  { key: 'notstarted', label: 'Not started yet', test: r => !r.staff && r.confirmed && !r.practised && r.joinedDays != null && r.joinedDays >= 1 && r.joinedDays < WINDOW_DAYS },
-  { key: 'quiet', label: 'Quiet (7+ days)', test: r => !r.staff && r.confirmed && (r.practised ? r.daysSinceActive >= 7 : r.joinedDays != null && r.joinedDays >= WINDOW_DAYS) },
-  { key: 'unconfirmed', label: 'Not confirmed', test: r => !r.staff && !r.confirmed },
-  { key: 'course', label: 'Full course', test: r => !r.staff && !!r.course },
-  { key: 'emailoff', label: 'Emails off', test: r => !r.staff && !!r.emailOff },
-  { key: 'blocked', label: 'Blocked', test: r => r.blocked },
-  { key: 'staff', label: 'Staff', test: r => r.staff },
+  { key: 'all', set: 'people', label: 'Everyone', test: () => true },
+  { key: 'new7', set: 'people', label: 'Joined this week', test: r => !r.staff && r.joinedDays != null && r.joinedDays < 7 },
+  { key: 'new30', set: 'people', label: 'Joined this month', test: r => !r.staff && r.joinedDays != null && r.joinedDays < WINDOW_DAYS },
+  { key: 'notstarted', set: 'people', label: 'Not started yet', test: r => !r.staff && r.confirmed && !r.practised && r.joinedDays != null && r.joinedDays >= 1 && r.joinedDays < WINDOW_DAYS },
+  { key: 'active7', set: 'practice', label: 'Practised this week', test: r => !r.staff && r.daysSinceActive != null && r.daysSinceActive < 7 },
+  { key: 'quiet', set: 'practice', label: 'Quiet (7+ days)', test: r => !r.staff && r.confirmed && (r.practised ? r.daysSinceActive >= 7 : r.joinedDays != null && r.joinedDays >= WINDOW_DAYS) },
+  { key: 'regulars', set: 'practice', label: 'Practising most days', test: r => !r.staff && r.activeDays >= 5 },
+  { key: 'learn', set: 'practice', label: 'Doing Learn lessons', test: r => !r.staff && r.learnLessons > 0 },
+  { key: 'ai', set: 'practice', label: 'Writing or speaking', test: r => !r.staff && r.aiTries > 0 },
+  { key: 'exam7', set: 'exam', label: 'Exam in 7 days', test: r => !r.staff && r.examDays != null && r.examDays >= 0 && r.examDays <= 7 },
+  { key: 'exam30', set: 'exam', label: 'Exam in 30 days', test: r => !r.staff && r.examDays != null && r.examDays >= 0 && r.examDays <= 30 },
+  { key: 'examdone', set: 'exam', label: 'Exam just passed', test: r => !r.staff && r.examDays != null && r.examDays < 0 && r.examDays >= -30 },
+  { key: 'noexam', set: 'exam', label: 'No exam date', test: r => !r.staff && r.confirmed && r.examDays == null },
+  { key: 'hasplan', set: 'plan', label: 'Have a study plan', test: r => !r.staff && r.hasPlan === true },
+  { key: 'noplan', set: 'plan', label: 'No study plan', test: r => !r.staff && r.confirmed && r.hasPlan === false },
+  { key: 'course', set: 'plan', label: 'Full course', test: r => !r.staff && !!r.course },
+  { key: 'unconfirmed', set: 'account', label: 'Not confirmed', test: r => !r.staff && !r.confirmed },
+  { key: 'emailoff', set: 'account', label: 'Emails off', test: r => !r.staff && !!r.emailOff },
+  { key: 'blocked', set: 'account', label: 'Blocked', test: r => r.blocked },
+  { key: 'staff', set: 'account', label: 'Staff', test: r => r.staff },
 ]
 const GROUP_BY_KEY = new Map(GROUPS.map(g => [g.key, g]))
 export const isGroup = key => GROUP_BY_KEY.has(key)
 
 /** The groups that make sense to email (people who cannot be reached are never in them, and the server checks again at send time). */
 export const AUDIENCES = [
-  { key: 'all', label: 'Everyone', hint: 'Every confirmed account that has not unsubscribed, staff accounts included.' },
-  { key: 'new7', label: 'Joined this week', hint: 'A welcome, or a first nudge to start practising.' },
-  { key: 'notstarted', label: 'Joined but not started', hint: 'Signed up in the last 30 days and have not done any practice.' },
-  { key: 'active7', label: 'Practised this week', hint: 'Your most active people. Good for news and thanks.' },
-  { key: 'quiet', label: 'Quiet for 7 days or more', hint: 'Practised before, but not in the last week.' },
-  { key: 'course', label: 'Have the full course', hint: 'People who paid for it or were given it.' },
+  { key: 'all', set: 'people', label: 'Everyone', hint: 'Every confirmed account that has not unsubscribed, staff accounts included.' },
+  { key: 'new7', set: 'people', label: 'Joined this week', hint: 'A welcome, or a first nudge to start practising.' },
+  { key: 'notstarted', set: 'people', label: 'Joined but not started', hint: 'Signed up in the last 30 days and have not done any practice.' },
+  { key: 'active7', set: 'practice', label: 'Practised this week', hint: 'Your most active people. Good for news and thanks.' },
+  { key: 'quiet', set: 'practice', label: 'Quiet for 7 days or more', hint: 'Practised before, but not in the last week.' },
+  { key: 'regulars', set: 'practice', label: 'Practising most days', hint: 'Practised on 5 or more different days in the last 30. A good moment to thank them or ask for their opinion.' },
+  { key: 'learn', set: 'practice', label: 'Doing Learn lessons', hint: 'Finished at least one Learn lesson in the last 30 days. Good for news about new units.' },
+  { key: 'ai', set: 'practice', label: 'Writing or speaking', hint: 'Used writing or speaking feedback in the last 30 days.' },
+  { key: 'exam7', set: 'exam', label: 'Exam in the next 7 days', hint: 'They typed an exam date that is this week. A short good-luck note and a last-days checklist fit well.' },
+  { key: 'exam30', set: 'exam', label: 'Exam in the next 30 days', hint: 'They typed an exam date within the month, including the people whose exam is this week.' },
+  { key: 'examdone', set: 'exam', label: 'Exam in the last 30 days', hint: 'Their exam date has just passed. Ask how it went.' },
+  { key: 'noexam', set: 'exam', label: 'No exam date yet', hint: 'Confirmed, but never told the app when their exam is. A nudge to add it.' },
+  { key: 'hasplan', set: 'plan', label: 'Have a study plan', hint: 'They made a plan in the app.' },
+  { key: 'noplan', set: 'plan', label: 'No study plan yet', hint: 'Confirmed, but never made a plan. A nudge with the plan page as the button.' },
+  { key: 'course', set: 'plan', label: 'Have the full course', hint: 'People who paid for it or were given it.' },
 ]
 export const isAudience = key => AUDIENCES.some(a => a.key === key)
 
@@ -201,11 +242,12 @@ export function listUsers(rows, { q = '', filter = 'all', sort = 'joined', page 
  *   staff      Set of lower-case addresses of mentors and admins
  */
 export function buildOverview({ users, rows, schedules = [], now, tz = 0, staff = new Set(), days = WINDOW_DAYS }) {
+  const planIds = Array.isArray(schedules) ? new Set(schedules.map(s => s.user_id)) : null   // null: the plans could not be read
   const today = dayKey(now, tz)
   const slots = Array.from({ length: days }, (_, i) => ({ day: shiftDay(today, i - (days - 1)), signups: 0, active: new Set(), attempts: 0 }))
   const slotOf = new Map(slots.map(s => [s.day, s]))
   const stats = statsByUser(rows, tz)
-  const people = users.map(u => accountRow(u, { now, tz, staff, stat: stats.get(u.id) || null }))
+  const people = users.map(u => accountRow(u, { now, tz, staff, stat: stats.get(u.id) || null, hasPlan: planIds ? planIds.has(u.id) : null }))
   const learners = people.filter(p => !p.staff)
   const learnerIds = new Set(learners.map(p => p.id))
 
@@ -222,6 +264,7 @@ export function buildOverview({ users, rows, schedules = [], now, tz = 0, staff 
     ai: { week: 0, month: 0 },
     notStarted: learners.filter(GROUP_BY_KEY.get('notstarted').test).length,
     quiet: learners.filter(GROUP_BY_KEY.get('quiet').test).length,
+    examWeek: learners.filter(GROUP_BY_KEY.get('exam7').test).length,
     activation: null,
     course: { paid: learners.filter(p => p.course === 'paid').length, gift: learners.filter(p => p.course === 'gift').length },
     emailOff: learners.filter(p => p.emailOff).length,
@@ -264,11 +307,17 @@ export function buildOverview({ users, rows, schedules = [], now, tz = 0, staff 
   }
   kpi.active = { today: activeWho[0].size, week: activeWho[1].size, month: activeWho[2].size }
 
-  for (const s of schedules) {
+  for (const s of schedules || []) {
     if (!learnerIds.has(s.user_id)) continue
     kpi.withPlan++
     if (s.email_reminders !== false) kpi.remindersOn++
   }
+
+  // Who the morning summary names: people who joined today or yesterday, and the exams in the next week.
+  const recent = learners.filter(p => p.joinedDays != null && p.joinedDays <= 1).sort(SORTS.joined).slice(0, 30)
+    .map(p => ({ id: p.id, name: p.name, joinedAt: p.joinedAt, confirmed: p.confirmed, practised: p.practised }))
+  const examSoon = learners.filter(GROUP_BY_KEY.get('exam7').test).sort((a, b) => a.examDays - b.examDays).slice(0, 10)
+    .map(p => ({ id: p.id, name: p.name, days: p.examDays }))
 
   const names = new Map(people.map(p => [p.id, p]))
   const newest = [...learners].sort(SORTS.joined).slice(0, 8)
@@ -285,6 +334,30 @@ export function buildOverview({ users, rows, schedules = [], now, tz = 0, staff 
     kinds: KIND_ORDER.filter(k => kinds[k].attempts > 0).map(k => ({ kind: k, label: KIND_LABEL[k], attempts: kinds[k].attempts, users: kinds[k].users.size })),
     newest,
     latest,
+    recent,
+    examSoon,
+  }
+}
+
+/**
+ * The facts for the owner's morning summary email, taken from the overview (buildOverview) so the email and the Overview screen can
+ * never disagree. "Yesterday" is the day before the last day of the overview's series, in the time zone the overview was built for
+ * (the morning job always builds it for UTC, and the email says so).
+ */
+export function digestData(o) {
+  const series = Array.isArray(o?.series) ? o.series : []
+  const y = series.length >= 2 ? series[series.length - 2] : { day: '', signups: 0, active: 0, attempts: 0 }
+  const k = o?.kpi || { new: {}, active: {}, attempts: {} }
+  const n = v => Math.max(0, Math.floor(Number(v) || 0))
+  return {
+    day: series.length ? series[series.length - 1].day : '',
+    yesterday: { day: y.day, signups: n(y.signups), active: n(y.active), attempts: n(y.attempts) },
+    week: { signups: n(k.new.week), active: n(k.active.week), attempts: n(k.attempts.week) },
+    learners: n(k.learners),
+    activeMonth: n(k.active.month),
+    recent: Array.isArray(o?.recent) ? o.recent : [],
+    examSoon: Array.isArray(o?.examSoon) ? o.examSoon : [],
+    look: { notStarted: n(k.notStarted), quiet: n(k.quiet), unconfirmed: n(k.unconfirmed), examWeek: n(k.examWeek), emailOff: n(k.emailOff) },
   }
 }
 
@@ -354,7 +427,8 @@ export function usersCsv(rows) {
     if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`           // a spreadsheet must never run a name as a formula
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
-  const head = ['Name', 'Email', 'Joined', 'Last signed in', 'Last practised', 'Practice in 30 days', 'Confirmed', 'Blocked', 'Full course', 'Emails off', 'Staff', 'Signed up with']
-  const lines = rows.map(r => [r.name, r.email, r.joinedAt, r.lastSignInAt, r.lastActiveAt, r.attempts, r.confirmed ? 'yes' : 'no', r.blocked ? 'yes' : 'no', r.course || '', r.emailOff ? 'yes' : 'no', r.staff ? 'yes' : 'no', r.provider].map(cell).join(','))
+  const yesNo = v => (v == null ? '' : v ? 'yes' : 'no')
+  const head = ['Name', 'Email', 'Joined', 'Last signed in', 'Last practised', 'Practice in 30 days', 'Confirmed', 'Blocked', 'Full course', 'Emails off', 'Staff', 'Signed up with', 'Exam date', 'Study plan', 'Learn lessons in 30 days']
+  const lines = rows.map(r => [r.name, r.email, r.joinedAt, r.lastSignInAt, r.lastActiveAt, r.attempts, r.confirmed ? 'yes' : 'no', r.blocked ? 'yes' : 'no', r.course || '', r.emailOff ? 'yes' : 'no', r.staff ? 'yes' : 'no', r.provider, r.examDate || '', yesNo(r.hasPlan), r.learnLessons ?? 0].map(cell).join(','))
   return [head.join(','), ...lines].join('\n')
 }

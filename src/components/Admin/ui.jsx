@@ -1,9 +1,10 @@
 // Small building blocks for the Admin screens, on top of the ones the mentor screens already use (same look, same colours, light and dark).
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Minus, RefreshCw, X } from 'lucide-react'
+import { Check, Copy, Minus, RefreshCw, X } from 'lucide-react'
 import { Avatar, Banner, Btn, Chip, Spinner, quietCard, sectionLabel } from '../Mentor/ui'
 import { failureText } from '../../lib/adminApi'
+import { ADMIN_SQL } from '../../lib/adminSql'
 import { timeAgo } from '../../lib/adminInsights'
 
 export * from '../Mentor/ui'
@@ -159,6 +160,27 @@ export function Field({ label, hint, htmlFor, children }) {
   )
 }
 
+/** The one-time database setup: the steps, the text to copy, and a Copy button. It is safe to run twice, so it also adds what a later version needs. */
+export function SqlSetup({ title, intro }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(ADMIN_SQL); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch { setCopied(false) }
+  }
+  return (
+    <Card title={title}>
+      {intro && <p style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--textM)', lineHeight: 1.55, margin: '2px 0 6px' }}>{intro}</p>}
+      <ol style={{ margin: '4px 0 10px', paddingLeft: 20, fontSize: 13, fontWeight: 600, color: 'var(--text)', lineHeight: 1.7 }}>
+        <li>Press Copy.</li>
+        <li>Open your project in Supabase and choose SQL Editor.</li>
+        <li>Paste, then press Run. It is safe to run twice.</li>
+        <li>Come back and press Refresh.</li>
+      </ol>
+      <pre style={{ margin: 0, padding: 12, borderRadius: 12, background: 'var(--bg3)', color: 'var(--text)', fontSize: 12, lineHeight: 1.55, overflowX: 'auto', whiteSpace: 'pre', tabSize: 2, maxHeight: 320 }}><code>{ADMIN_SQL}</code></pre>
+      <div style={{ marginTop: 10 }}><Btn small tone="blue" onClick={copy}><Copy size={14} aria-hidden="true" /> {copied ? 'Copied' : 'Copy'}</Btn></div>
+    </Card>
+  )
+}
+
 const STATUS = {
   good: { Icon: Check, color: 'var(--greenT)', bg: 'var(--greenBg)', line: 'var(--green)', word: 'OK' },
   warn: { Icon: Minus, color: 'var(--amberT)', bg: 'var(--amberBg)', line: 'var(--amber)', word: 'Not set' },
@@ -216,6 +238,7 @@ export function PersonRow({ p, children }) {
 export const LOG_WORDS = {
   block: 'Blocked an account', unblock: 'Unblocked an account', confirm: 'Confirmed an email address by hand', gift: 'Gave the full course',
   revoke: 'Took back a gifted course', note: 'Added a private note', delete: 'Deleted an account', email: 'Sent an email',
+  schedule: 'Wrote an email to send later', unschedule: 'Cancelled an email that was waiting',
 }
 export const logWords = kind => LOG_WORDS[kind] || 'Did something'
 

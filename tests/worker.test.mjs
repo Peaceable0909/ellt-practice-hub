@@ -2,7 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
-import { handle, runScheduled } from '../worker/router.js'
+import { MORNING_HOUR, handle, runScheduled } from '../worker/router.js'
+import { SCHEDULE } from '../src/lib/adminSchedule.js'
 import { APP_PATHS } from '../src/lib/seo.js'
 import worker from '../worker/index.js'
 
@@ -171,6 +172,18 @@ test('the Worker exports a fetch and a scheduled handler, and scheduled waits fo
   await waits[0]
 })
 
+test('the Worker hands the schedule event to the job, so the job knows which tick it is', async () => {
+  const calls = []
+  const waits = []
+  const vars = { CRON_SECRET: 'cron-secret', VITE_SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service-key-for-the-test-0123' }
+  await withEnv(vars, async url => { calls.push(String(url)); return new Response('boom', { status: 404 }) }, async () => {
+    worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 28, 12, 30) }, { CRON_ENABLED: 'true', CRON_SECRET: 'cron-secret' }, { waitUntil: p => waits.push(p) })
+    await waits[0]
+  })
+  assert.ok(calls.some(u => u.includes('/rest/v1/admin_scheduled?')), 'a midday tick looks for emails written ahead of time')
+  assert.ok(!calls.some(u => u.includes('email_reminders')), 'and does not send the daily reminders')
+})
+
 // ── the daily reminder job ───────────────────────────────────────────────────
 
 test('the daily job does nothing, and calls nothing, until CRON_ENABLED is "true"', async () => {
@@ -229,6 +242,66 @@ test('a missing or wrong secret stops the daily job before anything is sent', as
   assert.equal(missing.status, 500)
 })
 
+// ── the ten-minute schedule: which tick does what ────────────────────────────
+
+const at = (h, m = 0) => ({ scheduledTime: Date.UTC(2026, 11, 28, h, m) })
+const jobVars = { CRON_SECRET: 'cron-secret', VITE_SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service-key-for-the-test-0123', APPS_SCRIPT_URL: 'https://script.test/exec', APPS_SCRIPT_SECRET: 'gas' }
+const on = { CRON_ENABLED: 'true', CRON_SECRET: 'cron-secret' }
+
+test('only the 06:00 tick sends the daily emails; a call with no tick (a test, a manual run) means the daily emails', async () => {
+  const calls = []
+  const fetchImpl = async url => { calls.push(String(url)); return new Response('[]', { headers: { 'Content-Type': 'application/json' } }) }
+  const six = await withEnv(jobVars, fetchImpl, () => runScheduled(on, quiet(), at(MORNING_HOUR, 0)))
+  assert.equal(six.job, undefined)
+  assert.ok(six.lifecycle, 'reminders and come-back notes both ran')
+  assert.ok(calls.some(u => u.includes('email_reminders=eq.true')))
+  calls.length = 0
+  const none = await withEnv(jobVars, fetchImpl, () => runScheduled(on, quiet()))
+  assert.ok(none.lifecycle, 'no event: the daily emails')
+  const sixTen = await withEnv(jobVars, async url => { calls.push(String(url)); return new Response('boom', { status: 404 }) }, () => runScheduled(on, quiet(), at(MORNING_HOUR, 10)))
+  assert.equal(sixTen.job, 'send', '06:10 is an ordinary tick')
+  assert.equal(sixTen.lifecycle, undefined)
+})
+
+test('the 05:00 tick sends the morning summary and nothing else', async () => {
+  const calls = []
+  const out = quiet()
+  const res = await withEnv({ ...jobVars, ADMIN_EMAILS: undefined }, async url => { calls.push(String(url)); return new Response('[]') }, () => runScheduled(on, out, at(SCHEDULE.digestHour, 0)))
+  assert.equal(res.job, 'digest')
+  assert.equal(res.status, 200)
+  assert.deepEqual(JSON.parse(res.body), { sent: 0, reason: 'ADMIN_EMAILS is not set' })
+  assert.deepEqual(calls, [], 'nothing was read: nobody could receive it')
+  assert.match(out.lines.join('\n'), /Morning summary: 200/)
+})
+
+test('every other tick looks for an email whose time has come, quietly, and does nothing when the table is not there', async () => {
+  for (const [h, m] of [[0, 0], [5, 10], [7, 0], [12, 30], [23, 50]]) {
+    const calls = []
+    const res = await withEnv(jobVars, async url => { calls.push(String(url)); return new Response('not found', { status: 404 }) }, () => runScheduled(on, quiet(), at(h, m)))
+    assert.equal(res.job, 'send', `${h}:${m}`)
+    assert.equal(res.status, 200)
+    assert.match(JSON.parse(res.body).reason, /admin_scheduled table has not been created/)
+    assert.equal(calls.length, 1, 'one small question to the database, nothing else')
+  }
+})
+
+test('while CRON_ENABLED is off, every tick does nothing, and only the daily one says so (no log line every ten minutes)', async () => {
+  for (const [h, m] of [[3, 20], [5, 0], [12, 30]]) {
+    const out = quiet()
+    assert.equal(await withEnv({}, null, () => runScheduled({ CRON_ENABLED: 'false', CRON_SECRET: 's' }, out, at(h, m))), null)
+    assert.deepEqual(out.lines, [], `${h}:${m}`)
+  }
+  const daily = quiet()
+  assert.equal(await withEnv({}, null, () => runScheduled({ CRON_ENABLED: 'false', CRON_SECRET: 's' }, daily, at(MORNING_HOUR, 0))), null)
+  assert.match(daily.lines[0], /off/i)
+})
+
+test('a failing timed job answers with an error and never throws', async () => {
+  const res = await withEnv(jobVars, async () => { throw new Error('network down') }, () => runScheduled(on, quiet(), at(12, 30)))
+  assert.equal(res.job, 'send')
+  assert.equal(res.status, 500)
+})
+
 // ── guards against drifting out of step with Vercel and the dashboard ────────
 
 test('every file in api/ has a route in the Worker (so Cloudflare does not 404 it)', async () => {
@@ -256,10 +329,14 @@ test('wrangler.jsonc keeps the settings the Worker depends on', () => {
   assert.match(cfg.triggers.crons[0], /^\S+ \S+ \S+ \S+ \S+$/)
 })
 
-test('the daily schedule in wrangler.jsonc matches the reminder schedule in vercel.json', () => {
+test('the Worker has one schedule, every ten minutes, and the daily emails still go at the hour Vercel sends the reminders', () => {
   const cfg = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''))
   const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
-  assert.deepEqual(cfg.triggers.crons, vercel.crons.filter(c => c.path === '/api/send-reminder').map(c => c.schedule), 'one schedule on Cloudflare: it runs both daily jobs, one after the other')
+  assert.deepEqual(cfg.triggers.crons, [`*/${SCHEDULE.tickMinutes} * * * *`], 'one schedule on Cloudflare (the free plan allows a handful): each tick does one small job')
+  assert.equal(SCHEDULE.tickMinutes, 10)
+  const reminder = vercel.crons.find(c => c.path === '/api/send-reminder').schedule.split(' ')
+  assert.deepEqual([reminder[0], Number(reminder[1])], ['0', MORNING_HOUR], 'the daily emails go at the same time on both hosts')
+  assert.ok(SCHEDULE.digestHour < MORNING_HOUR, 'the morning summary comes before the daily emails, and the two never share a tick')
 })
 
 test('Vercel runs the come-back job in a later hour than the reminders, so the reminders get the day\'s email allowance first', () => {

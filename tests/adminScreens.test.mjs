@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { renderPage, visibleText } from './helpers/render.mjs'
+import { loadModule, renderPage, visibleText } from './helpers/render.mjs'
 import { ADMIN_SQL } from '../src/lib/adminSql.js'
 import { accountRow, buildOverview, campaignId, statsByUser, usersCsv } from '../src/lib/adminInsights.js'
 
@@ -63,6 +63,23 @@ test('the overview shows the numbers, the newest people and the latest practice,
   assert.match(html, /aria-label="New people each day, last 30 days, oldest first: /)
   assert.match(html, /href="\/admin\/users\/00000000-0000-4000-8000-000000000002"/, 'a person links to their page')
   assert.match(html, /href="\/admin\/users\?filter=notstarted"/)
+  assert.ok(t.includes('Exam this week'))
+  assert.match(html, /href="\/admin\/users\?filter=exam7"/, 'the exam tile opens the matching list')
+})
+
+test('the People screen offers every group in one list under headings, and opens on the one in the address', async () => {
+  const html = await page('src/components/Admin/Users.jsx', { route: '/admin/users?filter=exam7' })
+  for (const label of ['People', 'Practice', 'Exam date', 'Study plan and course', 'Account']) assert.match(html, new RegExp(`<optgroup label="${label}">`), label)
+  assert.match(html, /<option value="exam7" selected="">Exam in 7 days<\/option>/)
+  for (const key of ['all', 'new7', 'regulars', 'learn', 'ai', 'exam30', 'examdone', 'noexam', 'hasplan', 'noplan', 'course', 'blocked', 'staff']) assert.match(html, new RegExp(`<option value="${key}"`), key)
+  assert.match(html, /href="\/admin\/email\?audience=exam7"|Download list/, 'the screen is drawn')
+})
+
+test('the New people screen only offers its own four groups', async () => {
+  const html = await page('src/components/Admin/Users.jsx', { route: '/admin/new', props: { preset: 'new30', title: 'New people' } })
+  const group = html.slice(html.indexOf('aria-label="Group"'), html.indexOf('</select>', html.indexOf('aria-label="Group"')))
+  assert.equal((group.match(/<option value=/g) || []).length, 4, 'new this week, this month, not started, not confirmed')
+  assert.ok(!group.includes('value="exam7"') && !group.includes('value="all"'))
 })
 
 test('a name that contains markup is shown as text, never as markup', async () => {
@@ -192,8 +209,9 @@ test('the SQL on screen is the SQL in docs/sql/admin.sql', () => {
 // ── email ────────────────────────────────────────────────────────────────────
 
 const AUDIENCES = [
-  { key: 'all', label: 'Everyone', hint: 'Every confirmed person.', total: 9, count: 6 },
-  { key: 'new7', label: 'Joined this week', hint: 'Welcome them.', total: 4, count: 2 },
+  { key: 'all', set: 'people', label: 'Everyone', hint: 'Every confirmed person.', total: 9, count: 6 },
+  { key: 'new7', set: 'people', label: 'Joined this week', hint: 'Welcome them.', total: 4, count: 2 },
+  { key: 'exam7', set: 'exam', label: 'Exam in the next 7 days', hint: 'A good-luck note fits.', total: 1, count: 1 },
 ]
 const mail = (over = {}) => ({ configured: true, allowance: 80, usedToday: 0, dailyCap: 500, batch: 25, replyTo: true, linkSecret: true, ...over })
 
@@ -202,6 +220,8 @@ test('the email screen offers groups with how many can be reached, a preview, an
   const t = shown(html)
   assert.ok(t.includes('Everyone: 6 people'))
   assert.ok(t.includes('Joined this week: 2 people'))
+  assert.match(html, /<optgroup label="People">/, 'the groups are listed under headings')
+  assert.match(html, /<optgroup label="Exam date"><option value="exam7">Exam in the next 7 days: 1 person<\/option><\/optgroup>/)
   assert.match(html, /<option value="new7" selected="">/, 'a group chosen from the People screen is already selected')
   assert.ok(t.includes('Send me a test'))
   assert.ok(t.includes('Write a subject and a message first.'))
@@ -258,4 +278,140 @@ test('/admin opens the Admin area, the account menu links to it only for admins,
   const nav = readFileSync(new URL('../src/components/Nav.jsx', import.meta.url), 'utf8')
   assert.match(nav, /{isAdmin && \(/)
   assert.match(nav, /<Link to="\/admin"/)
+})
+
+// ── sending later, and the morning summary ───────────────────────────────────
+
+const QUEUE = { ready: true, missing: false, jobs: true }
+/** The first <input …> tag that contains every given piece of text (attribute order is React's business, not the test's). */
+const inputTag = (html, ...parts) => (html.match(/<input [^>]*>/g) || []).find(tag => parts.every(p => tag.includes(p))) || null
+const later = (over = {}) => page('tests/helpers/AdminHarness.jsx', { named: 'ComposeAs', route: '/admin/email?when=later&audience=all', props: { level: 'owner', mail: mail(), audiences: AUDIENCES, queue: QUEUE, ...over } })
+
+test('an email goes out right now unless a time is chosen, and "At a set time" shows a date and time field in the person\'s own time', async () => {
+  const now = await page('tests/helpers/AdminHarness.jsx', { named: 'ComposeAs', props: { level: 'owner', mail: mail(), audiences: AUDIENCES, queue: QUEUE } })
+  assert.ok(shown(now).includes('When should it go out?'))
+  assert.ok(shown(now).includes('Right now') && shown(now).includes('At a set time'))
+  assert.ok(inputTag(now, 'name="email-when"', 'value="now"', 'checked=""'), '"Right now" is the one chosen')
+  assert.ok(!inputTag(now, 'name="email-when"', 'value="later"', 'checked=""'))
+  assert.ok(!now.includes('datetime-local'))
+  const html = await later()
+  assert.ok(inputTag(html, 'name="email-when"', 'value="later"', 'checked=""'), '"At a set time" is the one chosen')
+  const field = inputTag(html, 'id="email-at"', 'type="datetime-local"')
+  assert.ok(field, 'the date and time field is there')
+  assert.match(field, /value="\d{4}-\d\d-\d\dT\d\d:\d\d"/)
+  assert.match(field, /min="\d{4}-\d\d-\d\dT\d\d:\d\d"/)
+  const t = shown(html)
+  assert.ok(t.includes('Date and time (your time'))
+  assert.ok(t.includes('someone who joins before it goes out is not included'))
+  assert.ok(t.includes('within 10 minutes of this time'))
+  assert.ok(t.includes('Schedule for 6 people'), 'the button says what it will do, and for how many')
+  assert.ok(!t.includes('Send to 6 people'))
+})
+
+test('sending later says plainly when its table is missing or the timed job is off, and keeps the button shut until it can work', async () => {
+  const missing = await later({ queue: { ready: false, missing: true, jobs: true } })
+  const m = shown(missing)
+  assert.ok(m.includes('Turn on sending later (one step, once)'))
+  assert.ok(missing.includes('create table if not exists public.admin_scheduled'))
+  assert.ok(m.includes('Write a subject and a message first.'), 'with nothing written yet, that is the first thing asked for')
+  assert.match(missing, /<button[^>]*disabled=""[^>]*>[^<]*(<svg[\s\S]*?<\/svg>)?\s*Schedule/, 'and the button stays shut')
+  const off = shown(await later({ queue: { ...QUEUE, jobs: false } }))
+  assert.ok(off.includes('The timed job is off'))
+  assert.ok(off.includes('CRON_ENABLED'))
+  const checking = await later({ queue: null })
+  assert.ok(shown(checking).includes('When should it go out?'), 'before the answer arrives the form still draws')
+  assert.ok(!checking.includes('create table if not exists public.admin_scheduled'), 'and does not show the setup box by mistake')
+  assert.ok(!shown(checking).includes('The timed job is off'))
+})
+
+test('only the owner can schedule, and an email to one person is sent right away, never scheduled', async () => {
+  const viewer = shown(await later({ level: 'viewer' }))
+  assert.ok(viewer.includes('Only the owner can send to people.'))
+  const one = await page('tests/helpers/AdminHarness.jsx', { named: 'ComposeAs', route: '/admin/email?person=00000000-0000-4000-8000-000000000003&when=later', props: { level: 'owner', mail: mail(), audiences: AUDIENCES, queue: QUEUE } })
+  assert.ok(!shown(one).includes('When should it go out?'))
+  assert.ok(!one.includes('datetime-local'))
+  assert.ok(shown(one).includes('Send to this person'))
+})
+
+const item = (over = {}) => ({ id: '11111111-1111-4111-8111-111111111111', at: '2026-12-29T18:00:00.000Z', status: 'pending', subject: 'Unit 8 is open', audience: 'all', people: 33, done: 0, sent: 0, skipped: 0, failed: 0, note: '', ...over })
+const waiting = (d, level = 'owner') => page('tests/helpers/AdminHarness.jsx', { named: 'WaitingAs', props: { level, d } })
+
+test('the list of emails for later shows each one with where it has got to, and only the owner can cancel', async () => {
+  const d = { ready: true, missing: false, jobs: true, items: [
+    item({ id: '22222222-2222-4222-8222-222222222222', status: 'done', subject: 'Went out', at: '2026-12-20T09:00:00.000Z', people: 33, sent: 30, skipped: 2, failed: 1 }),
+    item({ id: '33333333-3333-4333-8333-333333333333', status: 'sending', subject: 'Half way', people: 33, done: 25, sent: 25, at: '2026-12-28T09:00:00.000Z' }),
+    item(),
+    item({ id: '44444444-4444-4444-8444-444444444444', status: 'missed', subject: 'Too late', note: 'It was too late to send it by the time the job ran, so nothing was sent.' }),
+    item({ id: '55555555-5555-4555-8555-555555555555', status: 'cancelled', subject: 'Changed my mind' }),
+  ] }
+  const html = await waiting(d)
+  const t = shown(html)
+  for (const s of ['Emails for later', 'Unit 8 is open', 'To everyone, 33 people. Goes out about', 'Waiting', 'Sending: 25 of 33', '30 sent', '2 skipped', '1 could not be sent', 'Did not go out', 'too late to send it', 'Cancelled', 'Was set for']) assert.ok(t.includes(s), s)
+  assert.ok(t.indexOf('Half way') < t.indexOf('Unit 8 is open'), 'the one that goes out first is listed first')
+  assert.ok(t.indexOf('Unit 8 is open') < t.indexOf('Went out'), 'the ones still to go come before the finished ones')
+  assert.equal((html.match(/>Cancel<\/button>/g) || []).length, 2, 'a waiting and a half-sent email can be cancelled; finished ones cannot')
+  const viewer = await waiting(d, 'viewer')
+  assert.ok(!/>Cancel<\/button>/.test(viewer))
+  assert.equal(await waiting({ items: [] }), '', 'nothing waiting, nothing shown')
+  const jobsOff = shown(await waiting({ jobs: false, items: [item()] }))
+  assert.ok(jobsOff.includes('Nothing will go out yet'))
+})
+
+const digestInfo = (over = {}) => ({ ok: true, on: true, receives: true, jobs: true, canSend: true, hour: 5, ...over })
+const digest = (d, level = 'owner') => page('tests/helpers/AdminHarness.jsx', { named: 'DigestAs', props: { level, d } })
+
+test('the morning summary card says what it is, lets the owner turn it off, and says why when it cannot be sent', async () => {
+  const html = await digest(digestInfo())
+  const t = shown(html)
+  for (const s of ['Your morning summary', 'who joined yesterday, who practised, who may need a nudge', 'Send me the morning summary', 'Send me one now', 'marked Test']) assert.ok(t.includes(s), s)
+  assert.match(html, /<input type="checkbox" checked=""/)
+  assert.ok(!t.includes('Not sent by itself yet'))
+  const off = await digest(digestInfo({ on: false }))
+  assert.ok(!/<input type="checkbox" checked=""/.test(off))
+  const jobs = shown(await digest(digestInfo({ jobs: false })))
+  assert.ok(jobs.includes('Not sent by itself yet') && jobs.includes('CRON_ENABLED'))
+  const noMail = shown(await digest(digestInfo({ canSend: false })))
+  assert.ok(noMail.includes('Email is not set up yet'))
+  const viewer = shown(await digest(digestInfo({ receives: false }), 'viewer'))
+  assert.ok(viewer.includes('Yours is not on that list'))
+  assert.ok(!viewer.includes('Send me the morning summary'))
+  const withNote = shown(await page('tests/helpers/AdminHarness.jsx', { named: 'DigestAs', props: { level: 'owner', d: digestInfo(), note: { tone: 'green', title: 'Sent', text: 'One was sent to you.' } } }))
+  assert.ok(withNote.includes('One was sent to you.'))
+})
+
+test('the system screen reports the timed jobs, the morning summary, the visit counter and the new tables', async () => {
+  const later = { scheduled: 'ok', visits: 'ok' }
+  const s = system({ database: { serviceKey: 'ok', tables: { results: 'ok', schedules: 'ok', profiles: 'ok', library: 'ok', adminLog: 'ok', ...later } }, timed: { digestHour: 5, tickMinutes: 10, batch: 25 }, visits: { enabled: true } })
+  const good = shown(await page('src/components/Admin/System.jsx', { named: 'SystemBody', props: { s } }))
+  for (const w of ['Emails for later table', 'Visit counter table', 'Emails for later', 'Looked for every 10 minutes, 25 people at a time', 'Morning summary', 'on the ADMIN_EMAILS list', 'Visit counter', 'Counting visits without cookies']) assert.ok(good.includes(w), w)
+  const bad = shown(await page('src/components/Admin/System.jsx', { named: 'SystemBody', props: { s: system({
+    database: { serviceKey: 'ok', tables: { results: 'ok', schedules: 'ok', profiles: 'ok', library: 'ok', adminLog: 'ok', scheduled: 'missing', visits: 'missing' } },
+    cron: { enabled: false, secret: false }, timed: { digestHour: 5, tickMinutes: 10, batch: 25 }, visits: { enabled: false } }) } }))
+  for (const w of ['Not created', 'Waiting', 'nothing sends them until the daily job above is on', 'The daily job above is off', 'VISITS is set to "off"']) assert.ok(bad.includes(w), w)
+  const vercel = shown(await page('src/components/Admin/System.jsx', { named: 'SystemBody', props: { s: system({ runtime: 'vercel', timed: { digestHour: 5, tickMinutes: 10, batch: 25 } }) } }))
+  assert.ok(vercel.includes('Only the Cloudflare Worker checks every few minutes'))
+  assert.ok(vercel.includes('Only the Cloudflare Worker sends it'))
+  const old = shown(await page('src/components/Admin/System.jsx', { named: 'SystemBody', props: { s: system() } }))
+  assert.ok(!old.includes('Morning summary'), 'an answer from an older server (no timed or visits fields) still draws')
+})
+
+test('the setup box is shown when only the newer tables are missing, and never twice', async () => {
+  const none = await page('src/components/Admin/System.jsx', { named: 'HistoryCard', props: { state: { status: 'ready', reload() {}, data: { ok: true, missing: false, ready: true, rows: [] } } } })
+  assert.ok(!none.includes('create table'))
+  const both = await page('src/components/Admin/System.jsx', { named: 'HistoryCard', props: { missing: true, state: { status: 'ready', reload() {}, data: { ok: true, missing: true, ready: false, rows: [] } } } })
+  assert.equal((both.match(/create table if not exists public\.admin_log/g) || []).length, 1)
+  assert.ok(shown(both).includes('Turn on notes and history'))
+})
+
+test('words for how long a big group takes, and the hour of the summary on the person\'s own clock', async () => {
+  const { spanWords, finishWords, localHour } = await loadModule('src/components/Admin/Schedule.jsx')
+  assert.equal(finishWords(10), '')
+  assert.equal(finishWords(25), '')
+  assert.equal(finishWords(26), '10 minutes')
+  assert.equal(finishWords(60), '20 minutes')
+  assert.equal(finishWords(500), 'about 3.2 hours')
+  assert.equal(spanWords(45), '45 minutes')
+  assert.equal(spanWords(60), 'about 1 hour')
+  assert.equal(spanWords(120), 'about 2 hours')
+  assert.match(localHour(5), /\d{1,2}:00/)
 })

@@ -16,8 +16,15 @@ export const ACCOUNT_TABLES = [
   { table: 'profiles', column: 'id' },                 // the name shown in the app
 ]
 
-/** Tables the app reads that hold nothing about a student (the Learning Library's articles are the mentors' own writing). */
-export const SHARED_TABLES = ['library_articles']
+/**
+ * Tables the server reads that hold nothing about a student that outlasts their account.
+ *   library_articles   the Learning Library's articles are the mentors' own writing
+ *   admin_scheduled    emails the owner wrote to go out later. It keeps the plain account numbers of the people it is waiting to go to,
+ *                      and clears them as soon as the email has gone out, been cancelled or been stopped. A number whose account was deleted
+ *                      points to nothing, and the send skips it
+ *   site_visits        the private visit counter: counts of page views by day, page, source, country and device, never a person
+ */
+export const SHARED_TABLES = ['library_articles', 'admin_scheduled', 'site_visits']
 
 /** Whether what was typed is the address on the account (case and spaces around it do not matter). */
 export function sameEmail(typed, email) {
