@@ -9,7 +9,7 @@ Everything that can be prepared without a Google account is done. This guide lis
 | What | Where |
 | --- | --- |
 | The Android app, a signed `.aab` file for Google Play (and an `.apk` for trying it on a phone) | Built by `android/build.sh` from `android/twa-manifest.json`. Not kept in git. Package name: `com.elltpulse.learning` (the name the Play Console app was created with; it can never be changed). |
-| The upload key (`elltpulse-upload-2.keystore`) and the file that holds its password (`upload-key-password-2.txt`) | Given to the owner as files. **Never in git.** `.gitignore` blocks them. |
+| The upload key (`elltpulse-upload.keystore`) and the file that holds its password (`upload-key-password.txt`) | Given to the owner as files. **Never in git.** `.gitignore` blocks them. This is the key Play has on record (made on 24 December); see "Keeping the key safe". |
 | The site's half of the handshake between the site and the app | `public/.well-known/assetlinks.json`, served at `https://elltpulse.com/.well-known/assetlinks.json` |
 | Store icon (512 × 512), feature graphic (1024 × 500) and eight phone screenshots (1080 × 1920) | `play/en-GB/images/` |
 | Title, short description, full description and release notes (English, UK) | `play/en-GB/` |
@@ -55,7 +55,7 @@ Play Console, **Grow users, Store presence, Main store listing** (or search for 
 1. **Test and release, Testing, Closed testing, Create track** (call it anything, for example "Friends").
 2. **Create new release**. Upload `app-release-bundle.aab`. If Play answers "signed with the wrong key", do not rebuild: see "If Play says the file is signed with the wrong key" below.
 3. When Play asks about **Play App Signing**, accept the default. Google keeps the real signing key, and the owner keeps only the upload key (see "Keeping the key safe" below).
-4. Release name: keep the one Play suggests (for example `2 (1.0.1)`). Paste the release notes from `changelogs/2.txt`.
+4. Release name: keep the one Play suggests (for example `3 (1.0.2)`). Paste the release notes from `changelogs/3.txt`.
 5. **Testers**: make an email list (or use a Google Group) and add the testers' Gmail addresses. Copy the opt-in link and send it to them.
 6. Finish the "Set up your app" tasks on the dashboard (step 6 below), then send the release for review.
 
@@ -132,12 +132,12 @@ Until this is done the app from Google Play works but shows a thin browser bar a
 
 ## Keeping the key safe
 
-Two pairs of files were made for the owner. The pair made on 24 December (`elltpulse-upload.keystore`, `upload-key-password.txt`) belonged to the first build, named `com.elltpulse.app`, that Play refused. The pair made on 30 December (`elltpulse-upload-2.keystore`, `upload-key-password-2.txt`) signs the real package, `com.elltpulse.learning`. **Keep both pairs** until Play has accepted a file signed with the 30 December key: Play remembers one upload key for the app, and on 30 December it still expected the 24 December one (see "If Play says the file is signed with the wrong key" below). After that the 24 December pair can be thrown away; its names have no "-2", so the two are easy to tell apart.
+Two pairs of files were made for the owner. **The upload key in use is the pair made on 24 December** (`elltpulse-upload.keystore`, `upload-key-password.txt`): Play has it on record, and on 30 December it refused a file signed with the other pair. It was first used for a build named `com.elltpulse.app`, which Play refused, and it now signs the real package, `com.elltpulse.learning` (version code 3). The pair made on 30 December (`elltpulse-upload-2.keystore`, `upload-key-password-2.txt`) was made when the first pair looked obsolete. Play never accepted a file signed with it, so it is only a spare. **Keep both pairs**; the names with "-2" are the spare (see "If Play says the file is signed with the wrong key" below).
 
 - Keep both in a password manager and in one more safe place (a private cloud folder or a USB stick). Do not post them in a chat group, an email to many people, or GitHub.
 - It is only the **upload** key: it proves that an upload comes from the owner. The real signing key stays at Google (Play App Signing).
 - If the upload key is lost or leaked, or Play has a different one on record, Play Console has **Request upload key reset** on the Play app signing page. Google checks who you are and registers a new upload key. The app is not lost. The steps are in the next section.
-- Its fingerprint (public, safe to share) is `B4:40:AD:94:F4:56:27:BB:5E:1A:78:E0:28:B4:E3:9B:35:CF:7E:5F:B6:8C:C7:60:09:74:53:BA:E7:A9:47:02`.
+- Its SHA-256 fingerprint (public, safe to share) is `C8:FC:50:17:D5:E4:A8:18:C4:DC:D6:74:69:2A:98:1E:39:A5:32:05:6B:26:41:41:62:06:91:09:DD:BC:04:72`.
 
 ## If Play says the file is signed with the wrong key
 
@@ -150,7 +150,7 @@ The two keys that exist (public information, safe to share):
 | 24 December, `elltpulse-upload.keystore` | `FA:FE:0B:59:B4:94:B9:8B:7D:34:C8:E6:13:D6:17:DA:6E:5B:81:01` | `C8:FC:50:17:D5:E4:A8:18:C4:DC:D6:74:69:2A:98:1E:39:A5:32:05:6B:26:41:41:62:06:91:09:DD:BC:04:72` |
 | 30 December, `elltpulse-upload-2.keystore` | `EB:A8:2A:66:26:44:0E:F1:7D:1A:02:B6:3F:CA:BF:3F:3D:D1:CE:25` | `B4:40:AD:94:F4:56:27:BB:5E:1A:78:E0:28:B4:E3:9B:35:CF:7E:5F:B6:8C:C7:60:09:74:53:BA:E7:A9:47:02` |
 
-On 30 December 2026 Play expected the 24 December key and the file was signed with the 30 December key. Compare the two fingerprints in Play's message with this table first, then choose a way out.
+On 30 December 2026 Play expected the 24 December key and the file was signed with the 30 December key. Compare the two fingerprints in Play's message with this table first, then choose a way out. That day the owner sent the 24 December files, so Way 2 was used and the file was rebuilt with that key.
 
 **Way 1: ask Google to switch to the new key (nothing to rebuild).**
 
