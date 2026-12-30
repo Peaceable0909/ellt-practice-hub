@@ -72,7 +72,7 @@ test('only POST is accepted, and a missing or false sign-in is turned away', asy
 test('a student asking whoami gets a quiet "no", and nothing else is open to them', async () => {
   boot()
   assert.deepEqual(await read(await call('whoami', {}, 'tok-amina')), { status: 200, body: { ok: true, admin: false } })
-  for (const action of ['overview', 'users', 'export', 'user', 'activity', 'system', 'history', 'visits', 'email_audiences', 'email_ids', 'email_history', 'email_test', 'email_send', 'schedule_list', 'schedule_create', 'schedule_cancel', 'digest_get', 'digest_set', 'digest_now', 'league', 'league_act', 'league_dismiss', 'block', 'unblock', 'confirm', 'delete', 'gift', 'revoke', 'note', 'nonsense']) {
+  for (const action of ['overview', 'users', 'export', 'user', 'activity', 'system', 'history', 'visits', 'email_audiences', 'email_ids', 'email_history', 'email_test', 'email_send', 'schedule_list', 'schedule_create', 'schedule_cancel', 'digest_get', 'digest_set', 'digest_now', 'league', 'league_act', 'league_dismiss', 'chat', 'chat_dismiss', 'chat_ban', 'block', 'unblock', 'confirm', 'delete', 'gift', 'revoke', 'note', 'nonsense']) {
     const r = await read(await call(action, { userId: KOFI.id, userIds: [KOFI.id], subject: 's', message: 'm', campaign: 'abcdefgh' }, 'tok-amina'))
     assert.equal(r.status, 403, action)
     assert.equal(r.body.error, 'forbidden')

@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { CARD_TTL_MS, isMember, useLeague } from '../../lib/leagueApi'
 import { ordinal, timeLeftText } from '../../lib/league'
-import { waitingRequests } from '../../lib/friends'
+import { waitingMessages, waitingRequests } from '../../lib/friends'
 import { PlainBadge, TierBadge } from './parts'
 
 /**
@@ -38,15 +38,17 @@ export function LeagueCardView({ status, data, now = Date.now() }) {
   const line = me.resting
     ? 'Resting. Earn some XP to get back on a board.'
     : `${ordinal(me.rank)} of ${me.of}, ${me.xp} XP${left ? `, ${left} left` : ''}`
-  // someone asked to be a friend: the card says so and opens the Friends tab
+  // someone asked to be a friend, or a friend wrote to you: the card says so and opens that tab (a request first, because it is waiting for an answer)
   const waiting = waitingRequests(data)
+  const wrote = waitingMessages(data)
   return (
-    <Link to={waiting > 0 ? '/league?tab=friends' : '/league'} className="lg-card lg-today" data-testid="league-card">
+    <Link to={waiting > 0 ? '/league?tab=friends' : wrote > 0 ? '/league?tab=chat' : '/league'} className="lg-card lg-today" data-testid="league-card">
       <TierBadge tier={me.tier} small />
       <div className="lg-today-text">
         <div className="lg-today-title">{me.tierName} league</div>
         <div className="lg-today-line">{line}</div>
         {waiting > 0 && <div className="lg-today-ask" data-testid="league-card-requests"><span className="lg-count" aria-hidden="true">{waiting}</span>{waiting === 1 ? 'friend request is waiting' : 'friend requests are waiting'}</div>}
+        {wrote > 0 && <div className="lg-today-ask" data-testid="league-card-messages"><span className="lg-count" aria-hidden="true">{wrote}</span>{wrote === 1 ? 'friend has written to you' : 'friends have written to you'}</div>}
       </div>
       <ChevronRight size={20} color="var(--textM)" aria-hidden="true" />
     </Link>

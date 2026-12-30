@@ -2,15 +2,16 @@
 //
 // The server decides everything (src/lib/leagueServer.js). This page only draws the answer. What other students ever see of someone is a
 // nickname, a buddy picture and this week's XP: no real name, no address, no scores.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowDownRight, ArrowUpRight, Clock, History, Minus, Moon, Shuffle } from 'lucide-react'
 import Avatar from '../Avatar'
 import { REFRESH_MS, isMember, isRemoved, useLeague } from '../../lib/leagueApi'
-import { LEAGUE, cleanNickname, nameKey, ordinal, suggestName, tierOf, timeLeftText } from '../../lib/league'
-import { friendsReady, readTarget } from '../../lib/friends'
+import { LEAGUE, cleanNickname, nameKey, ordinal, suggestName, tierOf, timeLeftText, validPid } from '../../lib/league'
+import { chatReady, friendsReady, readTarget } from '../../lib/friends'
 import { BoardRow, LeaveDialog, PlainBadge, ReportDialog, TierBadge } from './parts'
 import { FriendsMain, FriendsRail } from './Friends'
+import { ChatMain, ChatRail } from './Chat'
 import PersonSheet from './Person'
 
 const when = (ms, options) => new Date(ms).toLocaleString(undefined, options)
@@ -29,16 +30,23 @@ const TONE_ICON = { up: ArrowUpRight, down: ArrowDownRight, stay: Minus, rest: M
 export default function League({ user, avatar }) {
   const league = useLeague(user?.id, avatar, { friends: true })
   const member = isMember(league.data)
-  // The tab is part of the address, so Back works and the Today card can open the Friends tab. A friend's shared link
-  // (/league?friend=<code>) opens it with the code ready to send; nothing is kept on the device.
+  // The tab (and the friend whose chat is open) is part of the address, so Back works and the Today card can open the Friends or Chat tab.
+  // A friend's shared link (/league?friend=<code>) opens the Friends tab with the code ready to send; nothing is kept on the device.
   const [params, setParams] = useSearchParams()
   const shared = (params.get('friend') || '').slice(0, 40)
-  const tab = params.get('tab') === 'friends' || shared ? 'friends' : 'league'
+  const asked = params.get('tab')
+  const tab = shared || asked === 'friends' ? 'friends' : asked === 'chat' ? 'chat' : 'league'
+  const chatPid = validPid(params.get('chat') || '') ? params.get('chat') : ''
   const onTab = useCallback(next => setParams(prev => {
     const out = new URLSearchParams(prev)
-    if (next === 'friends') out.set('tab', 'friends'); else { out.delete('tab'); out.delete('friend') }
+    out.delete('chat')
+    if (next === 'friends') { out.set('tab', 'friends') } else if (next === 'chat') { out.set('tab', 'chat'); out.delete('friend') } else { out.delete('tab'); out.delete('friend') }
     return out
   }, { replace: true }), [setParams])
+  // opening a chat adds a step to the history (Back returns to the list); leaving one does not
+  const onChatOpen = useCallback(pid => setParams(prev => { const out = new URLSearchParams(prev); out.set('tab', 'chat'); out.set('chat', pid); out.delete('friend'); return out }), [setParams])
+  const onChatBack = useCallback(() => setParams(prev => { const out = new URLSearchParams(prev); out.delete('chat'); return out }, { replace: true }), [setParams])
+  const chat = useMemo(() => ({ pid: chatPid, open: onChatOpen, back: onChatBack, set: on => league.act('chat_set', { on }), seen: league.markRead }), [chatPid, onChatOpen, onChatBack, league.act, league.markRead])
   const [, setTick] = useState(0)
   // the countdown moves on without asking the server
   useEffect(() => { const t = setInterval(() => setTick(n => n + 1), 30000); return () => clearInterval(t) }, [])
@@ -59,12 +67,13 @@ export default function League({ user, avatar }) {
       onReport={(pid, reason) => league.act('report', { pid, reason })}
       tab={tab} onTab={onTab} prefill={shared && readTarget(shared).ok ? shared : ''}
       onFriend={(op, extra) => league.act('friend', { op, ...extra })}
+      chat={chat}
     />
   )
 }
 
 /** What the page shows for one answer of the server. Every state has its own text; none of them is an error code. */
-export function LeagueScreen({ status, data, avatar, now = Date.now(), onRetry, onJoin, onRename, onLeave, onReport, initialName, onFriend, tab = 'league', onTab, prefill = '' }) {
+export function LeagueScreen({ status, data, avatar, now = Date.now(), onRetry, onJoin, onRename, onLeave, onReport, initialName, onFriend, tab = 'league', onTab, prefill = '', chat = null }) {
   if (status === 'loading' || status === 'idle') {
     return <Shell><Quiet title="Loading the league...">One moment.</Quiet></Shell>
   }
@@ -96,7 +105,7 @@ export function LeagueScreen({ status, data, avatar, now = Date.now(), onRetry, 
     )
   }
   if (!isMember(data)) return <Join avatar={avatar} open={data?.open} onJoin={onJoin} initialName={initialName} />
-  return <Board data={data} now={now} onRename={onRename} onLeave={onLeave} onReport={onReport} onFriend={onFriend} tab={tab} onTab={onTab} prefill={prefill} />
+  return <Board data={data} now={now} onRename={onRename} onLeave={onLeave} onReport={onReport} onFriend={onFriend} tab={tab} onTab={onTab} prefill={prefill} chat={chat} />
 }
 
 function Shell({ children, head, rail, panel }) {
@@ -207,7 +216,7 @@ function How({ rules, open }) {
 
 // ── on a board ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-function Board({ data, now, onRename, onLeave, onReport, onFriend, tab, onTab, prefill }) {
+function Board({ data, now, onRename, onLeave, onReport, onFriend, tab, onTab, prefill, chat }) {
   const { me, board, week } = data
   const [reporting, setReporting] = useState(null)
   const [person, setPerson] = useState(null)
@@ -225,6 +234,9 @@ function Board({ data, now, onRename, onLeave, onReport, onFriend, tab, onTab, p
   // Friends are there only when the server says so (docs/sql/friends.sql has been run) and the page can act on them
   // (an answer that only counts the waiting requests, the short one the Today card asks for, has no board to draw)
   const friends = onFriend && friendsReady(data) && Array.isArray(data.friends.board) ? data.friends : null
+  // Chat is there only when the server says so as well (docs/sql/chat.sql has been run and the owner has not paused it)
+  const withChat = !!friends && !!chat && chatReady(data)
+  const onChat = withChat && tab === 'chat'
   const onFriends = !!friends && tab === 'friends'
   // a league board row has no league of its own to show (it is yours); a blocked student's has been left out on purpose
   const open = friends ? p => setPerson('tier' in p ? p : { ...p, tier: me.tier }) : undefined
@@ -236,14 +248,14 @@ function Board({ data, now, onRename, onLeave, onReport, onFriend, tab, onTab, p
 
   return (
     <Shell
-      panel={friends ? `lg-tab-${onFriends ? 'friends' : 'league'}` : undefined}
+      panel={friends ? `lg-tab-${onChat ? 'chat' : onFriends ? 'friends' : 'league'}` : undefined}
       head={(
         <>
           <Header badge={<TierBadge tier={me.tier} />} title={`${me.tierName} league`} sub={me.resting ? 'You are resting this week' : `${me.of} ${me.of === 1 ? 'student' : 'students'} on your board`} />
-          {friends && <Tabs tab={onFriends ? 'friends' : 'league'} onTab={onTab} waiting={friends.requests} />}
+          {friends && <Tabs tab={onChat ? 'chat' : onFriends ? 'friends' : 'league'} onTab={onTab} waiting={friends.requests} chat={withChat ? friends.chat.unread : null} />}
         </>
       )}
-      rail={onFriends ? <FriendsRail view={friends} onFriend={onFriend} onOpen={open} prefill={prefill} /> : (
+      rail={onChat ? <ChatRail view={friends} onSet={chat.set} /> : onFriends ? <FriendsRail view={friends} onFriend={onFriend} onOpen={open} prefill={prefill} /> : (
         <>
           <How rules={data.rules} open={data.open} />
           <NameCard me={me} now={now} onRename={onRename} />
@@ -251,7 +263,8 @@ function Board({ data, now, onRename, onLeave, onReport, onFriend, tab, onTab, p
         </>
       )}
     >
-      {onFriends ? <FriendsMain view={friends} onFriend={onFriend} onOpen={open} /> : (
+      {onChat ? <ChatMain view={friends} pid={chat.pid} onOpen={chat.open} onBack={chat.back} onSet={chat.set} onTab={onTab} onPerson={p => setPerson(p)} onSeen={chat.seen} />
+        : onFriends ? <FriendsMain view={friends} onFriend={onFriend} onOpen={open} /> : (
         <>
           <section className="lg-card" aria-label="Your place" data-testid="league-me">
             <div className="lg-me">
@@ -289,6 +302,7 @@ function Board({ data, now, onRename, onLeave, onReport, onFriend, tab, onTab, p
         <PersonSheet
           person={person} view={friends} onFriend={onFriend} onClose={() => setPerson(null)}
           onReport={onReport ? p => { setPerson(null); setReporting(p) } : undefined}
+          onMessage={withChat ? p => { setPerson(null); chat.open(p.pid) } : undefined}
         />
       )}
       {reporting && <ReportDialog nickname={reporting.nickname} onClose={() => setReporting(null)} onSend={reason => onReport(reporting.pid, reason)} />}
@@ -297,10 +311,10 @@ function Board({ data, now, onRename, onLeave, onReport, onFriend, tab, onTab, p
   )
 }
 
-/** League | Friends. The count on Friends is how many requests are waiting for an answer. */
-function Tabs({ tab, onTab, waiting = 0 }) {
-  const keys = ['league', 'friends']
-  const label = { league: 'League', friends: 'Friends' }
+/** League | Friends | Chat. The count on Friends is how many requests are waiting for an answer, and the count on Chat how many friends wrote to you (`chat` is null when there is no Chat tab). */
+function Tabs({ tab, onTab, waiting = 0, chat = null }) {
+  const keys = chat === null ? ['league', 'friends'] : ['league', 'friends', 'chat']
+  const label = { league: 'League', friends: 'Friends', chat: 'Chat' }
   function onKey(e) {
     const at = keys.indexOf(tab)
     const to = e.key === 'ArrowRight' || e.key === 'ArrowLeft' ? (at + 1) % keys.length : e.key === 'Home' ? 0 : e.key === 'End' ? keys.length - 1 : -1
@@ -315,6 +329,7 @@ function Tabs({ tab, onTab, waiting = 0 }) {
         <button key={k} type="button" role="tab" id={`lg-tab-${k}`} aria-selected={tab === k} aria-controls="lg-main" tabIndex={tab === k ? 0 : -1} className={`lg-tab${tab === k ? ' on' : ''}`} onClick={() => onTab?.(k)}>
           {label[k]}
           {k === 'friends' && waiting > 0 && <span className="lg-count" aria-label={`, ${waiting} ${waiting === 1 ? 'request' : 'requests'} waiting`}>{waiting}</span>}
+          {k === 'chat' && chat > 0 && <span className="lg-count" aria-label={`, ${chat} ${chat === 1 ? 'friend has' : 'friends have'} written to you`}>{chat}</span>}
         </button>
       ))}
     </div>

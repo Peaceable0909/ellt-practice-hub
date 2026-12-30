@@ -51,7 +51,7 @@ Friends ride on the league's endpoint (`/api/league`, no new route). The friends
 
 ## Not built
 
-- **The chat** (stage 3): friends only, opt-in, with report and block. See the end of [LEAGUE.md](LEAGUE.md).
+- **Chat** is built as stage 3: friends only, opt-in, with report and block. See [CHAT.md](CHAT.md). A Message button in a friend's window and a chat tab appear once the chat step has been run.
 - Telling a student when a request was declined, a friends-only league, seeing a friend's streak or lessons, push notifications about requests, and seeing friendships in Admin.
 
 ## Code and tests

@@ -51,6 +51,18 @@ function makeProject() {
           { blocker: ADA.id, blocked: 'u-someone-else' }, { blocker: 'u-someone-else', blocked: ADA.id }, { blocker: KOFI.id, blocked: 'u-someone-else' },
         ],
         friend_prefs: [{ user_id: ADA.id, requests: false }, { user_id: KOFI.id, requests: false }],
+        // Chat between friends (docs/CHAT.md): the words of Ada's chat with Kofi (and one of Kofi's with someone else), when it last moved, each one's
+        // switch, and reports about a friend's messages in both directions
+        chat_messages: [
+          { id: 31, a: ADA.id, b: KOFI.id, sender: ADA.id, body: 'Hello Kofi' }, { id: 32, a: ADA.id, b: KOFI.id, sender: KOFI.id, body: 'Hello Ada' },
+          { id: 33, a: KOFI.id, b: 'u-someone-else', sender: KOFI.id, body: 'Hello you' },
+        ],
+        chat_threads: [{ a: ADA.id, b: KOFI.id, last_from: KOFI.id }, { a: KOFI.id, b: 'u-someone-else', last_from: KOFI.id }],
+        chat_prefs: [{ user_id: ADA.id, enabled: true }, { user_id: KOFI.id, enabled: true }],
+        chat_reports: [
+          { id: 41, reporter: ADA.id, target: KOFI.id, reason: 'rude' }, { id: 42, reporter: KOFI.id, target: ADA.id, reason: 'spam' },
+          { id: 43, reporter: KOFI.id, target: 'u-someone-else', reason: 'rude' },
+        ],
         league_reports: [
           { id: 21, reporter: ADA.id, target: KOFI.id, reason: 'rude' },
           { id: 22, reporter: KOFI.id, target: ADA.id, reason: 'other' },
@@ -137,7 +149,7 @@ const ownedBy = id => ACCOUNT_TABLES.reduce((n, t) => n + rowsOf(t.table).filter
 // ── the server ─────────────────────────────────────────────────────────────────────────────────────────────
 
 test('deleting works for the person asking: their rows go from every table, then the sign-in account, and nobody else is touched', async () => {
-  assert.equal(ownedBy(ADA.id), 14, 'two results, a plan, a name, a history line, a league row, one report sent and one report received, and six friend rows: a friendship, two requests, two blocks and a setting')
+  assert.equal(ownedBy(ADA.id), 20, 'two results, a plan, a name, a history line, a league row, one report sent and one report received, six friend rows (a friendship, two requests, two blocks and a setting) and six chat rows (two messages, the thread, the switch, and one report sent and one received)')
   const { status, body, headers } = await answer(await post({ action: 'delete', confirm: 'ada@example.com' }))
   assert.equal(status, 200)
   assert.deepEqual(body, { ok: true })
@@ -151,6 +163,10 @@ test('deleting works for the person asking: their rows go from every table, then
   assert.deepEqual(rowsOf('friend_requests'), [{ from_user: KOFI.id, to_user: 'u-someone-else' }], 'the requests they sent and the ones sent to them go')
   assert.deepEqual(rowsOf('friend_blocks'), [{ blocker: KOFI.id, blocked: 'u-someone-else' }], 'the blocks they placed and the blocks placed on them go')
   assert.deepEqual(rowsOf('friend_prefs'), [{ user_id: KOFI.id, requests: false }], 'and their setting')
+  assert.deepEqual(rowsOf('chat_messages').map(r => r.id), [33], 'every chat they were in goes, with the words of both sides, and a chat between two other students stays')
+  assert.deepEqual(rowsOf('chat_threads').map(r => r.a), [KOFI.id])
+  assert.deepEqual(rowsOf('chat_prefs'), [{ user_id: KOFI.id, enabled: true }], 'and their chat switch')
+  assert.deepEqual(rowsOf('chat_reports').map(r => r.id), [43], 'the reports they sent and the reports about their messages go, with the copies that came with them')
   assert.deepEqual(project.state.users.map(u => u.id), [KOFI.id])
 })
 
@@ -263,7 +279,7 @@ test('a table that fails stops everything before the sign-in account is touched,
     assert.equal(again.status, 200, 'every step can be repeated')
     assert.ok(!project.state.users.some(u => u.id === ADA.id))
     assert.equal(ownedBy(ADA.id), 0, 'nothing of hers is left')
-    assert.equal(ownedBy(KOFI.id), 10, 'and nothing of his is gone: a result, a plan, a name, a history line, his league row, the report he sent about someone else, and his own friend rows (a friendship, a request, a block and a setting)')
+    assert.equal(ownedBy(KOFI.id), 14, 'and nothing of his is gone: a result, a plan, a name, a history line, his league row, the report he sent about someone else, his own friend rows (a friendship, a request, a block and a setting) and his own chat rows (a chat with someone else, its thread, his switch and a report he sent about someone else)')
   }
 })
 

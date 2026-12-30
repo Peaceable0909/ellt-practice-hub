@@ -27,6 +27,10 @@
 //   league          the weekly league: who is in it, and the names students have reported (needs docs/sql/league.sql; the league itself is api/league.js)
 //   league_act      (owner only) reset a league name to a neutral one, remove a student from the league (their waiting friend requests go too), or let them back in
 //   league_dismiss  (owner only) close the reports about one league name without doing anything to it
+//   chat            chat between friends: the open reports (each with the copy of the last messages that came with it) and the students chat was turned
+//                   off for (needs docs/sql/chat.sql; the chat itself is api/chat.js)
+//   chat_dismiss    (owner only) close one chat report without doing anything to the student
+//   chat_ban        (owner only) turn chat off for a student (their open reports are closed), or give it back (they must switch it on themselves)
 //   block, unblock, confirm, delete, gift, revoke, note   (owner only) one account at a time
 //
 // Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (already used by the app), SUPABASE_SERVICE_ROLE_KEY, ADMIN_EMAILS,
@@ -58,6 +62,7 @@ import { readAvatar } from '../src/lib/avatar.js'
 import { adminView } from '../src/lib/league.js'
 import { LeagueError, NotSetUp, adminAct, adminDismiss, adminLeague, ensureWeek, leagueOn, leagueTables, validPid } from '../src/lib/leagueServer.js'
 import { dropRequestsFrom, friendsTables } from '../src/lib/friendsServer.js'
+import { adminChat, adminChatBan, adminChatDismiss, chatOn, chatTables } from '../src/lib/chatServer.js'
 
 export const config = { runtime: 'edge' }
 
@@ -231,17 +236,17 @@ async function activity(e, who, body) {
 }
 
 async function system(e, who, level) {
-  const [ping, results, schedules, profiles, library, adminLog, scheduled, visits, league, friends] = await Promise.all([
+  const [ping, results, schedules, profiles, library, adminLog, scheduled, visits, league, friends, chat] = await Promise.all([
     fetch(`${e.url}/auth/v1/admin/users?page=1&per_page=1`, { headers: svc(e) }).then(r => (r.ok ? 'ok' : r.status === 401 || r.status === 403 ? 'rejected' : 'error')).catch(() => 'error'),
     probeTable(e, 'ellt_test_results'), probeTable(e, 'student_schedules'), probeTable(e, 'profiles'), probeTable(e, 'library_articles'), probeTable(e, 'admin_log'),
-    probeTable(e, 'admin_scheduled'), probeTable(e, 'site_visits'), leagueTables(e), friendsTables(e),
+    probeTable(e, 'admin_scheduled'), probeTable(e, 'site_visits'), leagueTables(e), friendsTables(e), chatTables(e),
   ])
   return json(200, {
     ok: true,
     generatedAt: new Date().toISOString(),
     runtime: runtimeName(),
     access: { level, source: adminListSource(process.env), admins: adminEmails(process.env).length, mentors: mentorList().length },
-    database: { serviceKey: ping, tables: { results, schedules, profiles, library, adminLog, scheduled, visits, league, friends } },
+    database: { serviceKey: ping, tables: { results, schedules, profiles, library, adminLog, scheduled, visits, league, friends, chat } },
     email: {
       configured: !!(e.gas && e.gasSecret),
       replyTo: !!replyAddress(),
@@ -256,6 +261,7 @@ async function system(e, who, level) {
     timed: { digestHour: SCHEDULE.digestHour, tickMinutes: SCHEDULE.tickMinutes, batch: SCHEDULE.batch },
     visits: { enabled: visitsOn() },
     league: { enabled: leagueOn() },
+    chat: { enabled: chatOn() },
     ai: { key: !!process.env.GEMINI_API_KEY, dailyLimit: Number(process.env.FEEDBACK_DAILY_LIMIT) || 40 },
     payments: paymentSummary(),
     ads: adsSummary(),
@@ -456,6 +462,43 @@ async function leagueDismiss(e, who, body) {
   return json(200, { ok: true, pid: out.pid, logged })
 }
 
+// ── chat between friends (the optional tables in docs/sql/chat.sql; the chat itself is api/chat.js) ─────────
+
+const needsChat = () => fail(409, 'needs_chat', 'Chat needs its tables first. Run docs/sql/chat.sql once in Supabase (the System screen has a Copy box for it).')
+
+async function chatRead(e) {
+  const on = chatOn()
+  try {
+    return json(200, { ok: true, ready: true, missing: false, on, ...(await adminChat(e)) })
+  } catch (err) {
+    if (err instanceof NotSetUp) return json(200, { ok: true, ready: false, missing: true, on })
+    throw err
+  }
+}
+
+async function chatDismiss(e, who, body) {
+  try {
+    const out = await adminChatDismiss(e, { id: body.id })
+    const logged = await logAction(e, who, 'chat_dismiss', out.user_id, { nickname: out.nickname })
+    return json(200, { ok: true, id: out.id, logged })
+  } catch (err) {
+    if (err instanceof NotSetUp) return needsChat()
+    throw err
+  }
+}
+
+/** Turn chat off for one student (by their public id), or give it back, and write it down. */
+async function chatBan(e, who, body) {
+  try {
+    const out = await adminChatBan(e, { pid: body.pid, on: body.on })
+    const logged = await logAction(e, who, body.on ? 'chat_off' : 'chat_on', out.user_id, { nickname: out.nickname })
+    return json(200, { ok: true, pid: out.pid, on: body.on, logged })
+  } catch (err) {
+    if (err instanceof NotSetUp) return needsChat()
+    throw err
+  }
+}
+
 // ── the morning summary ──────────────────────────────────────────────────────
 
 // The visit counts of the last 7 or 30 days. The counting itself is api/visit.js; this only reads what it kept.
@@ -573,7 +616,7 @@ async function remove(e, who, body) {
 
 // ── entry point ──────────────────────────────────────────────────────────────
 
-const OWNER_ONLY = new Set(['email_send', 'schedule_create', 'schedule_cancel', 'digest_set', 'league_act', 'league_dismiss', 'block', 'unblock', 'confirm', 'delete', 'gift', 'revoke', 'note'])
+const OWNER_ONLY = new Set(['email_send', 'schedule_create', 'schedule_cancel', 'digest_set', 'league_act', 'league_dismiss', 'chat_dismiss', 'chat_ban', 'block', 'unblock', 'confirm', 'delete', 'gift', 'revoke', 'note'])
 
 export default async function handler(req) {
   if (req.method !== 'POST') return fail(405, 'method_not_allowed', 'Method not allowed.')
@@ -617,6 +660,9 @@ export default async function handler(req) {
     if (action === 'league') return await leagueRead(e)
     if (action === 'league_act') return await leagueAct(e, who, body)
     if (action === 'league_dismiss') return await leagueDismiss(e, who, body)
+    if (action === 'chat') return await chatRead(e)
+    if (action === 'chat_dismiss') return await chatDismiss(e, who, body)
+    if (action === 'chat_ban') return await chatBan(e, who, body)
     if (action === 'digest_get') return await digestGet(e, who, level)
     if (action === 'digest_set') return await digestSet(e, who, body)
     if (action === 'digest_now') return await digestNow(e, who, req)

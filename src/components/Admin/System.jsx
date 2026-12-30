@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAdminData } from '../../lib/adminApi'
 import { LEAGUE_SQL } from '../../lib/leagueSql'
 import { FRIENDS_SQL } from '../../lib/friendsSql'
+import { CHAT_SQL } from '../../lib/chatSql'
 import { Card, Empty, Head, Loaded, SqlSetup, StatusRow, When, logWords } from './ui'
 
 const RUNTIME = { cloudflare: 'Cloudflare', vercel: 'Vercel', other: 'a server' }
@@ -23,6 +24,7 @@ export default function System() {
       {setupLater(state.data) && <div style={{ marginTop: 22 }}><SqlSetup title="Turn on sending later and the visit counter (one step, once)" intro="Some tables the Admin area uses are not created yet. This text creates them. It leaves what you already have alone." /></div>}
       {state.data?.database.tables.league === 'missing' && <div style={{ marginTop: 22 }}><SqlSetup sql={LEAGUE_SQL} title="Turn on the weekly league (one step, once)" intro="The league keeps its members, the week and the reports in a few small tables. This text creates them. It leaves what you already have alone." /></div>}
       {state.data?.database.tables.league === 'ok' && state.data?.database.tables.friends === 'missing' && <div style={{ marginTop: 22 }}><SqlSetup sql={FRIENDS_SQL} title="Turn on friends in the league (one step, once)" intro="Friends keep who is friends with whom, the requests waiting for an answer and the students someone blocked, as account numbers only. This text creates the tables. It leaves what you already have alone." /></div>}
+      {state.data?.database.tables.league === 'ok' && state.data?.database.tables.friends === 'ok' && state.data?.database.tables.chat === 'missing' && <div style={{ marginTop: 22 }}><SqlSetup sql={CHAT_SQL} title="Turn on chat between friends (one step, once)" intro="Chat keeps the messages between friends (the newest 100 for each pair), who has switched it on, and the reports. This text creates the tables. It leaves what you already have alone." /></div>}
       <HistoryCard state={history} missing={state.data?.database.tables.adminLog === 'missing'} />
     </>
   )
@@ -71,6 +73,9 @@ export function SystemBody({ s }) {
     ...(db.tables.friends === undefined ? [] : [db.tables.friends === 'ok'
       ? { tone: 'good', label: 'Friends tables', detail: 'Who is friends with whom, waiting requests and blocks are kept here as account numbers only: no names and no messages.' }
       : { tone: 'warn', label: 'Friends tables', word: db.tables.friends === 'missing' ? 'Not created' : 'Problem', detail: db.tables.league === 'ok' ? 'Optional. Without them the league has no Friends tab. The box below shows what to run.' : 'Optional. They need the weekly league tables first.' }]),
+    ...(db.tables.chat === undefined ? [] : [db.tables.chat === 'ok'
+      ? { tone: 'good', label: 'Chat tables', detail: 'The newest 100 messages of each friendship, who switched chat on, and the reports are kept here. Messages are not end-to-end encrypted, and you do not read them unless a student reports them.' }
+      : { tone: 'warn', label: 'Chat tables', word: db.tables.chat === 'missing' ? 'Not created' : 'Problem', detail: db.tables.friends === 'ok' ? 'Optional. Without them the league has no Chat tab. The box below shows what to run.' : 'Optional. They need the friends tables first.' }]),
     ...(db.tables.visits === undefined ? [] : [db.tables.visits === 'ok'
       ? { tone: 'good', label: 'Visit counter table', detail: 'Whole numbers per day. Nothing about any one person.' }
       : { tone: 'warn', label: 'Visit counter table', word: db.tables.visits === 'missing' ? 'Not created' : 'Problem', detail: 'Optional. Without it visits are not counted. The box below shows what to run.' }]),
@@ -124,6 +129,13 @@ export function SystemBody({ s }) {
         ? { tone: 'good', label: 'Friends in the league', word: 'On', detail: 'Students in the league can add friends from the League screen: a request, then an answer. They can block and report.' }
         : { tone: 'warn', label: 'Friends in the league', word: 'Waiting', detail: db.tables.league === 'ok' ? 'It needs its tables first. The box below shows what to run.' : 'It needs the weekly league first, then its own tables.' },
     ] : []),
+    ...(s.chat && db.tables.chat !== undefined && s.league?.enabled ? [
+      !s.chat.enabled
+        ? { tone: 'warn', label: 'Chat between friends', word: 'Off', detail: 'CHAT is set to "off", so nobody can send or read messages. Nothing is deleted. Remove that setting to open it.' }
+        : db.tables.chat === 'ok'
+          ? { tone: 'good', label: 'Chat between friends', word: 'On', detail: 'Friends in the league can chat once each of them has switched it on. They can block and report, and you see a report on the League screen.' }
+          : { tone: 'warn', label: 'Chat between friends', word: 'Waiting', detail: db.tables.friends === 'ok' ? 'It needs its tables first. The box below shows what to run.' : 'It needs the friends step first, then its own tables.' },
+    ] : []),
     s.ai.key
       ? { tone: 'good', label: 'Writing and speaking feedback', detail: `On. Each person can ask for ${s.ai.dailyLimit} a day.` }
       : { tone: 'warn', label: 'Writing and speaking feedback', detail: 'GEMINI_API_KEY is not set, so students get no feedback on essays and speaking.' },
@@ -161,7 +173,7 @@ export function HistoryCard({ state, missing = false }) {
                 {d.rows.map((r, i) => (
                   <div key={`${r.at}${i}`} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', padding: '8px 0', borderTop: i ? '1px solid var(--border)' : 'none' }}>
                     <span style={{ flex: '1 1 220px', fontSize: 13, fontWeight: 800, color: 'var(--text)', overflowWrap: 'anywhere' }}>
-                      {logWords(r.kind)}{(r.kind === 'email' || r.kind === 'schedule') && r.detail?.subject ? `: ${r.detail.subject}` : ''}{String(r.kind).startsWith('league_') && r.detail?.nickname ? `: ${r.detail.nickname}` : ''}
+                      {logWords(r.kind)}{(r.kind === 'email' || r.kind === 'schedule') && r.detail?.subject ? `: ${r.detail.subject}` : ''}{/^(league|chat)_/.test(String(r.kind)) && r.detail?.nickname ? `: ${r.detail.nickname}` : ''}
                       {r.target && r.kind !== 'delete' && r.kind !== 'schedule' && r.kind !== 'unschedule' && <> <Link to={`/admin/users/${r.target}`} style={{ fontWeight: 700, color: 'var(--blueT)' }}>see person</Link></>}
                     </span>
                     <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--textM)' }}>{r.admin}, <When at={r.at} /></span>

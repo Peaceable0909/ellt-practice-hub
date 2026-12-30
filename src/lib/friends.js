@@ -53,9 +53,11 @@ export function readTarget(input) {
  *   outgoing  requests from me ({ to_user, created_at })        blocks    students I blocked ({ blocked, created_at })
  *   week      the key of this week: a friend whose row is from an older week counts as 0 XP
  *   requestsOn   whether other students may send me requests (the setting)
+ *   chat      what chatFacts (src/lib/chat.js) found out, or { ready: false, why }; null leaves chat out of the answer. Each friend then says whether
+ *             they have chat on (`chat: 'on' | 'off'`) and whether they wrote something I have not opened (`unread`)
  * A student the owner removed from the league is left out of every list until the owner brings them back.
  */
-export function friendsView({ me, people = [], links = [], incoming = [], outgoing = [], blocks = [], week = '', requestsOn = true, avatarOf = a => a } = {}) {
+export function friendsView({ me, people = [], links = [], incoming = [], outgoing = [], blocks = [], week = '', requestsOn = true, avatarOf = a => a, chat = null } = {}) {
   const byId = new Map((Array.isArray(people) ? people : []).filter(p => p && !p.hidden).map(p => [p.user_id, p]))
   const mine = String(me.user_id)
   const xpOf = p => (week && p.week !== week ? 0 : whole(p.week_xp))
@@ -67,10 +69,16 @@ export function friendsView({ me, people = [], links = [], incoming = [], outgoi
     const other = byId.get(l.a === mine ? l.b : l.a)
     if (other) friends.push(other)
   }
+  const chatReady = !!chat && chat.ready === true
+  const chatOf = p => {
+    if (!chatReady || p.user_id === me.user_id) return {}
+    const one = (chat.who && chat.who[p.user_id]) || {}
+    return { chat: one.chat === 'on' ? 'on' : 'off', unread: !!one.unread }
+  }
   const ranked = [me, ...friends]
     .map(p => ({ p, row: { week_xp: xpOf(p), xp_at: p.xp_at, pid: p.pid } }))
     .sort((x, y) => byRank(x.row, y.row))
-    .map(({ p, row }, i) => face(p, { rank: i + 1, xp: row.week_xp, you: p.user_id === me.user_id }))
+    .map(({ p, row }, i) => face(p, { rank: i + 1, xp: row.week_xp, you: p.user_id === me.user_id, ...chatOf(p) }))
 
   const listOf = (rows, col) => (Array.isArray(rows) ? rows : [])
     .map(r => { const p = byId.get(r[col]); return p ? face(p, { at: r.created_at || '' }) : null })
@@ -89,6 +97,7 @@ export function friendsView({ me, people = [], links = [], incoming = [], outgoi
     incoming: asked,
     outgoing: listOf(outgoing, 'to_user'),
     blocked: listOf(blocks, 'blocked').map(({ tier, ...rest }) => rest),
+    ...(chat ? { chat: chatReady ? { ready: true, on: !!chat.on, banned: !!chat.banned, unread: whole(chat.unread) } : { ready: false, why: String(chat.why || 'missing') } } : {}),
   }
 }
 
@@ -144,3 +153,24 @@ export const friendsReady = data => !!data && !!data.friends && data.friends.rea
 /** The count of friend requests waiting for an answer, from either the short or the full answer of the server. */
 export const waitingRequests = data => (friendsReady(data) ? whole(data.friends.requests) : 0)
 
+/** How many friends have written to this student since they last looked: from the short answer (Today card) or the full one. */
+export const waitingMessages = data => (friendsReady(data) ? whole(data.friends.messages ?? (data.friends.chat && data.friends.chat.ready ? data.friends.chat.unread : 0)) : 0)
+
+/**
+ * The Friends view after this student opened the chat with one friend: the "new message" mark beside that friend goes, and the counts follow.
+ * Returns the same view when there was nothing to clear.
+ */
+export function markedRead(view, pid) {
+  if (!view || !view.ready || !Array.isArray(view.board) || !view.board.some(r => r.pid === pid && r.unread)) return view
+  const board = view.board.map(r => (r.pid === pid ? { ...r, unread: false } : r))
+  const unread = board.filter(r => r.unread).length
+  return {
+    ...view,
+    board,
+    ...(view.chat && view.chat.ready === true ? { chat: { ...view.chat, unread } } : {}),
+    ...(view.messages != null ? { messages: unread } : {}),
+  }
+}
+
+/** Is chat open for this student's Friends tab (the chat tables exist and the owner has not paused it)? */
+export const chatReady = data => friendsReady(data) && !!data.friends.chat && data.friends.chat.ready === true

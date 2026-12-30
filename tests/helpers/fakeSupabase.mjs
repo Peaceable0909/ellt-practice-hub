@@ -8,7 +8,7 @@ export const GAS_URL = 'https://script.test/exec'
 export const SERVICE = 'service-key-secret'
 export const ANON = 'anon-key'
 
-export function makeBackend({ tokens = {}, users = [], schedules = [], results = [], profiles = [], adminPolicy = null, gasFails = [], gasVersion = 3, gasSecret = 'gas-secret-xyz', gasQuota = 1000, adminWriteFails = false, adminLog = null, scheduled = null, visits = null, league = null, deleteFails = false, friends = null } = {}) {
+export function makeBackend({ tokens = {}, users = [], schedules = [], results = [], profiles = [], adminPolicy = null, gasFails = [], gasVersion = 3, gasSecret = 'gas-secret-xyz', gasQuota = 1000, adminWriteFails = false, adminLog = null, scheduled = null, visits = null, league = null, deleteFails = false, friends = null, chat = null } = {}) {
   const calls = []        // every request, for assertions
   const mail = []         // emails the "Apps Script" accepted, one entry per recipient
   const gasCalls = []     // every request body the "Apps Script" received (one per call, however many emails it carried)
@@ -185,10 +185,11 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
         ...(scheduled ? { admin_scheduled: scheduled } : {}), ...(visits ? { site_visits: visits } : {}), library_articles: [],
         ...(league ? { league_state: league.state, league_members: league.members, league_reports: league.reports } : {}),
         ...(league && friends ? { friend_links: friends.links, friend_requests: friends.requests, friend_blocks: friends.blocks, friend_prefs: friends.prefs } : {}),
+        ...(league && friends && chat ? { chat_prefs: chat.prefs, chat_messages: chat.messages, chat_threads: chat.threads, chat_reports: chat.reports } : {}),
       }[table]
       if (!data) return reply(404, { message: 'no table' })
       // Tables that only the server may touch (row security on, nothing granted to the browser's roles)
-      if (!isService && ['admin_log', 'admin_scheduled', 'site_visits', 'league_state', 'league_members', 'league_reports', 'friend_links', 'friend_requests', 'friend_blocks', 'friend_prefs'].includes(table)) return reply(401, { message: 'jwt' })
+      if (!isService && ['admin_log', 'admin_scheduled', 'site_visits', 'league_state', 'league_members', 'league_reports', 'friend_links', 'friend_requests', 'friend_blocks', 'friend_prefs', 'chat_prefs', 'chat_messages', 'chat_threads', 'chat_reports'].includes(table)) return reply(401, { message: 'jwt' })
       const wantRows = String(headers.prefer || '').includes('return=representation')
       if (init.method === 'POST') {
         if (!isService) return reply(401, { message: 'jwt' })
@@ -201,6 +202,50 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
           for (const col of ['user_id', 'pid', 'nick_key']) if (data.some(r => r[col] === row[col])) return clash(col === 'user_id' ? 'league_members_pkey' : `league_members_${col}_key`, col)
           data.push({ synced_at: null, last_week: null, hidden: false, name_changed_at: null, idle: 0, joined_at: now, ...row })
           return reply(201, [])
+        }
+        if (table === 'chat_prefs' || table === 'chat_messages' || table === 'chat_threads' || table === 'chat_reports') {
+          // docs/sql/chat.sql: the checks, the foreign keys and the function that keeps the thread row and the newest 100 messages
+          const bad = (status, code, message) => reply(status, { code, message })
+          const fk = name => bad(409, '23503', `insert or update on table "${table}" violates foreign key constraint "${table}_${name}_fkey"`)
+          if (table === 'chat_prefs') {
+            for (const one of Array.isArray(row) ? row : [row]) {
+              if (!league.members.some(m => m.user_id === one.user_id)) return fk('user_id')
+              const same = data.find(r => r.user_id === one.user_id)
+              if (same) {
+                if (String(headers.prefer || '').includes('ignore-duplicates')) continue
+                if (String(headers.prefer || '').includes('merge-duplicates')) { Object.assign(same, one); continue }
+                return clash('chat_prefs_pkey', 'user_id')
+              }
+              data.push({ enabled: false, banned: false, updated_at: now, ...one })
+            }
+            return reply(201, [])
+          }
+          if (table === 'chat_threads') return bad(403, '42501', 'chat_threads is kept by the function in chat.sql')
+          if (table === 'chat_reports') {
+            if (typeof row.reason !== 'string' || !row.reason || row.snapshot === undefined || row.snapshot === null) return bad(400, '23502', 'null value in column violates not-null constraint')
+            if (data.some(r => r.reporter === row.reporter && r.target === row.target && r.status === 'open')) return clash('chat_reports_once_idx', 'reporter, target')
+            chat.nextReport = (chat.nextReport || 0) + 1
+            const made = { id: chat.nextReport, created_at: now, status: 'open', ...row }
+            data.push(made)
+            return reply(201, wantRows ? [made] : [])
+          }
+          // chat_messages
+          if (!friends.links.some(l => l.a === row.a && l.b === row.b)) return fk('a_b')
+          if (row.sender !== row.a && row.sender !== row.b) return bad(400, '23514', 'new row for relation "chat_messages" violates check constraint "chat_messages_check"')
+          if (typeof row.body !== 'string' || [...row.body].length < 1 || [...row.body].length > 300) return bad(400, '23514', 'new row for relation "chat_messages" violates check constraint "chat_messages_check1"')
+          chat.nextMessage = (chat.nextMessage || 1000) + 1
+          const made = { id: chat.nextMessage, created_at: now, ...row }
+          data.push(made)
+          const same = chat.threads.find(t => t.a === made.a && t.b === made.b)
+          if (same) {
+            same.last_at = made.created_at; same.last_from = made.sender
+            if (made.sender === made.a) same.a_seen = made.created_at; else same.b_seen = made.created_at
+          } else {
+            chat.threads.push({ a: made.a, b: made.b, last_at: made.created_at, last_from: made.sender, a_seen: made.sender === made.a ? made.created_at : null, b_seen: made.sender === made.b ? made.created_at : null })
+          }
+          const pair = data.filter(r => r.a === made.a && r.b === made.b).sort((x, y) => x.id - y.id)
+          for (const old of pair.slice(0, Math.max(0, pair.length - 100))) data.splice(data.indexOf(old), 1)
+          return reply(201, wantRows ? [made] : [])
         }
         if (FRIEND_TABLES[table]) {
           const spec = FRIEND_TABLES[table]
@@ -246,10 +291,20 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
         if (![...url.searchParams.keys()].some(k => !['select', 'limit', 'offset'].includes(k))) return reply(400, { message: 'DELETE requires a WHERE clause' })
         const gone = pick(data, url.searchParams)
         for (const r of gone) data.splice(data.indexOf(r), 1)
+        // the chat of a pair goes with their friendship ("on delete cascade" from friend_links), and a chat setting goes with the league member
+        const dropChat = pairs => {
+          if (!chat) return
+          const same = r => pairs.some(l => l.a === r.a && l.b === r.b)
+          for (const rows of [chat.messages, chat.threads]) for (let i = rows.length - 1; i >= 0; i--) if (same(rows[i])) rows.splice(i, 1)
+        }
+        if (table === 'friend_links') dropChat(gone)
         if (table === 'league_members' && friends) {   // the friend tables point at the league member with "on delete cascade"
           const ids = new Set(gone.map(r => r.user_id))
+          const cut = friends.links.filter(l => ids.has(l.a) || ids.has(l.b))
           const drop = (rows, cols) => { for (let i = rows.length - 1; i >= 0; i--) if (cols.some(c => ids.has(rows[i][c]))) rows.splice(i, 1) }
           drop(friends.links, ['a', 'b']); drop(friends.requests, ['from_user', 'to_user']); drop(friends.blocks, ['blocker']); drop(friends.prefs, ['user_id'])
+          dropChat(cut)
+          if (chat) drop(chat.prefs, ['user_id'])
         }
         return new Response(null, { status: 204 })
       }

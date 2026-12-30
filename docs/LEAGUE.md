@@ -2,7 +2,7 @@
 
 An optional board where students compete for the week, a little like the leagues in Duolingo. A student picks a **league name** (never their real name) and joins a board of up to 30 students. The XP they earn from lessons, practice and the Daily 5 between Monday and Sunday decides their place. When the week ends the top of each board moves up a league, the bottom moves down, and everyone starts again from nothing.
 
-This is **stage 1** of the social layer. **Friends** (stage 2) are built: see [FRIENDS.md](FRIENDS.md). A small friends-only chat (stage 3) is planned and **not built** (see the end of this page).
+This is **stage 1** of the social layer. **Friends** (stage 2) are built: see [FRIENDS.md](FRIENDS.md). So is the small friends-only **chat** (stage 3): see [CHAT.md](CHAT.md).
 
 ## What a student sees
 
@@ -53,7 +53,7 @@ Three tables, none readable from a browser (only the server, with the service ke
 - `league_reports`: who reported which name, the name as it was, the reason, when, and whether the owner has dealt with it. Reports about a student are deleted when they leave; reports they sent and reports about them are deleted with their account.
 - `league_state`: one row: the current week and how many leagues are open.
 
-Deleting an account removes all of it ([ACCOUNT.md](ACCOUNT.md)). The [privacy page](../src/components/game/Privacy.jsx), the [terms](../src/components/trust/Terms.jsx) and the [help centre](../src/components/trust/Help.jsx) say the same in plain words; if the league changes what is shown or kept, change them in the same pull request. For Google Play see the user-generated content note in [PLAY.md](PLAY.md).
+Friends ([FRIENDS.md](FRIENDS.md)) and chat ([CHAT.md](CHAT.md)) add tables of their own. Deleting an account removes all of it ([ACCOUNT.md](ACCOUNT.md)). The [privacy page](../src/components/game/Privacy.jsx), the [terms](../src/components/trust/Terms.jsx) and the [help centre](../src/components/trust/Help.jsx) say the same in plain words; if the league changes what is shown or kept, change them in the same pull request. For Google Play see the user-generated content note in [PLAY.md](PLAY.md).
 
 ## The free plan and bigger sites
 
@@ -61,7 +61,6 @@ Normal calls are small: at most 8 outgoing requests and a fraction of a millisec
 
 ## Not built
 
-- **A small chat** (stage 3) between friends only, with report and block, an Admin screen for it, and updated terms and privacy text. Students may be minors, so it will be opt-in and private by default.
 - Streak and achievement leagues, a "league of my school or class", prizes, and push notifications about the week's end.
 - A fresh start for someone the owner removed: **Restore** puts the student back on the league and board they had, and the next close mixes them in with everyone else.
 

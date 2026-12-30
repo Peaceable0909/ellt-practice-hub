@@ -241,6 +241,7 @@ export const LOG_WORDS = {
   schedule: 'Wrote an email to send later', unschedule: 'Cancelled an email that was waiting',
   league_reset_name: 'Reset a weekly league name', league_remove: 'Removed someone from the weekly league',
   league_restore: 'Let someone back into the weekly league', league_dismiss: 'Closed the reports about a league name',
+  chat_dismiss: 'Closed a chat report', chat_off: 'Turned chat off for a student', chat_on: 'Gave chat back to a student',
 }
 export const logWords = kind => LOG_WORDS[kind] || 'Did something'
 
