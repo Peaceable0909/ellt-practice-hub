@@ -14,6 +14,13 @@ export const ACCOUNT_TABLES = [
   { table: 'ellt_test_results', column: 'user_id' },   // every lesson, test and mock result, with written answers and AI feedback
   { table: 'student_schedules', column: 'user_id' },   // the study plan, the reminder choices and which sessions are done
   { table: 'profiles', column: 'id' },                 // the name shown in the app
+  { table: 'friend_links', column: 'a' },              // friendships in the weekly league: one row for each pair, the smaller account number first (docs/FRIENDS.md). Optional table
+  { table: 'friend_links', column: 'b' },
+  { table: 'friend_requests', column: 'from_user' },   // friend requests they sent
+  { table: 'friend_requests', column: 'to_user' },     // friend requests other students sent them
+  { table: 'friend_blocks', column: 'blocker' },       // students they blocked
+  { table: 'friend_blocks', column: 'blocked' },       // blocks other students placed on them
+  { table: 'friend_prefs', column: 'user_id' },        // whether they let other students send them friend requests
   { table: 'league_members', column: 'user_id' },      // the weekly league: the nickname they chose, their buddy, their place and this week's XP (docs/LEAGUE.md). Optional table
   { table: 'league_reports', column: 'reporter' },     // reports they sent about other students' nicknames
   { table: 'league_reports', column: 'target' },       // reports other students sent about their nickname

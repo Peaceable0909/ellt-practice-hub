@@ -28,8 +28,9 @@ const row = (who, nick, extra = {}) => ({
 const report = (reporter, target, nickname, reason, extra = {}) => ({ id: Math.floor(Math.random() * 1e9), created_at: iso(1), status: 'open', reporter: reporter.id, target: target.id, nickname, reason, ...extra })
 
 const saved = {}
-let backend, realFetch, lg, logRows
-function boot({ env = {}, members, reports, state = 'now', open = 1, tables = true, adminLog = [] } = {}) {
+let backend, realFetch, lg, logRows, fr
+/** `friends`: true (the friends tables exist and are empty), false (the friends step has not been run), or the rows to start with. */
+function boot({ env = {}, members, reports, state = 'now', open = 1, tables = true, adminLog = [], friends = true } = {}) {
   const base = { VITE_SUPABASE_URL: URL_BASE, VITE_SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, ADMIN_EMAILS: 'owner@example.com', MENTOR_EMAILS: 'coach@example.com', LEAGUE: undefined, APPS_SCRIPT_URL: undefined, APPS_SCRIPT_SECRET: undefined }
   for (const k of [...Object.keys(base), ...Object.keys(env)]) { if (!(k in saved)) saved[k] = process.env[k] }
   for (const [k, v] of Object.entries({ ...base, ...env })) { if (v === undefined) delete process.env[k]; else process.env[k] = v }
@@ -47,7 +48,8 @@ function boot({ env = {}, members, reports, state = 'now', open = 1, tables = tr
   ]
   lg = tables ? { members: mem, reports: rep, state: [{ id: 1, week: state === 'now' ? THIS_WEEK : state, open }] } : null
   logRows = adminLog
-  backend = makeBackend({ tokens: TOKENS, users: everyone, league: lg, adminLog: logRows })
+  fr = !friends ? null : friends === true ? { links: [], requests: [], blocks: [], prefs: [] } : friends
+  backend = makeBackend({ tokens: TOKENS, users: everyone, league: lg, adminLog: logRows, ...(fr ? { friends: fr } : {}) })
   globalThis.fetch = backend.fetch
 }
 beforeEach(() => { realFetch = globalThis.fetch })
@@ -235,6 +237,46 @@ test('the System screen reports the league tables and whether the league is swit
   assert.equal(s.database.tables.league, 'missing')
   assert.deepEqual(s.league, { enabled: false })
   assert.ok(!JSON.stringify(s).includes(SERVICE), 'never a key')
+})
+
+test('the System screen reports the friends tables too, and only calls them missing when they are', async () => {
+  boot()
+  assert.equal((await ok('system')).database.tables.friends, 'ok')
+  boot({ friends: false })
+  assert.equal((await ok('system')).database.tables.friends, 'missing')
+  boot({ tables: false, friends: false })
+  const s = await ok('system')
+  assert.deepEqual([s.database.tables.league, s.database.tables.friends], ['missing', 'missing'])
+  assert.ok(!JSON.stringify(s).includes(SERVICE), 'never a key')
+})
+
+test('removing a student takes their waiting friend requests off other students\' lists but keeps their friendships, for when they are restored', async () => {
+  const [lo, hi] = [ADA.id, KOFI.id].sort()
+  boot({ friends: {
+    links: [{ a: lo, b: hi, created_at: iso(3) }],
+    requests: [
+      { from_user: KOFI.id, to_user: ZARA.id, created_at: iso(2) },     // Kofi asked Zara: gone when Kofi is removed
+      { from_user: ZARA.id, to_user: KOFI.id, created_at: iso(2) },     // Zara asked Kofi: stays, it is Zara's
+    ],
+    blocks: [{ blocker: ZARA.id, blocked: KOFI.id, created_at: iso(1) }],
+    prefs: [],
+  } })
+  const out = await ok('league_act', { op: 'remove', pid: 'kemkemke' })
+  assert.equal(rowFor(KOFI).hidden, true)
+  assert.deepEqual(fr.requests.map(r => [r.from_user, r.to_user]), [[ZARA.id, KOFI.id]])
+  assert.equal(fr.links.length, 1, 'the friendship stays')
+  assert.equal(fr.blocks.length, 1, 'a block someone placed stays')
+  assert.ok(!JSON.stringify(out).includes(KOFI.id), 'no account number in the answer')
+  await ok('league_act', { op: 'restore', pid: 'kemkemke' })
+  assert.equal(rowFor(KOFI).hidden, false)
+  assert.equal(fr.links.length, 1)
+})
+
+test('removing a student works exactly as before when the friends step has not been run', async () => {
+  boot({ friends: false })
+  const out = await ok('league_act', { op: 'remove', pid: 'kemkemke' })
+  assert.equal(out.ok, true)
+  assert.equal(rowFor(KOFI).hidden, true)
 })
 
 test('the weekly league only runs through the service key for an admin', async () => {

@@ -9,7 +9,7 @@
 // from their own results, once, when they join, look at the board or finish some practice, and kept on their row. A board is then
 // one short read. Closing a week reads the members once and writes them back in one step (league_apply_week, docs/sql/league.sql).
 import {
-  LEAGUE, REPORT_REASON_IDS, boardView, cleanNickname, pickGroup, rankBoard, settleWeek, weekKey, weekStart, weeklyXp,
+  LEAGUE, REPORT_REASON_IDS, boardView, cleanNickname, pickGroup, rankBoard, settleWeek, validPid, weekKey, weekStart, weeklyXp,
 } from './league.js'
 import { avatarOrDefault, readAvatar, sameAvatar } from './avatar.js'
 
@@ -34,13 +34,13 @@ const iso = ms => new Date(ms).toISOString()
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 export const svcHeaders = (e, extra = {}) => ({ apikey: e.service, Authorization: `Bearer ${e.service}`, ...extra })
 
-async function call(e, path, init = {}) {
+export async function call(e, path, init = {}) {
   const res = await fetch(`${e.url}/rest/v1/${path}`, { ...init, headers: svcHeaders(e, init.headers) })
   if (res.status === 404) throw new NotSetUp(path.split('?')[0])
   return res
 }
 
-async function select(e, path) {
+export async function select(e, path) {
   const res = await call(e, path)
   if (!res.ok) throw new Error(`rest ${res.status}`)
   const rows = await res.json()
@@ -59,7 +59,7 @@ async function selectAll(e, path, maxPages = 10) {
   throw new Error('league too big for one pass')
 }
 
-const send = (e, path, method, body, prefer = 'return=minimal') =>
+export const send = (e, path, method, body, prefer = 'return=minimal') =>
   call(e, path, { method, headers: { ...JSON_HEADERS, Prefer: prefer }, body: JSON.stringify(body) })
 
 // ── the week ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -111,7 +111,7 @@ export function newPid() {
   globalThis.crypto.getRandomValues(bytes)
   return [...bytes].map(b => PID_CHARS[b % PID_CHARS.length]).join('')
 }
-export const validPid = p => typeof p === 'string' && /^[a-hj-km-np-z2-9]{8}$/.test(p)
+export { validPid }
 
 export async function getMember(e, userId) {
   const rows = await select(e, `league_members?user_id=eq.${enc(userId)}&select=${MEMBER_COLS}&limit=1`)
@@ -170,14 +170,19 @@ export async function boardFor(e, member, state, { now = Date.now(), compact = f
 /**
  * One call that does what every screen needs: closes the old week if it is a new one, brings the caller's row up to date, and returns
  * their board. { member: null } for someone who has not joined, { removed: true } for someone the owner took off.
+ * `standingRow` also hands back the caller's row (as it is now) and the week's state, for the parts of a page that are built from them.
  */
-export async function standing(e, userId, { now = Date.now(), avatar = null, compact = false } = {}) {
+export async function standingRow(e, userId, { now = Date.now(), avatar = null, compact = false } = {}) {
   const state = await ensureWeek(e, now)
   const row = await getMember(e, userId)
-  if (!row) return { member: null, open: state.open }
-  if (row.hidden) return { member: null, removed: true, open: state.open }
+  if (!row) return { view: { member: null, open: state.open }, state }
+  if (row.hidden) return { view: { member: null, removed: true, open: state.open }, state }
   const member = await syncMember(e, row, { now, avatar })
-  return { member: true, ...(await boardFor(e, member, state, { now, compact })) }
+  return { member, state, view: { member: true, ...(await boardFor(e, member, state, { now, compact })) } }
+}
+
+export async function standing(e, userId, opts = {}) {
+  return (await standingRow(e, userId, opts)).view
 }
 
 /** After some practice: brings the caller's XP up to date and says nothing else (the board is only read when someone opens it). */
@@ -191,7 +196,7 @@ export async function syncOnly(e, userId, { now = Date.now(), avatar = null } = 
 
 // ── joining, renaming, leaving, reporting ────────────────────────────────────────────────────────────────────────
 
-const removed = () => new LeagueError(403, 'removed', 'Your place in the league was removed by the ELLTPulse team. Please contact us if you think this is a mistake.')
+export const removed = () => new LeagueError(403, 'removed', 'Your place in the league was removed by the ELLTPulse team. Please contact us if you think this is a mistake.')
 
 export async function joinLeague(e, userId, { nickname, avatar = null, now = Date.now() } = {}) {
   const clean = cleanNickname(nickname)

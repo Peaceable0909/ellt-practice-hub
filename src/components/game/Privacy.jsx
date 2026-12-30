@@ -8,7 +8,7 @@ import { quietCard } from '../PlanBits'
 // The privacy page, in plain language. It describes what the app really does (see the notes in docs/GAME.md);
 // if the app changes what it collects or who it sends data to, change this page in the same pull request.
 
-const UPDATED = '28 December 2026'
+const UPDATED = '30 December 2026'
 const CONTACT = contactAddress(import.meta.env.VITE_CONTACT_EMAIL)
 
 const h2 = { fontSize: 19, fontWeight: 900, color: 'var(--text)', margin: '28px 0 8px', scrollMarginTop: 16 }
@@ -29,7 +29,7 @@ export default function Privacy({ loggedIn, dark, setDark }) {
           <li>{ADS_LIVE
             ? 'We do not sell your information. Google ads load only on pages with something to read, and only if you tap "Allow ads".'
             : 'We do not sell your information, and no advertising or tracking code runs on this site.'}</li>
-          <li>The weekly league is optional. If you join, other students see only a league name, your buddy and your weekly XP.</li>
+          <li>The weekly league is optional. If you join, other students see only a league name, your buddy and your weekly XP. Friends are optional too, and a friend sees nothing more.</li>
           <li>You can delete your account yourself at any time, and ask us to correct your information.</li>
         </ul>
       </div>
@@ -41,6 +41,7 @@ export default function Privacy({ loggedIn, dark, setDark }) {
         <li><b>Your study plan:</b> the plan you chose, its start date, your session times and time zone, whether you want reminder emails, your exam date if you add one, and which sessions you have finished.</li>
         <li><b>Your buddy:</b> the picture you build for your profile (which animal, colours and extras you chose). It is saved in your account, and your mentor sees it next to your name.</li>
         <li><b>Your weekly league entry, only if you join:</b> the league name you choose, your buddy picture, your XP for the week (worked out from your saved results), the league you are in, and how many weeks in a row you earned no XP. If you report someone's name we keep that report, with the name, the reason and that it came from you. You are not in the league unless you join, and you can leave at any time, which deletes your entry and any reports about your name.</li>
+        <li><b>Your friends, only if you use them:</b> who your friends are, the friend requests you sent or received that nobody has answered yet, the students you blocked, and whether you let other students send you requests. These are kept as account numbers with the time they were made: no names, no messages. Leaving the league deletes your friends, your requests and your blocks (a block someone placed on you is deleted when they leave, or when you delete your account).</li>
         <li><b>Messages:</b> notes and emails your mentor sends you through the site.</li>
         <li><b>Your email choices:</b> the day your welcome email was sent, and whether you unsubscribed from progress emails. Both are kept on your account so that we never send the welcome twice and never email you after you unsubscribe.</li>
         <li><b>If you buy the full course:</b> that you paid, the amount, the date and the payment provider's reference for the payment. That is all we keep: your card details never reach us.</li>
@@ -53,6 +54,7 @@ export default function Privacy({ loggedIn, dark, setDark }) {
         <li><b>Mentors.</b> A mentor can see your name, email address, buddy, study plan, results (including written answers and feedback), how often you practise, and whether you have the full course (if you paid, how much and when). They can write you notes, send you emails, and open the full course for you as a gift. When you sign up the sign-up page tells you this.</li>
         <li><b>The site owner.</b> The person who runs ELLTPulse can see everything a mentor can, and also when you joined, when you last signed in, how you signed up and whether you confirmed your email address. They use it to see how the site is doing, to answer you when you write to us and to keep accounts safe. They can email you, give you the full course, block an account that is being misused and delete an account when its owner asks. They can also keep a private note on an account, for example that you asked to stop the emails. Nobody else sees those notes, and you do not see them either. If you join the weekly league, the owner can also see which account is behind your league name, so that a report about a name can be dealt with, and can reset a name that breaks the rules or take someone out of the league.</li>
         <li><b>Other students in the weekly league, only if you join.</b> They see your league name, your buddy picture, this week's XP and your place on the board. They never see your real name, your email address, your scores or your answers, and nobody can find your account from your league name. A student can report a name, and the site owner reads the report. Who sent a report is not shown to the student it is about.</li>
+        <li><b>Your friends in the league, if you add any.</b> A friend sees exactly what any student in the league sees: your league name, your buddy picture, your league and this week's XP. Nobody else can see who your friends are, who asked you to be a friend, or who you blocked, and a student you blocked is not told. Friends do not appear in the Admin area, and a request cannot be sent to you if you switch requests off. Like all the data on the site, the friends tables are held in our database, which only the person who runs the site can open.</li>
         <li><b>The companies that run the site for us.</b> Supabase stores the database and handles sign-in. Vercel and Cloudflare serve the website and keep ordinary server logs (such as your IP address and the pages you open) to keep the site secure and running. Google Fonts supplies the site's typefaces, so your browser also asks Google's servers for them whenever a page opens, which shows Google your IP address. Google provides the AI that gives feedback on writing and speaking (it receives the question and your answer, not your name or email address; <Link to="/ai" style={{ color: 'var(--blueT)', fontWeight: 800 }}>how we use AI</Link> has the details), sends our emails, and signs you in if you choose Google.</li>
         <li><b>The payment provider, if you buy the full course.</b> The one-time payment is handled by Stripe, Paystack or Flutterwave. You type your card details on their page, not ours. They also receive a private account number for you, so we can match the payment to your account, and Paystack and Flutterwave receive your email address because they need one. They keep the payment records their own rules require, and they have their own privacy policies.</li>
         {ADS_LIVE && <li><b>Google, if you allow ads.</b> Only if you tap "Allow ads" on a page that can show them, Google's ad code runs in your browser and Google receives what any website receives from a browser (your IP address, your browser type and the address of the page). <a href="#google-ads" style={{ color: 'var(--blueT)', fontWeight: 800 }}>Ads from Google</a> has the details.</li>}
@@ -98,7 +100,8 @@ export default function Privacy({ loggedIn, dark, setDark }) {
       <ul style={ul}>
         <li><Link to="/delete-account" style={{ color: 'var(--blueT)', fontWeight: 800 }}>Delete your account</Link> yourself, or ask to see or correct what we hold about you.</li>
         <li>Switch off reminder emails in <b>Edit My Plan</b>, and unsubscribe from progress emails with the link at the bottom of any of them.</li>
-        <li>Leave the weekly league whenever you like, on the league page. Your league name is deleted, and your lessons, results and XP stay.</li>
+        <li>Leave the weekly league whenever you like, on the league page. Your league name, your friends, your friend requests and your blocks are deleted, and your lessons, results and XP stay.</li>
+        <li>Remove a friend, take back a request, block a student or switch friend requests off whenever you like, on the Friends tab of the league page.</li>
         <li>Sign out, or clear your browser data, to remove ELLTPulse from a shared device.</li>
       </ul>
 

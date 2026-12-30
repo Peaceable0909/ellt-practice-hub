@@ -8,12 +8,19 @@ export const GAS_URL = 'https://script.test/exec'
 export const SERVICE = 'service-key-secret'
 export const ANON = 'anon-key'
 
-export function makeBackend({ tokens = {}, users = [], schedules = [], results = [], profiles = [], adminPolicy = null, gasFails = [], gasVersion = 3, gasSecret = 'gas-secret-xyz', gasQuota = 1000, adminWriteFails = false, adminLog = null, scheduled = null, visits = null, league = null, deleteFails = false } = {}) {
+export function makeBackend({ tokens = {}, users = [], schedules = [], results = [], profiles = [], adminPolicy = null, gasFails = [], gasVersion = 3, gasSecret = 'gas-secret-xyz', gasQuota = 1000, adminWriteFails = false, adminLog = null, scheduled = null, visits = null, league = null, deleteFails = false, friends = null } = {}) {
   const calls = []        // every request, for assertions
   const mail = []         // emails the "Apps Script" accepted, one entry per recipient
   const gasCalls = []     // every request body the "Apps Script" received (one per call, however many emails it carried)
   const state = { users: users.map(u => ({ ...u, app_metadata: { ...(u.app_metadata || {}) } })) }
   const keys = new Set()  // message keys the version 3 script has already sent (it remembers them for three days)
+  // The friend tables (docs/sql/friends.sql): the key that makes a row unique, the columns that must be in the league, and the checks
+  const FRIEND_TABLES = {
+    friend_links: { key: ['a', 'b'], refs: ['a', 'b'], ok: r => typeof r.a === 'string' && typeof r.b === 'string' && r.a < r.b },
+    friend_requests: { key: ['from_user', 'to_user'], refs: ['from_user', 'to_user'], ok: r => r.from_user !== r.to_user },
+    friend_blocks: { key: ['blocker', 'blocked'], refs: ['blocker'], ok: r => r.blocker !== r.blocked },   // "blocked" points at the account, not the league member
+    friend_prefs: { key: ['user_id'], refs: ['user_id'], ok: () => true },
+  }
 
   // Like the database: a missing value is never greater or smaller than anything, and numbers compare as numbers
   const NUMBER = /^-?\d+(\.\d+)?$/
@@ -24,18 +31,33 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
     return x < y ? -1 : x > y ? 1 : 0
   }
 
+  // Does one row pass one filter ("eq.5", "in.(a,b)", "is.null" ...)? A filter this stand-in does not know is an error, never a silent "yes".
+  const passes = (r, k, v) => {
+    if (v.startsWith('eq.')) return String(r[k]) === v.slice(3)
+    if (v.startsWith('neq.')) return String(r[k]) !== v.slice(4)
+    if (v.startsWith('gte.')) { const c = compare(r[k], v.slice(4)); return c !== null && c >= 0 }
+    if (v.startsWith('lte.')) { const c = compare(r[k], v.slice(4)); return c !== null && c <= 0 }
+    if (v.startsWith('gt.')) { const c = compare(r[k], v.slice(3)); return c !== null && c > 0 }
+    if (v.startsWith('lt.')) { const c = compare(r[k], v.slice(3)); return c !== null && c < 0 }
+    if (v.startsWith('in.(')) return v.slice(4, -1).split(',').includes(r[k])
+    if (v.startsWith('not.like.')) return !String(r[k]).startsWith(v.slice(9).replace('*', ''))
+    if (v.startsWith('like.')) return String(r[k]).startsWith(v.slice(5).replace('*', ''))
+    if (v === 'is.null') return r[k] === null || r[k] === undefined
+    if (v === 'not.is.null') return !(r[k] === null || r[k] === undefined)
+    throw new Error(`the fake backend does not know the filter ${k}=${v}`)
+  }
+
   const pick = (rows, params) => {
     let out = rows
     for (const [k, v] of params) {
-      if (['select', 'order', 'limit', 'offset'].includes(k)) continue
-      if (v.startsWith('eq.')) out = out.filter(r => String(r[k]) === v.slice(3))
-      else if (v.startsWith('gte.')) out = out.filter(r => { const c = compare(r[k], v.slice(4)); return c !== null && c >= 0 })
-      else if (v.startsWith('lt.')) out = out.filter(r => { const c = compare(r[k], v.slice(3)); return c !== null && c < 0 })
-      else if (v.startsWith('lte.')) out = out.filter(r => { const c = compare(r[k], v.slice(4)); return c !== null && c <= 0 })
-      else if (v.startsWith('gt.')) out = out.filter(r => { const c = compare(r[k], v.slice(3)); return c !== null && c > 0 })
-      else if (v.startsWith('in.(')) { const set = v.slice(4, -1).split(','); out = out.filter(r => set.includes(r[k])) }
-      else if (v.startsWith('not.like.')) { const p = v.slice(9).replace('*', ''); out = out.filter(r => !String(r[k]).startsWith(p)) }
-      else if (v.startsWith('like.')) { const p = v.slice(5).replace('*', ''); out = out.filter(r => String(r[k]).startsWith(p)) }
+      if (['select', 'order', 'limit', 'offset', 'on_conflict'].includes(k)) continue
+      if (k === 'or') {
+        // or=(a.eq.X,b.eq.X): each part is column.filter, and a row passes when any part does (no nesting, which nothing here needs)
+        const parts = v.replace(/^\(|\)$/g, '').split(',').map(part => { const dot = part.indexOf('.'); return [part.slice(0, dot), part.slice(dot + 1)] })
+        out = out.filter(r => parts.some(([col, f]) => passes(r, col, f)))
+      } else {
+        out = out.filter(r => passes(r, k, v))
+      }
     }
     const orders = (params.get('order') || '').split(',').map(o => /^([a-z_]+)\.(asc|desc)$/.exec(o.trim())).filter(Boolean)
     if (orders.length) {
@@ -162,10 +184,11 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
         student_schedules: schedules, ellt_test_results: results, profiles, ...(adminLog ? { admin_log: adminLog } : {}),
         ...(scheduled ? { admin_scheduled: scheduled } : {}), ...(visits ? { site_visits: visits } : {}), library_articles: [],
         ...(league ? { league_state: league.state, league_members: league.members, league_reports: league.reports } : {}),
+        ...(league && friends ? { friend_links: friends.links, friend_requests: friends.requests, friend_blocks: friends.blocks, friend_prefs: friends.prefs } : {}),
       }[table]
       if (!data) return reply(404, { message: 'no table' })
       // Tables that only the server may touch (row security on, nothing granted to the browser's roles)
-      if (!isService && ['admin_log', 'admin_scheduled', 'site_visits', 'league_state', 'league_members', 'league_reports'].includes(table)) return reply(401, { message: 'jwt' })
+      if (!isService && ['admin_log', 'admin_scheduled', 'site_visits', 'league_state', 'league_members', 'league_reports', 'friend_links', 'friend_requests', 'friend_blocks', 'friend_prefs'].includes(table)) return reply(401, { message: 'jwt' })
       const wantRows = String(headers.prefer || '').includes('return=representation')
       if (init.method === 'POST') {
         if (!isService) return reply(401, { message: 'jwt' })
@@ -177,6 +200,22 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
         if (table === 'league_members') {
           for (const col of ['user_id', 'pid', 'nick_key']) if (data.some(r => r[col] === row[col])) return clash(col === 'user_id' ? 'league_members_pkey' : `league_members_${col}_key`, col)
           data.push({ synced_at: null, last_week: null, hidden: false, name_changed_at: null, idle: 0, joined_at: now, ...row })
+          return reply(201, [])
+        }
+        if (FRIEND_TABLES[table]) {
+          const spec = FRIEND_TABLES[table]
+          const bad = (status, code, message) => reply(status, { code, message })
+          for (const one of Array.isArray(row) ? row : [row]) {
+            if (!spec.ok(one)) return bad(400, '23514', `new row for relation "${table}" violates check constraint "${table}_check"`)
+            for (const col of spec.refs) if (!league.members.some(m => m.user_id === one[col])) return bad(409, '23503', `insert or update on table "${table}" violates foreign key constraint "${table}_${col}_fkey"`)
+            const same = data.find(r => spec.key.every(c => r[c] === one[c]))
+            if (same) {
+              if (String(headers.prefer || '').includes('ignore-duplicates')) continue
+              if (String(headers.prefer || '').includes('merge-duplicates')) { Object.assign(same, one); continue }
+              return clash(`${table}_pkey`, spec.key.join(', '))
+            }
+            data.push({ created_at: now, ...one })
+          }
           return reply(201, [])
         }
         if (table === 'league_reports') {
@@ -204,9 +243,14 @@ export function makeBackend({ tokens = {}, users = [], schedules = [], results =
       if (init.method === 'DELETE') {
         if (!isService) return reply(401, { message: 'jwt' })
         if (deleteFails) return reply(500, { message: 'boom' })
-        const col = [...url.searchParams.keys()][0]
-        const want = url.searchParams.get(col).slice(3)
-        for (let i = data.length - 1; i >= 0; i--) if (String(data[i][col]) === want) data.splice(i, 1)
+        if (![...url.searchParams.keys()].some(k => !['select', 'limit', 'offset'].includes(k))) return reply(400, { message: 'DELETE requires a WHERE clause' })
+        const gone = pick(data, url.searchParams)
+        for (const r of gone) data.splice(data.indexOf(r), 1)
+        if (table === 'league_members' && friends) {   // the friend tables point at the league member with "on delete cascade"
+          const ids = new Set(gone.map(r => r.user_id))
+          const drop = (rows, cols) => { for (let i = rows.length - 1; i >= 0; i--) if (cols.some(c => ids.has(rows[i][c]))) rows.splice(i, 1) }
+          drop(friends.links, ['a', 'b']); drop(friends.requests, ['from_user', 'to_user']); drop(friends.blocks, ['blocker']); drop(friends.prefs, ['user_id'])
+        }
         return new Response(null, { status: 204 })
       }
       let visible = data

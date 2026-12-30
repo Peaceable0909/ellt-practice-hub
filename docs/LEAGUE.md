@@ -2,7 +2,7 @@
 
 An optional board where students compete for the week, a little like the leagues in Duolingo. A student picks a **league name** (never their real name) and joins a board of up to 30 students. The XP they earn from lessons, practice and the Daily 5 between Monday and Sunday decides their place. When the week ends the top of each board moves up a league, the bottom moves down, and everyone starts again from nothing.
 
-This is **stage 1** of the social layer. Following friends (stage 2) and a small friends-only chat (stage 3) are planned and **not built** (see the end of this page).
+This is **stage 1** of the social layer. **Friends** (stage 2) are built: see [FRIENDS.md](FRIENDS.md). A small friends-only chat (stage 3) is planned and **not built** (see the end of this page).
 
 ## What a student sees
 
@@ -61,7 +61,6 @@ Normal calls are small: at most 8 outgoing requests and a fraction of a millisec
 
 ## Not built
 
-- **Following and friends** (stage 2): friend requests, a friends list and a friends-only board, using the public id.
 - **A small chat** (stage 3) between friends only, with report and block, an Admin screen for it, and updated terms and privacy text. Students may be minors, so it will be opt-in and private by default.
 - Streak and achievement leagues, a "league of my school or class", prizes, and push notifications about the week's end.
 - A fresh start for someone the owner removed: **Restore** puts the student back on the league and board they had, and the next close mixes them in with everyone else.

@@ -516,6 +516,29 @@ test('the System screen reports the league tables and whether the league is on, 
   assert.ok(!old.includes('Weekly league'), 'an answer from an older server still draws')
 })
 
+test('the System screen reports the friends tables, and offers the friends setup text only once the league step is done and friends are missing', async () => {
+  const tables = (league, friends) => system({ database: { serviceKey: 'ok', tables: { results: 'ok', schedules: 'ok', profiles: 'ok', library: 'ok', adminLog: 'ok', scheduled: 'ok', visits: 'ok', league, ...(friends ? { friends } : {}) } }, league: { enabled: true } })
+  const body = async s => shown(await page('src/components/Admin/System.jsx', { named: 'SystemBody', props: { s } }))
+  const ok = await body(tables('ok', 'ok'))
+  for (const w of ['Friends tables', 'Friends in the league', 'Students in the league can add friends']) assert.ok(ok.includes(w), w)
+  assert.ok(!ok.includes('Not created') || !/Friends tables Not created/.test(ok), 'nothing is missing')
+  const missing = await body(tables('ok', 'missing'))
+  assert.ok(/Friends tables Not created/.test(missing), 'the row says it is not created')
+  assert.ok(/Friends in the league Waiting/.test(missing) && missing.includes('It needs its tables first'))
+  const early = await body(tables('missing', 'missing'))
+  assert.ok(early.includes('It needs the weekly league first, then its own tables.'), 'the order of the two steps is explained')
+  const old = await body(tables('ok'))
+  assert.ok(!old.includes('Friends tables') && !old.includes('Friends in the league'), 'an answer from an older server still draws')
+  assert.ok(!/\p{Extended_Pictographic}/u.test(ok + missing + early), 'no emoji')
+})
+
+test('the setup box for friends holds the text of docs/sql/friends.sql, and appears under the System screen code only in the right state', () => {
+  const source = readFileSync('src/components/Admin/System.jsx', 'utf8')
+  assert.ok(/tables\.league === 'ok' && state\.data\?\.database\.tables\.friends === 'missing'/.test(source), 'friends first needs the league step')
+  assert.ok(source.includes('sql={FRIENDS_SQL}') && source.includes("from '../../lib/friendsSql'"))
+  assert.ok(source.includes('Turn on friends in the league (one step, once)'))
+})
+
 test('the history says what was done to a league name, with the name', async () => {
   const rowsState = { status: 'ready', reload() {}, data: { ok: true, missing: false, ready: true, rows: [
     { at: at(1), admin: 'owner@example.com', kind: 'league_remove', target: AMINA.id, detail: { nickname: 'Kofi M' } },

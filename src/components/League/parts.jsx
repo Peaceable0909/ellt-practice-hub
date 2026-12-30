@@ -29,17 +29,28 @@ const MARKS = {
   down: { Icon: ChevronDown, color: 'var(--coral)', word: 'moving down' },
 }
 
-/** One student on the board. `onReport` is left out for the student's own row. */
-export function BoardRow({ row, onReport }) {
+/**
+ * One student on the board. `onReport` is left out for the student's own row. With `onOpen` the name opens a small window about that
+ * student (src/components/League/Person.jsx); `row.sub` is a second line under the name (a friend's league).
+ */
+export function BoardRow({ row, onReport, onOpen }) {
   const mark = MARKS[row.move]
   const Marker = mark ? mark.Icon : null
+  const who = (
+    <>
+      <Avatar avatar={row.avatar} size={36} />
+      <span className="lg-nm">
+        <span className="lg-name"><span className="lg-sr">{ordinal(row.rank)}: </span>{row.nickname}{row.you && <span className="lg-you">You</span>}</span>
+        {row.sub && <span className="lg-sub">{row.sub}</span>}
+      </span>
+    </>
+  )
   return (
     <li className={`lg-row${row.move === 'up' ? ' up' : row.move === 'down' ? ' down' : ''}${row.you ? ' you' : ''}`} data-pid={row.pid} data-testid="league-row">
       <span className={`lg-rank${row.rank <= 3 ? ' top' : ''}`} aria-hidden="true">{row.rank}</span>
-      <Avatar avatar={row.avatar} size={36} />
-      <span className="lg-name">
-        <span className="lg-sr">{ordinal(row.rank)}: </span>{row.nickname}{row.you && <span className="lg-you">You</span>}
-      </span>
+      {onOpen && !row.you
+        ? <button type="button" className="lg-who" onClick={() => onOpen(row)} aria-haspopup="dialog">{who}</button>
+        : <span className="lg-who plain">{who}</span>}
       <span className="lg-mark">
         {Marker && <><Marker size={18} strokeWidth={3} color={mark.color} aria-hidden="true" /><span className="lg-sr">{mark.word}</span></>}
       </span>
@@ -125,7 +136,7 @@ export function LeaveDialog({ onLeave, onClose }) {
     <div className="lvlup-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }} data-testid="league-leave">
       <div ref={root} role="dialog" aria-modal="true" aria-labelledby="lg-leave-title" aria-describedby="lg-leave-text" className="lg-dialog">
         <h2 id="lg-leave-title">Leave the league?</h2>
-        <p id="lg-leave-text">Your nickname, your place and this week's league XP are deleted. Your lessons, results and XP stay as they are. You can join again later with a nickname.</p>
+        <p id="lg-leave-text">Your nickname, your place, this week's league XP, your friends, your friend requests and the students you blocked are deleted. Your lessons, results and XP stay as they are. You can join again later with a nickname.</p>
         {error && <p className="lg-hint bad" role="alert">{error}</p>}
         <div className="lg-actions">
           <button type="button" className="duo-btn duo-btn-outline" data-autofocus="" onClick={onClose}>Stay in the league</button>

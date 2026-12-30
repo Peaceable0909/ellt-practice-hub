@@ -8,7 +8,7 @@ import { deleteMyAccount, leaveThisDevice } from '../../lib/accountApi'
 // Delete your account (docs/ACCOUNT.md). Anyone can read it; someone who is signed in also gets the form that does it.
 // Google Play asks for exactly this: a way to delete an account inside the app, and a web page that says how and what happens to the data.
 // The server (api/account.js) does the deleting. Keep this page and that file saying the same thing: a test reads both.
-const UPDATED = '24 December 2026'
+const UPDATED = '30 December 2026'
 
 const field = { display: 'block', width: '100%', boxSizing: 'border-box', fontSize: 16, margin: '6px 0 14px' }
 const redButton = { minHeight: 48, padding: '0 22px', borderRadius: 14, background: 'var(--coral)', color: '#fff', borderBottom: '4px solid rgba(0,0,0,0.28)' }
@@ -88,6 +88,7 @@ export default function DeleteAccount(props) {
         <li>every result: lessons, practice tests and mock tests, with the answers you wrote and the AI feedback on them;</li>
         <li>your study plan, your reminder choices and which sessions you finished (your XP, level, streak, goals and achievements are worked out from these, so they go too);</li>
         <li>the notes your mentor or the site owner saved about you, and what the site owner's private history says about your account;</li>
+        <li>your weekly league name and place, and, if you used them, your friends, your friend requests and the students you blocked;</li>
         <li>your email choices, such as having unsubscribed from progress emails;</li>
         <li>the record that you unlocked the full course, if you did. It cannot be moved to a new account.</li>
       </UL>
