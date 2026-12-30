@@ -5,10 +5,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 
 const root = new URL('../', import.meta.url)
 const read = p => readFileSync(new URL(p, root), 'utf8')
-const SMALL_PRINT = 'Independent study tool. Not affiliated with Oxford, Cambridge, IELTS, Duolingo or any exam board.'
+// Just this short line: the owner chose to drop the "Not affiliated with ..." sentence from the videos and the Facebook posts.
+const SMALL_PRINT = 'Independent study tool.'
 const PAGES = { 'video.html': read('marketing/video/video.html'), 'kinetic.html': read('marketing/video/kinetic.html') }
 const voice = JSON.parse(read('marketing/video/audio/script.json')).lines
 
@@ -23,6 +25,8 @@ for (const [name, html] of Object.entries(PAGES)) {
     const at = html.indexOf(SMALL_PRINT)
     assert.ok(at > 0, 'the small print is missing')
     assert.ok(at > html.lastIndexOf('<section'), 'the small print must be inside the last scene')
+    assert.match(html, />Independent study tool\.<\/div>/, 'the small print is the short line on its own')
+    assert.ok(!/not affiliated/i.test(visible(html)), 'the "Not affiliated with ..." sentence is gone')
   })
 
   test(`${name}: says only what the site says`, () => {
@@ -46,6 +50,14 @@ for (const [name, html] of Object.entries(PAGES)) {
     assert.ok(d > 20 && d < 30, `duration ${d}`)
   })
 }
+
+test('the Facebook pack: post 1 ends with the same short small print as the videos, and no post says "not affiliated"', () => {
+  const posts = createRequire(import.meta.url)('../marketing/social/posts.cjs')
+  assert.equal(posts.length, 10)
+  assert.ok(posts[0].caption.endsWith(SMALL_PRINT), 'post 1 must end with the small print')
+  for (const p of posts) assert.ok(!/affiliated/i.test(p.caption + ' ' + (p.firstComment || '')), `post ${p.n} says "not affiliated"`)
+  assert.ok(!/affiliated/i.test(read('marketing/social/README.md')), 'the pack notes still say "not affiliated"')
+})
 
 test('kinetic.html: every scene starts on the beat of the music (120 a minute)', () => {
   const T = /const T = \{([^}]+)\}/.exec(PAGES['kinetic.html'])[1]

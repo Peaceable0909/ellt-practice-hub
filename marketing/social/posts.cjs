@@ -19,7 +19,7 @@ ELLTPulse is a free place to practise Listening, Reading, Writing and Speaking. 
 
 It works on your phone and takes a minute to start: elltpulse.com
 
-Independent study tool. Not affiliated with Oxford, Cambridge, IELTS, Duolingo or any exam board.`,
+Independent study tool.`,
   },
   {
     n: 2, day: 2, name: 'The Daily 5', link: SITE + '/play',
