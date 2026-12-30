@@ -5,7 +5,7 @@ import { Page, H2, P, UL, A, Short, WriteToUs } from './Doc'
 // them for ads or payments. What is deliberately NOT here, because only the owner can decide it: which country's law
 // applies, a refund policy, and the legal name of whoever runs the site.
 
-const UPDATED = '28 December 2026'
+const UPDATED = '30 December 2026'
 
 export default function Terms(props) {
   return (
@@ -15,7 +15,7 @@ export default function Terms(props) {
         'ELLTPulse is a practice tool, not an exam. Scores and feedback are estimates.',
         'Be 13 or older, keep your password private and use the site fairly.',
         'What you write is yours. We keep it and share it only as the privacy page says.',
-        'The weekly league is optional. Keep your league name kind, and free of personal details.',
+        'The weekly league and friends are optional. Keep your league name kind and free of personal details, and be kind with friend requests.',
         'We may change or stop parts of the site, and we may change these terms.',
       ]} />
 
@@ -57,6 +57,15 @@ export default function Terms(props) {
         <li>Choose a name that is kind and clean. Please do not use a rude or offensive name, a name that pretends to be the ELLTPulse team, a mentor or another person, or a name that shows your real name, phone number, email address or social media account.</li>
         <li>If you see a name that breaks these rules, tap the flag next to it. The site owner reads every report.</li>
         <li>We may reset a league name, take someone out of the league, or switch the league off. A reset gives a plain name such as "Learner 4821" and does not touch your lessons, results or XP.</li>
+      </UL>
+
+      <H2>Friends in the league</H2>
+      <P>Friends are optional and only for students in the league. You can send a friend request to a student with their friend code or their league name, and they choose whether to accept. Friends see each other on a private friends board. It shows the same things the league shows: a league name, a buddy picture, the league and the XP for the week.</P>
+      <UL>
+        <li>Be kind. Do not send requests again and again to a student who has not accepted, and do not use a request to pester, frighten, trick or pressure anyone.</li>
+        <li>You can remove a friend, take back a request, switch requests off, or block a student at any time. A student you block is not told, and cannot send you requests.</li>
+        <li>Do not share a friend code to collect friends for a reason that is not studying, and do not pass on what you learn about another student.</li>
+        <li>We may delete requests, take someone out of the league, or switch friends off if they are used to bother people.</li>
       </UL>
 
       <H2>Mentors</H2>

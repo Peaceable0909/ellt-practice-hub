@@ -2,6 +2,7 @@
 import { Link } from 'react-router-dom'
 import { useAdminData } from '../../lib/adminApi'
 import { LEAGUE_SQL } from '../../lib/leagueSql'
+import { FRIENDS_SQL } from '../../lib/friendsSql'
 import { Card, Empty, Head, Loaded, SqlSetup, StatusRow, When, logWords } from './ui'
 
 const RUNTIME = { cloudflare: 'Cloudflare', vercel: 'Vercel', other: 'a server' }
@@ -21,6 +22,7 @@ export default function System() {
       <Loaded state={state} label="Checking everything">{s => <SystemBody s={s} />}</Loaded>
       {setupLater(state.data) && <div style={{ marginTop: 22 }}><SqlSetup title="Turn on sending later and the visit counter (one step, once)" intro="Some tables the Admin area uses are not created yet. This text creates them. It leaves what you already have alone." /></div>}
       {state.data?.database.tables.league === 'missing' && <div style={{ marginTop: 22 }}><SqlSetup sql={LEAGUE_SQL} title="Turn on the weekly league (one step, once)" intro="The league keeps its members, the week and the reports in a few small tables. This text creates them. It leaves what you already have alone." /></div>}
+      {state.data?.database.tables.league === 'ok' && state.data?.database.tables.friends === 'missing' && <div style={{ marginTop: 22 }}><SqlSetup sql={FRIENDS_SQL} title="Turn on friends in the league (one step, once)" intro="Friends keep who is friends with whom, the requests waiting for an answer and the students someone blocked, as account numbers only. This text creates the tables. It leaves what you already have alone." /></div>}
       <HistoryCard state={history} missing={state.data?.database.tables.adminLog === 'missing'} />
     </>
   )
@@ -66,6 +68,9 @@ export function SystemBody({ s }) {
     ...(db.tables.league === undefined ? [] : [db.tables.league === 'ok'
       ? { tone: 'good', label: 'Weekly league tables', detail: 'Members, the week and the reports are kept here. A league name, a buddy and weekly XP: nothing else about a student.' }
       : { tone: 'warn', label: 'Weekly league tables', word: db.tables.league === 'missing' ? 'Not created' : 'Problem', detail: 'Optional. Without them the weekly league stays closed. The box below shows what to run.' }]),
+    ...(db.tables.friends === undefined ? [] : [db.tables.friends === 'ok'
+      ? { tone: 'good', label: 'Friends tables', detail: 'Who is friends with whom, waiting requests and blocks are kept here as account numbers only: no names and no messages.' }
+      : { tone: 'warn', label: 'Friends tables', word: db.tables.friends === 'missing' ? 'Not created' : 'Problem', detail: db.tables.league === 'ok' ? 'Optional. Without them the league has no Friends tab. The box below shows what to run.' : 'Optional. They need the weekly league tables first.' }]),
     ...(db.tables.visits === undefined ? [] : [db.tables.visits === 'ok'
       ? { tone: 'good', label: 'Visit counter table', detail: 'Whole numbers per day. Nothing about any one person.' }
       : { tone: 'warn', label: 'Visit counter table', word: db.tables.visits === 'missing' ? 'Not created' : 'Problem', detail: 'Optional. Without it visits are not counted. The box below shows what to run.' }]),
@@ -113,6 +118,11 @@ export function SystemBody({ s }) {
       !s.league.enabled
         ? { tone: 'warn', label: 'Weekly league', word: 'Off', detail: 'LEAGUE is set to "off", so students do not see the league. Remove that setting to open it.' }
         : { tone: db.tables.league === 'ok' ? 'good' : 'warn', label: 'Weekly league', word: db.tables.league === 'ok' ? 'On' : 'Waiting', detail: db.tables.league === 'ok' ? 'Students can join from the Today screen. See the League screen for members and reports.' : 'It needs its tables first. The box below shows what to run.' },
+    ] : []),
+    ...(s.league && db.tables.friends !== undefined && s.league.enabled ? [
+      db.tables.friends === 'ok'
+        ? { tone: 'good', label: 'Friends in the league', word: 'On', detail: 'Students in the league can add friends from the League screen: a request, then an answer. They can block and report.' }
+        : { tone: 'warn', label: 'Friends in the league', word: 'Waiting', detail: db.tables.league === 'ok' ? 'It needs its tables first. The box below shows what to run.' : 'It needs the weekly league first, then its own tables.' },
     ] : []),
     s.ai.key
       ? { tone: 'good', label: 'Writing and speaking feedback', detail: `On. Each person can ask for ${s.ai.dailyLimit} a day.` }

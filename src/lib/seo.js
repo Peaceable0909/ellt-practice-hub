@@ -51,7 +51,7 @@ const PLAY = {
 }
 
 const PRIVACY = {
-  path: '/privacy', label: 'Privacy', schema: 'WebPage', modified: '2026-12-28',
+  path: '/privacy', label: 'Privacy', schema: 'WebPage', modified: '2026-12-30',
   title: 'Privacy policy | ELLTPulse',
   description: 'What ELLTPulse stores about you, who can see it, and how to ask for it to be changed or deleted.',
 }
@@ -67,7 +67,7 @@ const TRUST_SEO = {
     description: 'What has changed on ELLTPulse lately: new units, new practice, and fixes you can see.',
   },
   '/help': {
-    modified: '2026-12-28', schema: 'WebPage', title: 'Help centre and FAQ | ELLTPulse',
+    modified: '2026-12-30', schema: 'WebPage', title: 'Help centre and FAQ | ELLTPulse',
     description: 'Answers to common questions about ELLTPulse: accounts, passwords, lessons, the Daily 5, XP, speaking practice and your information.',
   },
   '/contact': {
@@ -75,11 +75,11 @@ const TRUST_SEO = {
     description: 'How to reach ELLTPulse, report a problem, ask about your information, or tell us about a mistake in a lesson.',
   },
   '/delete-account': {
-    modified: '2026-12-24', schema: 'WebPage', title: 'Delete your account | ELLTPulse',
+    modified: '2026-12-30', schema: 'WebPage', title: 'Delete your account | ELLTPulse',
     description: 'How to delete your ELLTPulse account and everything kept on it: what is removed, what is kept for a short time, and what to do if you cannot log in.',
   },
   '/terms': {
-    modified: '2026-12-28', schema: 'WebPage', title: 'Terms of use | ELLTPulse',
+    modified: '2026-12-30', schema: 'WebPage', title: 'Terms of use | ELLTPulse',
     description: 'The rules for using ELLTPulse, in plain language: who can use it, how to use it fairly, what your scores mean and what we cannot promise.',
   },
   '/cookies': {

@@ -332,7 +332,7 @@ const full = (over = {}) => ({
     row(today, 'from', 'Google', 5, 5), row(today, 'from', 'Direct', 7, 7), row(today, 'tag', 'fb-post-3', 2, 2),
     row(today, 'country', 'NG', 9, 9), row(today, 'country', 'unknown', 3, 3), row(today, 'device', 'phone', 10, 10), row(today, 'device', 'computer', 2, 2),
     row(today, 'who', 'signed in', 4, 4), row(today, 'who', 'visitor', 8, 8), row(today, 'app', 'app', 3, 3), row(today, 'app', 'browser', 9, 9),
-  ], { now: Date.now(), range: 30 }), ...over,
+  ], { now: NOW, range: 30 }), ...over,
 })
 
 test('the Visits screen shows the totals, the charts and every breakdown in plain words, with what the numbers mean', async () => {
@@ -347,7 +347,7 @@ test('the Visits screen shows the totals, the charts and every breakdown in plai
 })
 
 test('before anything is counted the screen says what to do, and without the table it shows the one-time setup', async () => {
-  const none = visibleText(await page({ d: full({ ...buildVisits([], { now: Date.now() }) }) }))
+  const none = visibleText(await page({ d: full({ ...buildVisits([], { now: NOW }) }) }))
   assert.ok(none.includes('Nothing counted yet'))
   assert.ok(none.includes('Do Not Track'))
   const html = await page({ d: { ok: true, ready: false, missing: true, enabled: true } })

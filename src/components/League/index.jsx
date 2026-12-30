@@ -2,13 +2,16 @@
 //
 // The server decides everything (src/lib/leagueServer.js). This page only draws the answer. What other students ever see of someone is a
 // nickname, a buddy picture and this week's XP: no real name, no address, no scores.
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowDownRight, ArrowUpRight, Clock, History, Minus, Moon, Shuffle } from 'lucide-react'
 import Avatar from '../Avatar'
 import { REFRESH_MS, isMember, isRemoved, useLeague } from '../../lib/leagueApi'
 import { LEAGUE, cleanNickname, nameKey, ordinal, suggestName, tierOf, timeLeftText } from '../../lib/league'
+import { friendsReady, readTarget } from '../../lib/friends'
 import { BoardRow, LeaveDialog, PlainBadge, ReportDialog, TierBadge } from './parts'
+import { FriendsMain, FriendsRail } from './Friends'
+import PersonSheet from './Person'
 
 const when = (ms, options) => new Date(ms).toLocaleString(undefined, options)
 
@@ -24,8 +27,18 @@ export function placeLine(me, open = 1) {
 const TONE_ICON = { up: ArrowUpRight, down: ArrowDownRight, stay: Minus, rest: Moon }
 
 export default function League({ user, avatar }) {
-  const league = useLeague(user?.id, avatar)
+  const league = useLeague(user?.id, avatar, { friends: true })
   const member = isMember(league.data)
+  // The tab is part of the address, so Back works and the Today card can open the Friends tab. A friend's shared link
+  // (/league?friend=<code>) opens it with the code ready to send; nothing is kept on the device.
+  const [params, setParams] = useSearchParams()
+  const shared = (params.get('friend') || '').slice(0, 40)
+  const tab = params.get('tab') === 'friends' || shared ? 'friends' : 'league'
+  const onTab = useCallback(next => setParams(prev => {
+    const out = new URLSearchParams(prev)
+    if (next === 'friends') out.set('tab', 'friends'); else { out.delete('tab'); out.delete('friend') }
+    return out
+  }, { replace: true }), [setParams])
   const [, setTick] = useState(0)
   // the countdown moves on without asking the server
   useEffect(() => { const t = setInterval(() => setTick(n => n + 1), 30000); return () => clearInterval(t) }, [])
@@ -44,12 +57,14 @@ export default function League({ user, avatar }) {
       onRename={nickname => league.act('rename', { nickname })}
       onLeave={() => league.act('leave')}
       onReport={(pid, reason) => league.act('report', { pid, reason })}
+      tab={tab} onTab={onTab} prefill={shared && readTarget(shared).ok ? shared : ''}
+      onFriend={(op, extra) => league.act('friend', { op, ...extra })}
     />
   )
 }
 
 /** What the page shows for one answer of the server. Every state has its own text; none of them is an error code. */
-export function LeagueScreen({ status, data, avatar, now = Date.now(), onRetry, onJoin, onRename, onLeave, onReport, initialName }) {
+export function LeagueScreen({ status, data, avatar, now = Date.now(), onRetry, onJoin, onRename, onLeave, onReport, initialName, onFriend, tab = 'league', onTab, prefill = '' }) {
   if (status === 'loading' || status === 'idle') {
     return <Shell><Quiet title="Loading the league...">One moment.</Quiet></Shell>
   }
@@ -81,16 +96,16 @@ export function LeagueScreen({ status, data, avatar, now = Date.now(), onRetry, 
     )
   }
   if (!isMember(data)) return <Join avatar={avatar} open={data?.open} onJoin={onJoin} initialName={initialName} />
-  return <Board data={data} now={now} onRename={onRename} onLeave={onLeave} onReport={onReport} />
+  return <Board data={data} now={now} onRename={onRename} onLeave={onLeave} onReport={onReport} onFriend={onFriend} tab={tab} onTab={onTab} prefill={prefill} />
 }
 
-function Shell({ children, head, rail }) {
+function Shell({ children, head, rail, panel }) {
   if (!head) return <div className="app-container app-narrow fade-up"><div className="lg-stack">{children}</div></div>
   return (
     <div className="app-container app-narrow dt-wide fade-up">
       <div className="dt-split">
         <div className="dt-top">{head}</div>
-        <div className="dt-main"><div className="lg-stack">{children}</div></div>
+        <div className="dt-main"><div className="lg-stack" {...(panel ? { id: 'lg-main', role: 'tabpanel', 'aria-labelledby': panel } : {})}>{children}</div></div>
         <div className="dt-rail"><div className="lg-stack">{rail}</div></div>
       </div>
     </div>
@@ -192,10 +207,27 @@ function How({ rules, open }) {
 
 // ── on a board ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-function Board({ data, now, onRename, onLeave, onReport }) {
+function Board({ data, now, onRename, onLeave, onReport, onFriend, tab, onTab, prefill }) {
   const { me, board, week } = data
   const [reporting, setReporting] = useState(null)
+  const [person, setPerson] = useState(null)
   const [leaving, setLeaving] = useState(false)
+  // when the window closes, focus goes back to the name that opened it; if that name has left the page (a friend was removed
+  // or blocked from it), focus goes to the tab instead of falling to the top of the page
+  const sheetWas = useRef(false)
+  useEffect(() => {
+    if (person) { sheetWas.current = true; return }
+    if (!sheetWas.current) return
+    sheetWas.current = false
+    const at = document.activeElement
+    if (!at || at === document.body) document.querySelector('.lg-tab.on')?.focus()
+  }, [person])
+  // Friends are there only when the server says so (docs/sql/friends.sql has been run) and the page can act on them
+  // (an answer that only counts the waiting requests, the short one the Today card asks for, has no board to draw)
+  const friends = onFriend && friendsReady(data) && Array.isArray(data.friends.board) ? data.friends : null
+  const onFriends = !!friends && tab === 'friends'
+  // a league board row has no league of its own to show (it is yours); a blocked student's has been left out on purpose
+  const open = friends ? p => setPerson('tier' in p ? p : { ...p, tier: me.tier }) : undefined
   const left = Math.max(0, week.endsAt - now)
   const line = placeLine(me, data.open)
   const ToneIcon = TONE_ICON[line.tone]
@@ -204,8 +236,14 @@ function Board({ data, now, onRename, onLeave, onReport }) {
 
   return (
     <Shell
-      head={<Header badge={<TierBadge tier={me.tier} />} title={`${me.tierName} league`} sub={me.resting ? 'You are resting this week' : `${me.of} ${me.of === 1 ? 'student' : 'students'} on your board`} />}
-      rail={(
+      panel={friends ? `lg-tab-${onFriends ? 'friends' : 'league'}` : undefined}
+      head={(
+        <>
+          <Header badge={<TierBadge tier={me.tier} />} title={`${me.tierName} league`} sub={me.resting ? 'You are resting this week' : `${me.of} ${me.of === 1 ? 'student' : 'students'} on your board`} />
+          {friends && <Tabs tab={onFriends ? 'friends' : 'league'} onTab={onTab} waiting={friends.requests} />}
+        </>
+      )}
+      rail={onFriends ? <FriendsRail view={friends} onFriend={onFriend} onOpen={open} prefill={prefill} /> : (
         <>
           <How rules={data.rules} open={data.open} />
           <NameCard me={me} now={now} onRename={onRename} />
@@ -213,39 +251,73 @@ function Board({ data, now, onRename, onLeave, onReport }) {
         </>
       )}
     >
-      <section className="lg-card" aria-label="Your place" data-testid="league-me">
-        <div className="lg-me">
-          <Avatar avatar={me.avatar} size={56} />
-          <div className="lg-me-text">
-            <div className="lg-me-rank">{me.resting ? 'Resting' : <>{ordinal(me.rank)} <span>of {me.of}</span></>}</div>
-            <div className="lg-p" style={{ fontWeight: 800 }}>{me.nickname}, {me.xp} XP this week</div>
-            <span className={`lg-pill ${line.tone}`} data-testid="league-line"><ToneIcon size={14} strokeWidth={3} aria-hidden="true" />{line.text}</span>
-          </div>
-        </div>
-        <p className="lg-clock" style={{ margin: '12px 0 0' }}><Clock size={15} aria-hidden="true" />{timeLeftText(left)} left this week. The week ends on {when(week.endsAt, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.</p>
-        {data.open <= me.tier && !me.resting && <p className="lg-hint">This is the highest league open for now. More leagues open as more students join.</p>}
-        {me.lastWeek?.text && <p className="lg-recap" style={{ margin: '10px 0 0' }} data-testid="league-recap"><History size={15} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />{me.lastWeek.text}</p>}
-      </section>
+      {onFriends ? <FriendsMain view={friends} onFriend={onFriend} onOpen={open} /> : (
+        <>
+          <section className="lg-card" aria-label="Your place" data-testid="league-me">
+            <div className="lg-me">
+              <Avatar avatar={me.avatar} size={56} />
+              <div className="lg-me-text">
+                <div className="lg-me-rank">{me.resting ? 'Resting' : <>{ordinal(me.rank)} <span>of {me.of}</span></>}</div>
+                <div className="lg-p" style={{ fontWeight: 800 }}>{me.nickname}, {me.xp} XP this week</div>
+                <span className={`lg-pill ${line.tone}`} data-testid="league-line"><ToneIcon size={14} strokeWidth={3} aria-hidden="true" />{line.text}</span>
+              </div>
+            </div>
+            <p className="lg-clock" style={{ margin: '12px 0 0' }}><Clock size={15} aria-hidden="true" />{timeLeftText(left)} left this week. The week ends on {when(week.endsAt, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.</p>
+            {data.open <= me.tier && !me.resting && <p className="lg-hint">This is the highest league open for now. More leagues open as more students join.</p>}
+            {me.lastWeek?.text && <p className="lg-recap" style={{ margin: '10px 0 0' }} data-testid="league-recap"><History size={15} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />{me.lastWeek.text}</p>}
+          </section>
 
-      <section className="lg-card" aria-labelledby="lg-board">
-        <h2 className="lg-h2" id="lg-board">This week's board</h2>
-        {board.length === 0 ? (
-          <p className="lg-p">{me.resting ? 'Earn some XP and you will be put on a board.' : 'Nobody is on this board yet.'}</p>
-        ) : (
-          <ol className="lg-board" data-testid="league-board">
-            {board.map((row, i) => (
-              <WithCaption key={row.pid} i={i} firstUp={firstUp} firstDown={firstDown}>
-                <BoardRow row={row} onReport={onReport ? r => setReporting(r) : undefined} />
-              </WithCaption>
-            ))}
-          </ol>
-        )}
-        {board.length > 1 && <p className="lg-hint">See a rude name, a name that looks like staff, or personal details? Tap the flag next to it to report it.</p>}
-      </section>
+          <section className="lg-card" aria-labelledby="lg-board">
+            <h2 className="lg-h2" id="lg-board">This week's board</h2>
+            {board.length === 0 ? (
+              <p className="lg-p">{me.resting ? 'Earn some XP and you will be put on a board.' : 'Nobody is on this board yet.'}</p>
+            ) : (
+              <ol className="lg-board" data-testid="league-board">
+                {board.map((row, i) => (
+                  <WithCaption key={row.pid} i={i} firstUp={firstUp} firstDown={firstDown}>
+                    <BoardRow row={row} onReport={onReport ? r => setReporting(r) : undefined} onOpen={open} />
+                  </WithCaption>
+                ))}
+              </ol>
+            )}
+            {board.length > 1 && <p className="lg-hint">{friends ? 'Tap a name to add a friend, block or report. ' : ''}See a rude name, a name that looks like staff, or personal details? Tap the flag next to it to report it.</p>}
+          </section>
+        </>
+      )}
 
+      {person && friends && (
+        <PersonSheet
+          person={person} view={friends} onFriend={onFriend} onClose={() => setPerson(null)}
+          onReport={onReport ? p => { setPerson(null); setReporting(p) } : undefined}
+        />
+      )}
       {reporting && <ReportDialog nickname={reporting.nickname} onClose={() => setReporting(null)} onSend={reason => onReport(reporting.pid, reason)} />}
       {leaving && <LeaveDialog onClose={() => setLeaving(false)} onLeave={onLeave} />}
     </Shell>
+  )
+}
+
+/** League | Friends. The count on Friends is how many requests are waiting for an answer. */
+function Tabs({ tab, onTab, waiting = 0 }) {
+  const keys = ['league', 'friends']
+  const label = { league: 'League', friends: 'Friends' }
+  function onKey(e) {
+    const at = keys.indexOf(tab)
+    const to = e.key === 'ArrowRight' || e.key === 'ArrowLeft' ? (at + 1) % keys.length : e.key === 'Home' ? 0 : e.key === 'End' ? keys.length - 1 : -1
+    if (to < 0) return
+    e.preventDefault()
+    onTab?.(keys[to])
+    document.getElementById(`lg-tab-${keys[to]}`)?.focus()
+  }
+  return (
+    <div className="lg-tabs" role="tablist" aria-label="League sections" onKeyDown={onKey}>
+      {keys.map(k => (
+        <button key={k} type="button" role="tab" id={`lg-tab-${k}`} aria-selected={tab === k} aria-controls="lg-main" tabIndex={tab === k ? 0 : -1} className={`lg-tab${tab === k ? ' on' : ''}`} onClick={() => onTab?.(k)}>
+          {label[k]}
+          {k === 'friends' && waiting > 0 && <span className="lg-count" aria-label={`, ${waiting} ${waiting === 1 ? 'request' : 'requests'} waiting`}>{waiting}</span>}
+        </button>
+      ))}
+    </div>
   )
 }
 

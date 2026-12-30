@@ -71,24 +71,27 @@ export function stateOf(res) {
  *   skew    the server's clock minus this device's (ms): `Date.now() + skew` is the time the week is counted against
  *   maxAge  how old (ms) an earlier answer may be and still be used without asking (0 = always ask)
  *   compact asks for the short answer (no list of other students), for the Today card
- *   act     join / rename / leave / report: resolves with the server's answer and updates `data` when the league changed
+ *   friends asks for the Friends tab too (the League page); without it the answer only says how many requests are waiting
+ *   act     join / rename / leave / report / friend: resolves with the server's answer and updates `data` when the league changed
  */
-export function useLeague(userId, avatar, { compact = false, maxAge = 0 } = {}) {
+export function useLeague(userId, avatar, { compact = false, maxAge = 0, friends = false } = {}) {
   const [state, setState] = useState(() => {
     if (!userId) return { id: null, status: 'idle', data: null, skew: 0 }
     const old = maxAge ? recent(userId, maxAge) : null
     return old ? { id: userId, status: old.status, data: old.data, skew: old.skew } : { id: userId, status: 'loading', data: null, skew: 0 }
   })
   const live = useRef(true)
-  const look = useRef({ avatar, compact })
-  look.current = { avatar, compact }
+  const look = useRef({ avatar, compact, friends })
+  look.current = { avatar, compact, friends }
+  const epoch = useRef(0)   // counts the things the student did, so that a look that started before one does not undo it
   useEffect(() => { live.current = true; return () => { live.current = false } }, [])
 
   const load = useCallback(async (quiet = false) => {
     if (!userId) { setState({ id: null, status: 'idle', data: null, skew: 0 }); return }
     if (!quiet) setState(s => (s.id === userId && s.status === 'ready' ? s : { id: userId, status: 'loading', data: null, skew: 0 }))
-    const res = await callLeague('board', { avatar: look.current.avatar, compact: look.current.compact })
-    if (!live.current) return
+    const began = epoch.current
+    const res = await callLeague('board', { avatar: look.current.avatar, compact: look.current.compact, ...(look.current.friends && !look.current.compact ? { friends: true } : {}) })
+    if (!live.current || (quiet && began !== epoch.current)) return
     const next = stateOf(res)
     if (next.status === 'ready' || next.status === 'off') heard(userId, next.status, next.data)
     // A look that fails while an earlier answer is on the screen leaves that answer there (the connection may only have blinked)
@@ -103,9 +106,15 @@ export function useLeague(userId, avatar, { compact = false, maxAge = 0 } = {}) 
   }, [userId, maxAge, load])
 
   const act = useCallback(async (action, params = {}) => {
-    const res = await callLeague(action, { avatar: look.current.avatar, ...params })
+    const res = await callLeague(action, { avatar: look.current.avatar, ...(look.current.friends && !look.current.compact ? { friends: true } : {}), ...params })
     if (!live.current || !res.ok || res.ready !== true) return res
     if (action === 'join' || action === 'rename') { heard(userId, 'ready', res); setState({ id: userId, status: 'ready', data: res, skew: skewOf(res) }) }
+    if (action === 'friend' && res.friends) {
+      // the answer carries the whole Friends tab as it is now: it replaces the old one, and a look that began before this is ignored
+      epoch.current += 1
+      if (cache.id === userId && cache.data) heard(userId, 'ready', { ...cache.data, friends: res.friends })
+      setState(s => (s.id === userId && s.data ? { ...s, data: { ...s.data, friends: res.friends } } : s))
+    }
     if (action === 'leave') {
       const left = { ok: true, ready: true, member: null, open: 1 }
       heard(userId, 'ready', left)

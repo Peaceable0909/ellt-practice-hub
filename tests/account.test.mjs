@@ -42,6 +42,15 @@ function makeProject() {
         ],
         // The weekly league (docs/LEAGUE.md): each student's row, and reports about nicknames (sent by one student, about another)
         league_members: [{ user_id: ADA.id, pid: 'adapid22', nickname: 'Ada' }, { user_id: KOFI.id, pid: 'kofipid2', nickname: 'Kofi' }],
+        // Friends (docs/FRIENDS.md): a friendship, requests both ways, a block each way and a setting, for Ada; and Kofi's own with someone else
+        friend_links: [{ a: ADA.id, b: KOFI.id }, { a: KOFI.id, b: 'u-someone-else' }],
+        friend_requests: [
+          { from_user: ADA.id, to_user: 'u-someone-else' }, { from_user: 'u-someone-else', to_user: ADA.id }, { from_user: KOFI.id, to_user: 'u-someone-else' },
+        ],
+        friend_blocks: [
+          { blocker: ADA.id, blocked: 'u-someone-else' }, { blocker: 'u-someone-else', blocked: ADA.id }, { blocker: KOFI.id, blocked: 'u-someone-else' },
+        ],
+        friend_prefs: [{ user_id: ADA.id, requests: false }, { user_id: KOFI.id, requests: false }],
         league_reports: [
           { id: 21, reporter: ADA.id, target: KOFI.id, reason: 'rude' },
           { id: 22, reporter: KOFI.id, target: ADA.id, reason: 'other' },
@@ -128,7 +137,7 @@ const ownedBy = id => ACCOUNT_TABLES.reduce((n, t) => n + rowsOf(t.table).filter
 // ── the server ─────────────────────────────────────────────────────────────────────────────────────────────
 
 test('deleting works for the person asking: their rows go from every table, then the sign-in account, and nobody else is touched', async () => {
-  assert.equal(ownedBy(ADA.id), 8, 'two results, a plan, a name, a history line, a league row, one report sent and one report received')
+  assert.equal(ownedBy(ADA.id), 14, 'two results, a plan, a name, a history line, a league row, one report sent and one report received, and six friend rows: a friendship, two requests, two blocks and a setting')
   const { status, body, headers } = await answer(await post({ action: 'delete', confirm: 'ada@example.com' }))
   assert.equal(status, 200)
   assert.deepEqual(body, { ok: true })
@@ -138,6 +147,10 @@ test('deleting works for the person asking: their rows go from every table, then
   assert.deepEqual(rowsOf('profiles'), [{ id: KOFI.id, full_name: 'Kofi' }])
   assert.deepEqual(rowsOf('league_members').map(r => r.pid), ['kofipid2'], 'their place in the league goes, and nobody else\'s')
   assert.deepEqual(rowsOf('league_reports').map(r => r.id), [23], 'the reports they sent and the reports about them go; a report between two other students stays')
+  assert.deepEqual(rowsOf('friend_links'), [{ a: KOFI.id, b: 'u-someone-else' }], 'their friendships go, and a friendship between two other students stays')
+  assert.deepEqual(rowsOf('friend_requests'), [{ from_user: KOFI.id, to_user: 'u-someone-else' }], 'the requests they sent and the ones sent to them go')
+  assert.deepEqual(rowsOf('friend_blocks'), [{ blocker: KOFI.id, blocked: 'u-someone-else' }], 'the blocks they placed and the blocks placed on them go')
+  assert.deepEqual(rowsOf('friend_prefs'), [{ user_id: KOFI.id, requests: false }], 'and their setting')
   assert.deepEqual(project.state.users.map(u => u.id), [KOFI.id])
 })
 
@@ -250,7 +263,7 @@ test('a table that fails stops everything before the sign-in account is touched,
     assert.equal(again.status, 200, 'every step can be repeated')
     assert.ok(!project.state.users.some(u => u.id === ADA.id))
     assert.equal(ownedBy(ADA.id), 0, 'nothing of hers is left')
-    assert.equal(ownedBy(KOFI.id), 6, 'and nothing of his is gone: a result, a plan, a name, a history line, his league row, and the report he sent about someone else')
+    assert.equal(ownedBy(KOFI.id), 10, 'and nothing of his is gone: a result, a plan, a name, a history line, his league row, the report he sent about someone else, and his own friend rows (a friendship, a request, a block and a setting)')
   }
 })
 
@@ -329,7 +342,7 @@ test('every table the app and the server read is on the deletion list, or is sha
     const text = code(read(file))
     for (const m of text.matchAll(/\.from\(\s*['"]([a-z_]+)['"]\s*\)/g)) found.add(m[1])
     for (const m of text.matchAll(/rest\/v1\/([a-z_]+)/g)) { if (m[1] !== 'rpc') found.add(m[1]) }   // 'rpc' is a call to a database function, not a table (the visit counter, which only ever adds to site_visits)
-    for (const m of text.matchAll(/['"`]([a-z]+(?:_[a-z]+)+)\?(?:select|user_id|id|status|order|limit)=/g)) found.add(m[1])
+    for (const m of text.matchAll(/['"`]([a-z]+(?:_[a-z]+)+)\?(?:select|user_id|id|status|order|limit|from_user|to_user|blocker|or|a)=/g)) found.add(m[1])   // the first thing after the question mark: what is asked for, or the column it is filtered on
     for (const m of text.matchAll(/\bTABLE\s*=\s*['"]([a-z_]+)['"]/g)) found.add(m[1])
   }
   assert.ok(found.size >= 4, `the scan should see the tables the app uses (it saw ${[...found]})`)

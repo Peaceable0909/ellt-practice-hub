@@ -98,6 +98,7 @@ The **League** screen is where reported names land (the league itself is explain
 - A viewer (a mentor while `ADMIN_EMAILS` is not set) sees the names and gets no buttons.
 - Everything you do is one line in the history on the System screen (with the league name, never an email address).
 - If the league tables do not exist yet, the screen says so and shows the one step to run (`docs/sql/league.sql`, with a Copy button). The same text is on the System screen.
+- **Friends** ([FRIENDS.md](FRIENDS.md)) are not shown here: the owner does not see who is friends with whom. The System screen has a "Friends tables" row and a "Friends in the league" row, and, once the league step is done and friends are still missing, a box with `docs/sql/friends.sql` and a Copy button. **Remove from league** also deletes the friend requests that student sent (their friendships stay for **Restore**).
 
 ## Counting visits
 

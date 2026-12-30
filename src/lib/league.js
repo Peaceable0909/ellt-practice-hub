@@ -456,6 +456,9 @@ export function cleanNickname(input) {
   return { ok: true, name, key: nameKey(name) }
 }
 
+/** Is this the public id of a league member? Eight letters and numbers from a fixed list (no 0, 1, i, l or o, so it is easy to read out loud). */
+export const validPid = p => typeof p === 'string' && /^[a-hj-km-np-z2-9]{8}$/.test(p)
+
 /** What two names are compared by: no capitals, spaces, - or _. */
 export const nameKey = name => String(name ?? '').normalize('NFKC').toLowerCase().replace(/[\s_-]+/g, '')
 

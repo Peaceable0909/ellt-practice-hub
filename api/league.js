@@ -6,20 +6,25 @@
 //   POST { "action": "leave" }                             leave the league: my row is deleted
 //   POST { "action": "sync", "avatar"? }                   after some practice: bring my weekly XP up to date
 //   POST { "action": "report", "pid", "reason" }           report another student's nickname
+//   POST { "action": "board", "friends": true }            the same, with my friends, requests and blocks (docs/FRIENDS.md)
+//   POST { "action": "friend", "op", "pid"?, "target"?, "requests"? }
+//                                                          add | accept | decline | cancel | remove | block | unblock | settings
 //
 // Every call is JSON with the student's own sign-in token. Answers are { ok: true, ... } or { ok: false, error, message }:
 //   401 unauthorized   400 bad_request / bad_name   403 removed / not_member   404 not_found   409 name_taken / already_member
-//   429 too_soon / slow_down / too_many   500 server_error
+//   429 too_soon / slow_down / too_many   500 server_error   (friends: 409 blocked / friends_full / their_friends_full)
 // When the league is switched off (LEAGUE=off), or its tables have not been created (docs/sql/league.sql), a signed-in student gets a quiet
-// { ok: true, ready: false } so that no screen shows an error for something that is simply not open yet.
+// { ok: true, ready: false } so that no screen shows an error for something that is simply not open yet. Friends are the same: until
+// docs/sql/friends.sql has been run the board's answer says `friends: { ready: false }` and the friend action answers { ready: false }.
 //
 // What other students can ever see of someone: a nickname, a buddy picture (a few ids from a fixed list), a rank and this week's XP.
 // The rules are in src/lib/league.js and what the server does with them is in src/lib/leagueServer.js.
 //
 // Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, LEAGUE (optional: "off").
 import {
-  LeagueError, NotSetUp, getMember, joinLeague, leagueEnv, leagueOn, leaveLeague, renameMember, reportMember, standing, syncOnly, tooSoon,
+  LeagueError, NotSetUp, ensureWeek, getMember, joinLeague, leagueEnv, leagueOn, leaveLeague, renameMember, reportMember, standingRow, syncMember, syncOnly, tooSoon,
 } from '../src/lib/leagueServer.js'
+import { checkFriendInput, friendAction, friendsBadge, friendsFor, loadFriends } from '../src/lib/friendsServer.js'
 
 export const config = { runtime: 'edge' }
 
@@ -49,6 +54,15 @@ const own = async (e, id) => {
   return member
 }
 
+/**
+ * Friends ride along with the board: the whole Friends tab when the page asks for it (`friends: true`), otherwise just how many requests
+ * are waiting. Someone who is not a member (or was removed) gets nothing, and without the friends tables the answer says `ready: false`.
+ */
+async function friendsPart(e, out, body, userId, compact = false) {
+  if (!out.member) return {}
+  return { friends: body.friends === true && !compact ? await friendsFor(e, out.member, out.state) : await friendsBadge(e, userId) }
+}
+
 export default async function handler(req) {
   if (req.method !== 'POST') return new Response(JSON.stringify({ ok: false, error: 'method_not_allowed', message: 'Method not allowed.' }), { status: 405, headers: { 'Content-Type': 'application/json', Allow: 'POST' } })
   const e = leagueEnv()
@@ -70,15 +84,28 @@ export default async function handler(req) {
 
   try {
     switch (body.action) {
-      case 'board':
-        return json(200, { ok: true, ready: true, ...(await standing(e, user.id, { avatar: body.avatar, compact: body.compact === true })) })
+      case 'board': {
+        const compact = body.compact === true
+        const out = await standingRow(e, user.id, { avatar: body.avatar, compact })
+        return json(200, { ok: true, ready: true, ...out.view, ...(await friendsPart(e, out, body, user.id, compact)) })
+      }
       case 'join': {
         await joinLeague(e, user.id, { nickname: body.nickname, avatar: body.avatar })
-        return json(200, { ok: true, ready: true, joined: true, ...(await standing(e, user.id, { avatar: body.avatar })) })
+        const out = await standingRow(e, user.id, { avatar: body.avatar })
+        return json(200, { ok: true, ready: true, joined: true, ...out.view, ...(await friendsPart(e, out, body, user.id)) })
       }
       case 'rename': {
         await renameMember(e, await own(e, user.id), { nickname: body.nickname })
-        return json(200, { ok: true, ready: true, ...(await standing(e, user.id, { avatar: body.avatar })) })
+        const out = await standingRow(e, user.id, { avatar: body.avatar })
+        return json(200, { ok: true, ready: true, ...out.view, ...(await friendsPart(e, out, body, user.id)) })
+      }
+      case 'friend': {
+        checkFriendInput(body)
+        const me = await own(e, user.id)
+        const state = await ensureWeek(e)
+        const row = await syncMember(e, me, { avatar: body.avatar })
+        const done = await friendAction(e, row, body)
+        return json(200, { ok: true, ready: true, ...done, friends: await loadFriends(e, row, state) })
       }
       case 'leave': {
         await leaveLeague(e, await own(e, user.id))

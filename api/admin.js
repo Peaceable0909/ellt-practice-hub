@@ -25,7 +25,7 @@
 //   digest_set      (owner only) turn the caller's own morning summary on or off
 //   visits          the visit counts of the last 7 or 30 days (needs the site_visits table, docs/sql/admin.sql; the counting is api/visit.js)
 //   league          the weekly league: who is in it, and the names students have reported (needs docs/sql/league.sql; the league itself is api/league.js)
-//   league_act      (owner only) reset a league name to a neutral one, remove a student from the league, or let them back in
+//   league_act      (owner only) reset a league name to a neutral one, remove a student from the league (their waiting friend requests go too), or let them back in
 //   league_dismiss  (owner only) close the reports about one league name without doing anything to it
 //   block, unblock, confirm, delete, gift, revoke, note   (owner only) one account at a time
 //
@@ -57,6 +57,7 @@ import { adConfig } from '../src/lib/learn/ads.js'
 import { readAvatar } from '../src/lib/avatar.js'
 import { adminView } from '../src/lib/league.js'
 import { LeagueError, NotSetUp, adminAct, adminDismiss, adminLeague, ensureWeek, leagueOn, leagueTables, validPid } from '../src/lib/leagueServer.js'
+import { dropRequestsFrom, friendsTables } from '../src/lib/friendsServer.js'
 
 export const config = { runtime: 'edge' }
 
@@ -230,17 +231,17 @@ async function activity(e, who, body) {
 }
 
 async function system(e, who, level) {
-  const [ping, results, schedules, profiles, library, adminLog, scheduled, visits, league] = await Promise.all([
+  const [ping, results, schedules, profiles, library, adminLog, scheduled, visits, league, friends] = await Promise.all([
     fetch(`${e.url}/auth/v1/admin/users?page=1&per_page=1`, { headers: svc(e) }).then(r => (r.ok ? 'ok' : r.status === 401 || r.status === 403 ? 'rejected' : 'error')).catch(() => 'error'),
     probeTable(e, 'ellt_test_results'), probeTable(e, 'student_schedules'), probeTable(e, 'profiles'), probeTable(e, 'library_articles'), probeTable(e, 'admin_log'),
-    probeTable(e, 'admin_scheduled'), probeTable(e, 'site_visits'), leagueTables(e),
+    probeTable(e, 'admin_scheduled'), probeTable(e, 'site_visits'), leagueTables(e), friendsTables(e),
   ])
   return json(200, {
     ok: true,
     generatedAt: new Date().toISOString(),
     runtime: runtimeName(),
     access: { level, source: adminListSource(process.env), admins: adminEmails(process.env).length, mentors: mentorList().length },
-    database: { serviceKey: ping, tables: { results, schedules, profiles, library, adminLog, scheduled, visits, league } },
+    database: { serviceKey: ping, tables: { results, schedules, profiles, library, adminLog, scheduled, visits, league, friends } },
     email: {
       configured: !!(e.gas && e.gasSecret),
       replyTo: !!replyAddress(),
@@ -443,6 +444,7 @@ async function leagueAct(e, who, body) {
   if (!['reset_name', 'remove', 'restore'].includes(body.op)) return fail(400, 'bad_request', 'Unknown action.')
   if (!validPid(body.pid)) return fail(400, 'bad_request', 'Choose a student.')
   const out = await adminAct(e, { op: body.op, pid: body.pid })
+  if (body.op === 'remove') await dropRequestsFrom(e, out.user_id)   // their waiting friend requests leave other students' lists (friends stay for when they are back)
   const logged = await logAction(e, who, `league_${body.op}`, out.user_id, { nickname: out.nickname, ...(out.newName ? { newName: out.newName } : {}) })
   return json(200, { ok: true, op: body.op, pid: out.pid, nickname: out.newName || out.nickname, logged })
 }
