@@ -1,7 +1,7 @@
 // Is this page open inside the ELLTPulse app from Google Play?
 //
 // The Play app is a Trusted Web Activity (android/, docs/PLAY.md): Chrome shows the site full screen, and the first page it loads
-// arrives with the referrer "android-app://com.elltpulse.app" (the check Google's own sample uses to tell a Trusted Web Activity from a
+// arrives with the referrer "android-app://com.elltpulse.learning" (the check Google's own sample uses to tell a Trusted Web Activity from a
 // Custom Tab). Nothing else tells the site it is inside the app, so that first referrer is read once and remembered for the rest of
 // the visit in sessionStorage (one tab only). It must not be localStorage:
 // the app shares Chrome's storage with the ordinary website, and the website must look exactly as it always did.
@@ -10,7 +10,7 @@
 //
 // What the Play app leaves out is decided in src/lib/playContent.js and src/data/providerSets.js.
 
-export const PLAY_PACKAGE = 'com.elltpulse.app'
+export const PLAY_PACKAGE = 'com.elltpulse.learning'
 export const PLAY_KEY = 'ellt-play-app'
 
 /**
@@ -29,7 +29,7 @@ export function readPlayApp({ referrer = '', search = '', stored = null } = {}) 
   return { play: stored === '1', store: null }
 }
 
-/** True for the referrer Chrome gives a page opened by this app (and by no other app): android-app://com.elltpulse.app/ */
+/** True for the referrer Chrome gives a page opened by this app (and by no other app): android-app://com.elltpulse.learning/ */
 function isPlayReferrer(referrer) {
   if (typeof referrer !== 'string' || !referrer.trim()) return false
   try {

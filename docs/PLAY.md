@@ -8,8 +8,8 @@ Everything that can be prepared without a Google account is done. This guide lis
 
 | What | Where |
 | --- | --- |
-| The Android app, a signed `.aab` file for Google Play (and an `.apk` for trying it on a phone) | Built by `android/build.sh` from `android/twa-manifest.json`. Not kept in git. Package name: `com.elltpulse.app`. |
-| The upload key (`elltpulse-upload.keystore`) and the file that holds its password | Given to the owner as files. **Never in git.** `.gitignore` blocks them. |
+| The Android app, a signed `.aab` file for Google Play (and an `.apk` for trying it on a phone) | Built by `android/build.sh` from `android/twa-manifest.json`. Not kept in git. Package name: `com.elltpulse.learning` (the name the Play Console app was created with; it can never be changed). |
+| The upload key (`elltpulse-upload-2.keystore`) and the file that holds its password (`upload-key-password-2.txt`) | Given to the owner as files. **Never in git.** `.gitignore` blocks them. |
 | The site's half of the handshake between the site and the app | `public/.well-known/assetlinks.json`, served at `https://elltpulse.com/.well-known/assetlinks.json` |
 | Store icon (512 × 512), feature graphic (1024 × 500) and eight phone screenshots (1080 × 1920) | `play/en-GB/images/` |
 | Title, short description, full description and release notes (English, UK) | `play/en-GB/` |
@@ -35,6 +35,7 @@ Play Console, **Create app**:
 - App or game: **App**
 - Free or paid: **Free**. A free app can never be turned into a paid one later.
 - Tick the two declarations (Google's developer policies and US export laws).
+- If the console asks for a **package name** (newer consoles may), enter exactly `com.elltpulse.learning`. Play ties the app to the package name of the first file uploaded or entered, and it can never be changed afterwards. The Android file is built with this name. If the console already shows another name, send it to me: the file can be rebuilt with any package name, it only has to be the same one on both sides.
 
 ### 3. Fill in the store listing
 
@@ -54,7 +55,7 @@ Play Console, **Grow users, Store presence, Main store listing** (or search for 
 1. **Test and release, Testing, Closed testing, Create track** (call it anything, for example "Friends").
 2. **Create new release**. Upload `app-release-bundle.aab`.
 3. When Play asks about **Play App Signing**, accept the default. Google keeps the real signing key, and the owner keeps only the upload key (see "Keeping the key safe" below).
-4. Release name `1.0.0`. Paste the release notes from `changelogs/1.txt`.
+4. Release name: keep the one Play suggests (for example `2 (1.0.1)`). Paste the release notes from `changelogs/2.txt`.
 5. **Testers**: make an email list (or use a Google Group) and add the testers' Gmail addresses. Copy the opt-in link and send it to them.
 6. Finish the "Set up your app" tasks on the dashboard (step 6 below), then send the release for review.
 
@@ -116,7 +117,7 @@ Until this is done the app from Google Play works but shows a thin browser bar a
 ## Things that could get the app refused or removed
 
 1. **Exam-provider material.** The exam disclaimer (`/disclaimer`) says some practice sets use recordings, passages or prompts from sample tests that exam providers publish, and from published IELTS practice books, and that the Duolingo English Test practice uses Duolingo's official sample questions. Google's copyright rules let a rights holder report the app, and repeated reports can end a developer account, which would take every app with it. **The app now leaves all of it out; the website is unchanged.**
-   - **How the site knows it is the app.** Chrome gives the first page of the app the referrer `android-app://com.elltpulse.app`. `src/lib/playApp.js` reads it once and remembers it for that visit only (`sessionStorage`, listed on the Cookies page; never `localStorage`, because the app shares Chrome's storage with the website). A visit to the website writes nothing.
+   - **How the site knows it is the app.** Chrome gives the first page of the app the referrer `android-app://com.elltpulse.learning`. `src/lib/playApp.js` reads it once and remembers it for that visit only (`sessionStorage`, listed on the Cookies page; never `localStorage`, because the app shares Chrome's storage with the website). A visit to the website writes nothing.
    - **See the app's view in any browser:** add `?play=1` to an address, for example `https://elltpulse.com/today?play=1`. It lasts for that tab. `?play=0` switches it off again. This is also how to check the change before the app is published.
    - **What is left out:** the 29 Listening sets (6 Oxford ELLT sample tests, 7 "IELTS Academic", 16 "Cambridge IELTS 17"), 3 IELTS reading passages, 18 IELTS writing prompts (Task 1 charts and Task 2), 2 IELTS speaking topics, the whole Duolingo English Test area (`/det`), and the full mock tests (their Listening part plays Oxford's recordings). The menu has no DET or Mock, those addresses send the student to Today, there is no Listening tab, and the study plan has no Listening, mock or provider task (its mock day is a review day).
    - **What stays:** Learn, the Daily 5, 13 Reading passages, 5 Writing prompts and 13 Speaking topics, all written for this site. The app calls them "ELLTPulse" instead of "Oxford ELLT". The app's Listening practice is empty until Listening sets are written for the site.
@@ -131,12 +132,12 @@ Until this is done the app from Google Play works but shows a thin browser bar a
 
 ## Keeping the key safe
 
-Two files were made for the owner: `elltpulse-upload.keystore` and `upload-key-password.txt`.
+Two files were made for the owner: `elltpulse-upload-2.keystore` and `upload-key-password-2.txt`. They replace the pair made on 24 December (`elltpulse-upload.keystore`, `upload-key-password.txt`), which belonged to the first build, named `com.elltpulse.app`, that Play refused. Throw the old pair away so the two are never mixed up.
 
 - Keep both in a password manager and in one more safe place (a private cloud folder or a USB stick). Do not post them in a chat group, an email to many people, or GitHub.
 - It is only the **upload** key: it proves that an upload comes from the owner. The real signing key stays at Google (Play App Signing).
 - If the upload key is lost or leaked, Play Console has **Request upload key reset** (under App integrity). Google checks who you are and registers a new upload key. The app is not lost.
-- Its fingerprint (public, safe to share) is `C8:FC:50:17:D5:E4:A8:18:C4:DC:D6:74:69:2A:98:1E:39:A5:32:05:6B:26:41:41:62:06:91:09:DD:BC:04:72`.
+- Its fingerprint (public, safe to share) is `B4:40:AD:94:F4:56:27:BB:5E:1A:78:E0:28:B4:E3:9B:35:CF:7E:5F:B6:8C:C7:60:09:74:53:BA:E7:A9:47:02`.
 
 ## Trying the app on a phone before Play
 
@@ -145,9 +146,11 @@ Two files were made for the owner: `elltpulse-upload.keystore` and `upload-key-p
 ## For whoever builds the app next
 
 - `android/twa-manifest.json` is the one file that describes the Android app. `tests/play.test.mjs` checks it against `public/.well-known/assetlinks.json` (same package name, same fingerprints), the listing's limits (title 30, short description 80, full description 4000, release notes 500 characters) and the pictures' sizes.
+- **Package name.** It must be the one the Play Console app has, on three sides: `packageId` in `android/twa-manifest.json`, `package_name` in `public/.well-known/assetlinks.json` and `PLAY_PACKAGE` in `src/lib/playApp.js` (tests check all three). Play refuses a file with another name ("Your APK or Android App Bundle needs to have the package name ..."), and the name cannot be changed once an app has one.
+- **Version.** Play refuses a version code it has seen before, so raise `appVersionCode` (and rename `play/en-GB/changelogs/<code>.txt`) with every file that is uploaded again, even after a file Play refused.
 - Build: `KEYSTORE=... PASSWORD_FILE=... android/build.sh`. It needs JDK 17, the Android command-line tools (platform 36, build-tools 36) and Node. In a sandbox that cannot reach Maven Central directly, set `MAVEN_MIRROR=https://maven-central.storage-download.googleapis.com/maven2/`.
 - The script replaces `jcenter()` in Bubblewrap's template (Google shut it down) and reads the password from its file without printing it.
-- After a build, check what was made: `apksigner verify --print-certs app-release-signed.apk` must show the upload key's fingerprint above, and `aapt2 dump badging app-release-signed.apk` the package `com.elltpulse.app` and the version.
+- After a build, check what was made: `apksigner verify --print-certs app-release-signed.apk` must show the upload key's fingerprint above, and `aapt2 dump badging app-release-signed.apk` the package `com.elltpulse.learning` and the version.
 - `public/.well-known/assetlinks.json` must list every key that can sign an installed copy: the upload key (the `.apk` made here) and, once Play gives it, the **App signing key** (the copy from Google Play). Never add a made-up fingerprint. Check the live file with `curl -s https://elltpulse.com/.well-known/assetlinks.json`, and Google's own view of it at `https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://elltpulse.com&relation=delegate_permission/common.handle_all_urls`.
 - The service worker (`public/sw.js`) leaves `/.well-known/` alone, so the proof file is never served from a cache.
 - Pictures are made from the built site in a phone-sized browser with a pretend student, and set in a green frame with a short caption. Keep them true to the app, and keep price words ("free") and ranking words ("best", "#1") out of pictures and the app name: Google's metadata rules ask for that.
