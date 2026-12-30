@@ -67,7 +67,7 @@ To repeat it by hand: `npm run build`, serve `dist/` (any static server that ans
 
 ## The Google Play Store
 
-Installing from the browser already gives an app icon, full screen and shortcuts. The Play Store adds **being found in the store** and the look of a "real" app. A web app goes there as a *Trusted Web Activity*: a thin Android wrapper (package `com.elltpulse.app`) that opens the website full screen. Nothing in the site's code has to change for it, and the site stays the only thing to maintain.
+Installing from the browser already gives an app icon, full screen and shortcuts. The Play Store adds **being found in the store** and the look of a "real" app. A web app goes there as a *Trusted Web Activity*: a thin Android wrapper (package `com.elltpulse.learning`) that opens the website full screen. Nothing in the site's code has to change for it, and the site stays the only thing to maintain.
 
 What is built and kept in this repository:
 

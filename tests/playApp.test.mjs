@@ -48,11 +48,11 @@ const inTab = (opts, fn) => { const t = tab(opts); try { return fn(t) } finally 
 // ── how the page knows it is the app ───────────────────────────────────────────────────────────────────────────
 
 test('the app is recognised by the referrer Chrome gives the first page, and only by that app', () => {
-  assert.equal(PLAY_PACKAGE, 'com.elltpulse.app')
+  assert.equal(PLAY_PACKAGE, 'com.elltpulse.learning')
   assert.deepEqual(readPlayApp({ referrer: APP }), { play: true, store: 'remember' })
-  assert.deepEqual(readPlayApp({ referrer: 'android-app://com.elltpulse.app' }), { play: true, store: 'remember' })
-  assert.deepEqual(readPlayApp({ referrer: ' android-app://com.elltpulse.app/path?x=1 ' }), { play: true, store: 'remember' })
-  for (const referrer of ['', '   ', 'https://www.google.com/', 'https://elltpulse.com/today', 'android-app://com.example.other/', 'android-app://com.google.android.googlequicksearchbox/', 'android-app://com.elltpulse.app.fake/', 'android-app://com.elltpulse.apps', 'https://com.elltpulse.app/', 'not a url', undefined, null, 42]) {
+  assert.deepEqual(readPlayApp({ referrer: 'android-app://com.elltpulse.learning' }), { play: true, store: 'remember' })
+  assert.deepEqual(readPlayApp({ referrer: ' android-app://com.elltpulse.learning/path?x=1 ' }), { play: true, store: 'remember' })
+  for (const referrer of ['', '   ', 'https://www.google.com/', 'https://elltpulse.com/today', 'android-app://com.example.other/', 'android-app://com.google.android.googlequicksearchbox/', 'android-app://com.elltpulse.learning.fake/', 'android-app://com.elltpulse.app/', 'android-app://com.elltpulse.learnings', 'https://com.elltpulse.learning/', 'not a url', undefined, null, 42]) {
     assert.equal(readPlayApp({ referrer }).play, false, `${referrer} is not the app`)
   }
   assert.equal(readPlayApp({}).play, false)

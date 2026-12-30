@@ -46,7 +46,7 @@ const shots = readdirSync(new URL(`${SHOTS_DIR}/`, root)).filter(f => f.endsWith
 // ── the Android description ───────────────────────────────────────────────────
 
 test('the Android app is named, points at the site and opens the same first screen as the installed web app', () => {
-  assert.equal(twa.packageId, 'com.elltpulse.app')
+  assert.equal(twa.packageId, 'com.elltpulse.learning')
   assert.match(twa.packageId, /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/, 'a package name is lower-case words joined by dots')
   assert.equal(twa.host, new URL(ORIGIN).host)
   assert.equal(twa.webManifestUrl, `${ORIGIN}/manifest.webmanifest`)

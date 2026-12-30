@@ -95,7 +95,7 @@ test('the first count of a visit carries where it came from and the link label; 
   const later = visitBody({ pathname: '/progress', search: '?src=fb-post-3', referrer: 'https://l.facebook.com/', entry: false, width: 1440, signedIn: true, installed: true, ownHost: 'elltpulse.com' })
   assert.deepEqual(later, { p: '/progress', e: false, d: 'computer', s: true, a: true })
   assert.deepEqual(visitBody({ pathname: '/', entry: true, referrer: 'https://elltpulse.com/privacy', ownHost: 'elltpulse.com', width: 800 }), { p: '/', e: true, d: 'tablet', s: false, a: false })
-  assert.equal(visitBody({ pathname: '/', entry: true, referrer: 'android-app://com.elltpulse.app/', width: 400 }).r, PLAY_SOURCE)
+  assert.equal(visitBody({ pathname: '/', entry: true, referrer: 'android-app://com.elltpulse.learning/', width: 400 }).r, PLAY_SOURCE)
   assert.equal(visitBody({ pathname: '/', entry: true, referrer: 'not an address', width: 400 }).r, undefined)
   assert.equal(visitBody({ pathname: '/admin/users', entry: true }), null, 'the owner\'s own pages send nothing')
   assert.equal(visitBody({ pathname: '/mentor', entry: false }), null)
