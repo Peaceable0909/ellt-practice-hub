@@ -15,7 +15,7 @@ Ten posts with pictures, a Page cover, and the steps to run the Page. Nothing he
 1. Facebook app, menu, **Pages**, **Create**. Name: `ELLTPulse`. Category: `Education`.
 2. Profile picture: the app icon, `https://elltpulse.com/icon-512.png` (save it from the browser). Cover picture: `out/cover.png` (made by the command in section 5; Claude sends it on request).
 3. Intro (the box takes 101 characters): `Free English exam practice: Listening, Reading, Writing and Speaking. elltpulse.com`
-4. About: `ELLTPulse is a free place to practise English for IELTS, ELLT and the Duolingo English Test. Short lessons with a reason after every answer, a Daily 5 quiz that needs no account, and AI feedback on your writing and speaking. Independent study tool: not affiliated with Oxford, Cambridge, IELTS, Duolingo or any exam board.`
+4. About: `ELLTPulse is a free place to practise English for IELTS, ELLT and the Duolingo English Test. Short lessons with a reason after every answer, a Daily 5 quiz that needs no account, and AI feedback on your writing and speaking. Independent study tool.`
 5. Website: `https://elltpulse.com`. Button: **Learn more**.
 6. Post 1 (the promo video) first, then pin it to the top.
 

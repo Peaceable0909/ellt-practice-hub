@@ -15,7 +15,7 @@ It is made from the real app. The lesson and Daily 5 screens are pictures of the
 
 Every claim above is on the site itself (`src/components/Landing.jsx`). Keep it that way: do not add scores, "number one", testimonials or student counts that the app cannot show. "Free" is true because the lessons, the Daily 5 and the AI feedback are free to use today; if that changes (a paywall, a paid plan), change the sticker, the pill and the voice line `skills` / `free` as well.
 
-The last screen carries the line *Independent study tool. Not affiliated with Oxford, Cambridge, IELTS, Duolingo or any exam board.* Keep it, and do not use any exam board's or company's logo.
+The last screen carries the small line *Independent study tool.* Keep it, and do not use any exam board's or company's logo.
 
 ## The moving-text version (`kinetic.html`)
 
