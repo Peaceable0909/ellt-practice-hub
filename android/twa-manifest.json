@@ -20,8 +20,8 @@
     "path": "./elltpulse-upload.keystore",
     "alias": "elltpulse-upload"
   },
-  "appVersionName": "1.0.1",
-  "appVersionCode": 2,
+  "appVersionName": "1.0.2",
+  "appVersionCode": 3,
   "shortcuts": [
     {
       "name": "Learn",
@@ -64,7 +64,7 @@
   "fingerprints": [
     {
       "name": "Upload key (signs the file sent to Google Play)",
-      "value": "B4:40:AD:94:F4:56:27:BB:5E:1A:78:E0:28:B4:E3:9B:35:CF:7E:5F:B6:8C:C7:60:09:74:53:BA:E7:A9:47:02"
+      "value": "C8:FC:50:17:D5:E4:A8:18:C4:DC:D6:74:69:2A:98:1E:39:A5:32:05:6B:26:41:41:62:06:91:09:DD:BC:04:72"
     }
   ],
   "additionalTrustedOrigins": [],
@@ -73,5 +73,5 @@
   "fileHandlers": [],
   "launchHandlerClientMode": "",
   "displayOverride": [],
-  "appVersion": "1.0.1"
+  "appVersion": "1.0.2"
 }
