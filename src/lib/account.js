@@ -14,6 +14,13 @@ export const ACCOUNT_TABLES = [
   { table: 'ellt_test_results', column: 'user_id' },   // every lesson, test and mock result, with written answers and AI feedback
   { table: 'student_schedules', column: 'user_id' },   // the study plan, the reminder choices and which sessions are done
   { table: 'profiles', column: 'id' },                 // the name shown in the app
+  { table: 'chat_messages', column: 'a' },             // chats with friends in the weekly league: the words themselves, one row for each message (docs/CHAT.md). Optional table
+  { table: 'chat_messages', column: 'b' },
+  { table: 'chat_threads', column: 'a' },              // when each chat last moved and who has seen it: no words
+  { table: 'chat_threads', column: 'b' },
+  { table: 'chat_prefs', column: 'user_id' },          // whether they switched chat on, and whether the team turned it off for them
+  { table: 'chat_reports', column: 'reporter' },       // reports they sent about a friend's messages, with the copy of the messages that came with them
+  { table: 'chat_reports', column: 'target' },         // reports other students sent about their messages
   { table: 'friend_links', column: 'a' },              // friendships in the weekly league: one row for each pair, the smaller account number first (docs/FRIENDS.md). Optional table
   { table: 'friend_links', column: 'b' },
   { table: 'friend_requests', column: 'from_user' },   // friend requests they sent

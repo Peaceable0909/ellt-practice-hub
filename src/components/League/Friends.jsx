@@ -15,7 +15,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 /** The left and middle of the tab: the friends board, the requests waiting for an answer, and the requests you sent. */
 export function FriendsMain({ view, onFriend, onOpen }) {
-  const rows = view.board.map(r => ({ ...r, sub: `${tierOf(r.tier).name} league` }))
+  const rows = view.board.map(r => ({ ...r, sub: `${tierOf(r.tier).name} league${r.unread ? ', new message' : ''}` }))
   const line = friendsLine(view)
   return (
     <>

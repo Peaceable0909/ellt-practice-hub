@@ -8,6 +8,7 @@ import { callAdmin, failureText, useAdminData } from '../../lib/adminApi'
 import { LEAGUE_SQL } from '../../lib/leagueSql'
 import { TIERS } from '../../lib/league'
 import { Avatar, Banner, Btn, Card, Chip, Empty, Head, Kpi, Loaded, SqlSetup, When, fieldStyle, useAdmin } from './ui'
+import ChatReports from './ChatReports'
 
 const PAGE = 60
 const word = (n, one, many) => `${n} ${n === 1 ? one : many}`
@@ -18,6 +19,7 @@ export default function League() {
     <>
       <Head title="Weekly league" state={state} sub="Who is playing, and the names students have reported." />
       <Loaded state={state} label="Looking at the league">{d => <LeagueBody d={d} state={state} />}</Loaded>
+      {state.data && !state.data.missing && <ChatReports />}
     </>
   )
 }

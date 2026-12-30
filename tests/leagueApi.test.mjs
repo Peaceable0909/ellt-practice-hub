@@ -219,6 +219,8 @@ test('a student who practises climbs the board', async () => {
   const results = [...practice(ADA, 2), ...practice(KOFI, 2)]
   boot({ results })
   await join('tok-ada', 'Ada Obi'); await join('tok-kofi', 'Kofi M')
+  // Two joins can land in the same millisecond, and then a tie would be settled by the random public id: say who got there first.
+  rowFor(ADA).xp_at = new Date(NOW - 5000).toISOString(); rowFor(KOFI).xp_at = new Date(NOW - 4000).toISOString()
   assert.equal((await board('tok-ada')).body.me.rank, 1, 'level on XP: Ada got there first')
   results.push(...practice(KOFI, 4, 'more'))
   const out = await ask('tok-kofi', { action: 'sync' })

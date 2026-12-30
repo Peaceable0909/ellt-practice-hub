@@ -1,7 +1,7 @@
 // A student on the board, in a small window (docs/FRIENDS.md): who they are to you, and what you can do about it. Tapping a name opens it.
 // Everything shown here is what any league member can see of someone: a league name, a buddy picture, their league and this week's XP.
 import { useEffect, useRef, useState } from 'react'
-import { Ban, Check, Flag, UserMinus, UserPlus, X } from 'lucide-react'
+import { Ban, Check, Flag, MessageCircle, UserMinus, UserPlus, X } from 'lucide-react'
 import Avatar from '../Avatar'
 import useModal from '../game/useModal'
 import useFriendAction from './useFriendAction'
@@ -16,7 +16,7 @@ const LINES = {
   blocked: name => `You blocked ${name}. They cannot send you requests.`,
 }
 
-export default function PersonSheet({ person, view, onFriend, onReport, onClose }) {
+export default function PersonSheet({ person, view, onFriend, onReport, onMessage, onClose }) {
   const root = useRef(null)
   useModal(root, onClose)
   const { busy, note, run, clear } = useFriendAction(onFriend)
@@ -79,7 +79,8 @@ export default function PersonSheet({ person, view, onFriend, onReport, onClose 
                 <button type="button" className="duo-btn duo-btn-outline" disabled={!!busy} onClick={() => go('decline', 'decline', { pid })}><X size={16} aria-hidden="true" />{busy === 'decline' ? 'Working...' : 'Decline'}</button>
               </>
             )}
-            {relation === 'friend' && <button type="button" className="duo-btn duo-btn-outline" data-autofocus="" disabled={!!busy} onClick={() => { clear(); setConfirm('remove') }}><UserMinus size={16} aria-hidden="true" />Remove friend</button>}
+            {relation === 'friend' && onMessage && <button type="button" className="duo-btn duo-btn-green" data-autofocus="" disabled={!!busy} onClick={() => onMessage(person)}><MessageCircle size={16} aria-hidden="true" />Message</button>}
+            {relation === 'friend' && <button type="button" className="duo-btn duo-btn-outline" data-autofocus={onMessage ? undefined : ''} disabled={!!busy} onClick={() => { clear(); setConfirm('remove') }}><UserMinus size={16} aria-hidden="true" />Remove friend</button>}
             {relation === 'blocked' && <button type="button" className="duo-btn duo-btn-outline" data-autofocus="" disabled={!!busy} onClick={() => go('unblock', 'unblock', { pid })}>{busy === 'unblock' ? 'Working...' : 'Unblock'}</button>}
           </div>
         )}

@@ -16,6 +16,7 @@
 import { FRIENDS, friendsView, pairOf, readTarget } from './friends.js'
 import { LeagueError, NotSetUp, call, removed, select, send, validPid } from './leagueServer.js'
 import { avatarOrDefault } from './avatar.js'
+import { chatFor, chatUnread, forgetChat, readChat } from './chatServer.js'
 
 const enc = encodeURIComponent
 const STUDENT_COLS = 'user_id,pid,nickname,avatar,tier,week,week_xp,xp_at,hidden'
@@ -24,7 +25,7 @@ const MISSING_MS = 60000           // once the friends tables are found missing,
 
 let missingUntil = 0
 /** Forgets that the friends tables were missing (for tests). */
-export const forgetFriends = () => { missingUntil = 0 }
+export const forgetFriends = () => { missingUntil = 0; forgetChat() }
 
 const notFound = () => new LeagueError(404, 'not_found', 'We could not find a student with that code or name. Check it, or ask them to add you instead.')
 const noRequest = () => new LeagueError(404, 'not_found', 'That request is no longer there.')
@@ -66,9 +67,11 @@ export async function loadFriends(e, member, state) {
   for (const r of rel.incoming) wanted.add(r.from_user)
   for (const r of rel.outgoing) wanted.add(r.to_user)
   for (const b of rel.blocks) wanted.add(b.blocked)
-  const people = wanted.size ? await peopleByIds(e, [...wanted]) : []
+  const friendIds = rel.links.map(l => (l.a === member.user_id ? l.b : l.a))
+  // Chat has its own tables (docs/sql/chat.sql); without them, or while CHAT=off, the answer only says why chat is not shown
+  const [people, chat] = await Promise.all([wanted.size ? peopleByIds(e, [...wanted]) : [], readChat(e, member.user_id, friendIds)])
   missingUntil = 0
-  return friendsView({ me: member, people, ...rel, week: state.week, avatarOf: avatarOrDefault })
+  return friendsView({ me: member, people, ...rel, week: state.week, avatarOf: avatarOrDefault, chat: chatFor(chat, member.user_id, friendIds) })
 }
 
 const unready = () => ({ ready: false, why: 'missing' })
@@ -84,13 +87,16 @@ export async function friendsFor(e, member, state) {
   try { return await loadFriends(e, member, state) } catch (err) { return noteMissing(err) }
 }
 
-/** Just the number of requests waiting for a student: what the Today card and the tab badge need (one small read). */
+/** Just the numbers the Today card and the tab badge need: requests waiting and friends who wrote (one small read, and a few more when chat is open). */
 export async function friendsBadge(e, userId) {
   if (Date.now() < missingUntil) return unready()
   try {
-    const rows = await select(e, `friend_requests?to_user=eq.${enc(userId)}&select=from_user&limit=${FRIENDS.maxIncoming}`)
+    const [rows, messages] = await Promise.all([
+      select(e, `friend_requests?to_user=eq.${enc(userId)}&select=from_user&limit=${FRIENDS.maxIncoming}`),
+      chatUnread(e, userId),
+    ])
     missingUntil = 0
-    return { ready: true, requests: rows.length }
+    return { ready: true, requests: rows.length, messages }
   } catch (err) {
     return noteMissing(err)
   }

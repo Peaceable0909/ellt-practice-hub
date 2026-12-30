@@ -15,7 +15,7 @@ export default function Terms(props) {
         'ELLTPulse is a practice tool, not an exam. Scores and feedback are estimates.',
         'Be 13 or older, keep your password private and use the site fairly.',
         'What you write is yours. We keep it and share it only as the privacy page says.',
-        'The weekly league and friends are optional. Keep your league name kind and free of personal details, and be kind with friend requests.',
+        'The weekly league, friends and chat are optional. Keep your league name kind and free of personal details, be kind with friend requests, and be kind in chat.',
         'We may change or stop parts of the site, and we may change these terms.',
       ]} />
 
@@ -66,6 +66,16 @@ export default function Terms(props) {
         <li>You can remove a friend, take back a request, switch requests off, or block a student at any time. A student you block is not told, and cannot send you requests.</li>
         <li>Do not share a friend code to collect friends for a reason that is not studying, and do not pass on what you learn about another student.</li>
         <li>We may delete requests, take someone out of the league, or switch friends off if they are used to bother people.</li>
+      </UL>
+
+      <H2>Chat between friends</H2>
+      <P>Chat is optional and off until you turn it on, on the Chat tab of the league page. You can only write to a friend who has turned chat on too, and only the two of you can read what you write. A message is short text: no pictures, files or links.</P>
+      <UL>
+        <li>Be kind. No bullying, no rude words and nothing that is not suitable for students. We may refuse a message that looks unsuitable.</li>
+        <li>Do not share personal details, yours or anyone else's: phone numbers, email addresses, home addresses, passwords or social media accounts. Do not ask a friend to move to another app, and do not use chat to advertise or to sell anything.</li>
+        <li>Use chat for practising English together. If something feels wrong, block the student, or tap the flag in the chat to report their messages. We then get a copy of the last 12 messages in that chat, and the student you report is not told who reported them. The site owner reads reports. Nobody reads chats otherwise.</li>
+        <li>We keep the newest 100 messages for each friend. A chat is deleted when the friendship ends, when either of you leaves the league and when an account is deleted. Chats are not end-to-end encrypted, so do not send anything private.</li>
+        <li>We may turn chat off for a student who breaks these rules, delete a chat, take someone out of the league, or switch chat off for everyone. Chat is not a way to reach the ELLTPulse team: write to us from the Help page.</li>
       </UL>
 
       <H2>Mentors</H2>

@@ -136,7 +136,7 @@ export function LeaveDialog({ onLeave, onClose }) {
     <div className="lvlup-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }} data-testid="league-leave">
       <div ref={root} role="dialog" aria-modal="true" aria-labelledby="lg-leave-title" aria-describedby="lg-leave-text" className="lg-dialog">
         <h2 id="lg-leave-title">Leave the league?</h2>
-        <p id="lg-leave-text">Your nickname, your place, this week's league XP, your friends, your friend requests and the students you blocked are deleted. Your lessons, results and XP stay as they are. You can join again later with a nickname.</p>
+        <p id="lg-leave-text">Your nickname, your place, this week's league XP, your friends, your chats with them, your friend requests and the students you blocked are deleted. Your lessons, results and XP stay as they are. You can join again later with a nickname.</p>
         {error && <p className="lg-hint bad" role="alert">{error}</p>}
         <div className="lg-actions">
           <button type="button" className="duo-btn duo-btn-outline" data-autofocus="" onClick={onClose}>Stay in the league</button>

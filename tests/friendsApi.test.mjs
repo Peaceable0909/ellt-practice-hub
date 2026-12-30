@@ -141,7 +141,7 @@ test('the student asked sees the request and a number for the badge, in the full
   assert.deepEqual(nicknames(full.body.friends.incoming), ['Zara B', 'Ada Obi'], 'newest first')
   assert.equal(full.body.friends.requests, 2)
   const short = await ask('tok-kofi', { action: 'board', compact: true })
-  assert.deepEqual(short.body.friends, { ready: true, requests: 2 })
+  assert.deepEqual(short.body.friends, { ready: true, requests: 2, messages: 0 })
   assert.deepEqual(short.body.board, [], 'the short answer has no list of students')
   assert.equal((await ask('tok-ada', { action: 'board', compact: true })).body.friends.requests, 0)
 })
@@ -150,7 +150,7 @@ test('the board without friends asked for carries only the count', async () => {
   boot()
   await friend('tok-ada', 'add', { target: KOFI_CODE })
   const plain = await ask('tok-kofi', { action: 'board' })
-  assert.deepEqual(plain.body.friends, { ready: true, requests: 1 })
+  assert.deepEqual(plain.body.friends, { ready: true, requests: 1, messages: 0 })
 })
 
 test('someone who is not in the league gets no friends in the answer', async () => {

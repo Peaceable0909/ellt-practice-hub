@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { loadModule, renderPage, visibleText } from './helpers/render.mjs'
 import { ADMIN_SQL } from '../src/lib/adminSql.js'
 import { LEAGUE_SQL } from '../src/lib/leagueSql.js'
+import { CHAT_SQL } from '../src/lib/chatSql.js'
+import { chatAdminView } from '../src/lib/chat.js'
 import { adminView } from '../src/lib/league.js'
 import { accountRow, buildOverview, campaignId, statsByUser, usersCsv } from '../src/lib/adminInsights.js'
 
@@ -553,4 +555,122 @@ test('the history says what was done to a league name, with the name', async () 
 test('the league text on screen is the league text in docs/sql/league.sql', () => {
   const file = readFileSync(new URL('../docs/sql/league.sql', import.meta.url), 'utf8')
   assert.ok(file.includes(LEAGUE_SQL))
+})
+
+// ── chat between friends ───────────────────────────────────────────────────────
+
+const chRow = (n, nick, extra = {}) => ({ user_id: `00000000-0000-4000-8000-00000000${String(n).padStart(4, '0')}`, pid: `chat${String(n).padStart(4, '2')}`, nickname: nick, hidden: false, ...extra })
+const chData = (over = {}) => {
+  const [ada, kofi, zara] = [chRow(1, 'Ada Obi'), chRow(2, 'Kofi M'), chRow(3, 'Zara B')]
+  const copy = (...lines) => ({ names: { reporter: 'Ada Obi', target: 'Kofi M' }, messages: lines.map(([who, text], i) => ({ who, at: at(1, 8 + i), text })) })
+  const reports = [
+    { id: 7, created_at: at(2), reporter: ada.user_id, target: kofi.user_id, reason: 'rude', snapshot: copy(['reporter', 'Please stop'], ['target', 'You are rubbish <b>at</b> this'], ['target', 'Everyone knows it']) },
+    { id: 8, created_at: at(1), reporter: zara.user_id, target: kofi.user_id, reason: 'personal', snapshot: { names: { reporter: 'Zara B', target: 'Kofi M' }, messages: [] } },
+  ]
+  return { ok: true, ready: true, missing: false, on: true, ...chatAdminView({ reports, people: [ada, kofi, zara], banned: [{ user_id: zara.user_id }] }), ...over }
+}
+
+test('the chat section lists each report with who and what for, and the copy of the messages with the reported student marked', async () => {
+  const html = await page('tests/helpers/AdminHarness.jsx', { named: 'ChatAs', props: { d: chData() } })
+  const t = shown(html)
+  for (const w of ['Chat reports', 'Waiting for you', 'Chat turned off', 'Reported messages', 'Kofi M', 'Rude, unkind or bullying', 'Asks for personal details or contact information', 'Reported by Ada Obi', 'Reported by Zara B',
+    'You are rubbish <b>at</b> this', 'Everyone knows it', 'Please stop', '(the student who was reported)', 'No copy of the messages came with this report', 'Turn chat off for them', 'Close report', 'Chat turned off by you', 'Zara B', 'Give chat back']) assert.ok(t.includes(w), w)
+  assert.ok(!html.includes('<b>at</b>'), 'a message is shown as plain text, never as markup')
+  assert.match(html, /href="\/admin\/users\/00000000-0000-4000-8000-000000000002"/, 'the account behind the reported name can be opened')
+  assert.match(html, /aria-label="Turn chat off for Kofi M"/)
+  assert.match(html, /aria-label="Close this report about Kofi M and do nothing else"/)
+  assert.match(html, /aria-label="Give chat back to Zara B"/)
+  assert.match(html, /aria-label="Copy of the last messages in the chat between Ada Obi and Kofi M"/)
+  assert.ok(t.includes('never told who reported them'))
+  assert.ok(!/@example\.com/.test(html), 'no address on the screen')
+})
+
+test('a mentor who is only looking sees the reports but gets no buttons that change anything', async () => {
+  const html = await page('tests/helpers/AdminHarness.jsx', { named: 'ChatAs', props: { level: 'viewer', d: chData() } })
+  const t = shown(html)
+  assert.ok(t.includes('Kofi M') && t.includes('You are rubbish'))
+  assert.ok(t.includes('Only the people in ADMIN_EMAILS can close a report or turn chat off'))
+  for (const w of ['Turn chat off for them', 'Close report', 'Give chat back']) assert.ok(!html.includes(`>${w}</button>`), `a ${w} button`)
+  assert.ok(!html.includes('aria-label="Turn chat off for') && !html.includes('aria-label="Give chat back'))
+})
+
+test('with no reports and nobody turned off, the chat section says what happens when a student reports something', async () => {
+  const t = shown(await page('tests/helpers/AdminHarness.jsx', { named: 'ChatAs', props: { d: chData({ reports: [], banned: [], totals: { reports: 0, banned: 0 } }) } }))
+  assert.ok(t.includes('No chat reports waiting'))
+  assert.ok(t.includes('You never see a chat that was not reported'))
+  assert.ok(t.includes('Nothing waiting'))
+  assert.ok(t.includes('Chat is on for everyone who chose it'))
+})
+
+test('a student who left the league is named as having left, with nothing to turn off, and the report can still be closed', async () => {
+  const d = chData({ ...chatAdminView({ reports: [{ id: 9, created_at: at(1), reporter: 'u-1', target: 'u-2', reason: 'spam', snapshot: { names: { reporter: 'Ada Obi', target: 'Kofi M' }, messages: [{ who: 'target', at: at(1), text: 'Buy my course' }] } }], people: [], banned: [] }) })
+  const html = await page('tests/helpers/AdminHarness.jsx', { named: 'ChatAs', props: { d } })
+  const t = shown(html)
+  assert.ok(t.includes('Left the league') && t.includes('Buy my course') && html.includes('>Close report</button>'))
+  assert.ok(!html.includes('>Turn chat off for them</button>'), 'nobody to turn it off for')
+  assert.ok(!html.includes('/admin/users/'), 'no account to open')
+})
+
+test('before the chat tables exist the section points to the one step on the System screen instead of showing the text twice', async () => {
+  const html = await page('tests/helpers/AdminHarness.jsx', { named: 'ChatAs', props: { d: { ok: true, ready: false, missing: true, on: true } } })
+  const t = shown(html)
+  assert.ok(t.includes('Chat is not turned on yet') && t.includes('after the friends step'))
+  assert.match(html, /href="\/admin\/system"/)
+  assert.ok(!html.includes('create table'), 'the text to copy is on the System screen')
+})
+
+test('chat that is switched off says so, and the reports are still there', async () => {
+  const t = shown(await page('tests/helpers/AdminHarness.jsx', { named: 'ChatAs', props: { d: chData({ on: false }) } }))
+  assert.ok(t.includes('Chat is switched off for everyone') && t.includes('CHAT is set to "off"'))
+  assert.ok(t.includes('Kofi M'))
+})
+
+test('the chat section draws no emoji and shows no word from the code, and talks about people by name, not he or she', async () => {
+  for (const d of [chData(), chData({ reports: [], banned: [], totals: { reports: 0, banned: 0 } }), chData({ on: false })]) {
+    const t = shown(await page('tests/helpers/AdminHarness.jsx', { named: 'ChatAs', props: { d } }))
+    assert.ok(!/\p{Extended_Pictographic}/u.test(t), 'no emoji')
+    assert.ok(!/undefined|NaN|\[object|\bnull\b/.test(t), t.match(/.{0,30}(undefined|NaN|\[object|null).{0,30}/)?.[0])
+    assert.ok(!/ (he|she|his|her|himself|herself) /i.test(t), t.match(/.{0,30} (he|she|his|her) .{0,30}/i)?.[0])
+  }
+})
+
+test('the chat section is part of the League screen, below the league, and only when the league tables exist', () => {
+  const source = readFileSync('src/components/Admin/League.jsx', 'utf8')
+  assert.ok(source.includes("import ChatReports from './ChatReports'"))
+  assert.ok(/state\.data && !state\.data\.missing && <ChatReports \/>/.test(source))
+})
+
+test('the System screen reports the chat tables and whether chat is on, and offers the chat setup text only once league and friends are done', async () => {
+  const tables = (league, friends, chat, enabled = true) => system({ database: { serviceKey: 'ok', tables: { results: 'ok', schedules: 'ok', profiles: 'ok', library: 'ok', adminLog: 'ok', scheduled: 'ok', visits: 'ok', league, ...(friends ? { friends } : {}), ...(chat ? { chat } : {}) } }, league: { enabled: true }, ...(chat ? { chat: { enabled } } : {}) })
+  const body = async s => shown(await page('src/components/Admin/System.jsx', { named: 'SystemBody', props: { s } }))
+  const ok = await body(tables('ok', 'ok', 'ok'))
+  for (const w of ['Chat tables', 'Chat between friends', 'Friends in the league can chat once each of them has switched it on', 'not end-to-end encrypted']) assert.ok(ok.includes(w), w)
+  const missing = await body(tables('ok', 'ok', 'missing'))
+  assert.ok(/Chat tables Not created/.test(missing) && /Chat between friends Waiting/.test(missing) && missing.includes('Without them the league has no Chat tab'))
+  const early = await body(tables('ok', 'missing', 'missing'))
+  assert.ok(early.includes('They need the friends tables first') && early.includes('It needs the friends step first, then its own tables.'), 'the order of the steps is explained')
+  const off = await body(tables('ok', 'ok', 'ok', false))
+  assert.ok(off.includes('CHAT is set to "off"'))
+  const old = await body(tables('ok', 'ok'))
+  assert.ok(!old.includes('Chat tables') && !old.includes('Chat between friends'), 'an answer from an older server still draws')
+  assert.ok(!/\p{Extended_Pictographic}/u.test(ok + missing + early + off), 'no emoji')
+})
+
+test('the setup box for chat holds the text of docs/sql/chat.sql, and appears under the System screen only after the league and friends steps', () => {
+  const source = readFileSync('src/components/Admin/System.jsx', 'utf8')
+  assert.ok(/tables\.league === 'ok' && state\.data\?\.database\.tables\.friends === 'ok' && state\.data\?\.database\.tables\.chat === 'missing'/.test(source), 'chat needs both earlier steps')
+  assert.ok(source.includes('sql={CHAT_SQL}') && source.includes("from '../../lib/chatSql'"))
+  assert.ok(source.includes('Turn on chat between friends (one step, once)'))
+  const file = readFileSync(new URL('../docs/sql/chat.sql', import.meta.url), 'utf8')
+  assert.ok(file.includes(CHAT_SQL), 'the text on screen is the text in docs/sql/chat.sql')
+})
+
+test('the history says what was done about chat, with the student\'s name', async () => {
+  const rowsState = { status: 'ready', reload() {}, data: { ok: true, missing: false, ready: true, rows: [
+    { at: at(1), admin: 'owner@example.com', kind: 'chat_off', target: AMINA.id, detail: { nickname: 'Kofi M' } },
+    { at: at(2), admin: 'owner@example.com', kind: 'chat_dismiss', target: AMINA.id, detail: { nickname: 'Zara B' } },
+    { at: at(3), admin: 'owner@example.com', kind: 'chat_on', target: AMINA.id, detail: { nickname: 'Tunde B' } },
+  ] } }
+  const t = shown(await page('src/components/Admin/System.jsx', { named: 'HistoryCard', props: { state: rowsState } }))
+  for (const w of ['Turned chat off for a student: Kofi M', 'Closed a chat report: Zara B', 'Gave chat back to a student: Tunde B']) assert.ok(t.includes(w), w)
 })

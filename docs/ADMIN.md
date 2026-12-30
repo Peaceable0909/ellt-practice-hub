@@ -33,7 +33,7 @@ Once `ADMIN_EMAILS` is set, only the people on it can open Admin: the mentors wh
 - **Activity.** The newest things that happened: people joining, signing in and practising, day by day, newest first. Staff are left out until you switch them on. **Show older** goes back in time.
 - **Email.** Write to a group or to one person, now or at a set time, and switch your own morning summary on or off (below). The emails waiting to go out are listed here.
 - **Visits.** How often the site was opened and from where (below).
-- **League.** The names students chose for the weekly league, the names other students reported, and what you can do about them (below).
+- **League.** The names students chose for the weekly league, the names other students reported, the chats that were reported, and what you can do about them (below).
 - **System.** What is switched on and what is missing, in words: your access, the database tables, the email sender, the reply address, the site address, the unsubscribe links, the automatic emails, how many emails are left today, the daily job, **emails for later**, the **morning summary**, the **visit counter**, the **weekly league** (on, off or waiting for its tables), AI feedback, payments, the ad. It shows yes or no, never a secret. Under it, the last things admins did.
 
 ## Writing to people
@@ -98,7 +98,27 @@ The **League** screen is where reported names land (the league itself is explain
 - A viewer (a mentor while `ADMIN_EMAILS` is not set) sees the names and gets no buttons.
 - Everything you do is one line in the history on the System screen (with the league name, never an email address).
 - If the league tables do not exist yet, the screen says so and shows the one step to run (`docs/sql/league.sql`, with a Copy button). The same text is on the System screen.
-- **Friends** ([FRIENDS.md](FRIENDS.md)) are not shown here: the owner does not see who is friends with whom. The System screen has a "Friends tables" row and a "Friends in the league" row, and, once the league step is done and friends are still missing, a box with `docs/sql/friends.sql` and a Copy button. **Remove from league** also deletes the friend requests that student sent (their friendships stay for **Restore**).
+- **Chat between friends** is the last part of this screen ([CHAT.md](CHAT.md), next section). **Friends** ([FRIENDS.md](FRIENDS.md)) are not shown here: the owner does not see who is friends with whom. The System screen has a "Friends tables" row and a "Friends in the league" row, and, once the league step is done and friends are still missing, a box with `docs/sql/friends.sql` and a Copy button. **Remove from league** also deletes the friend requests that student sent (their friendships stay for **Restore**).
+
+### Chat between friends
+
+Below the league names the **League** screen has **Chat between friends** ([CHAT.md](CHAT.md) explains the chat itself). It is only there once the chat step has been run (`docs/sql/chat.sql`; until then the screen says "Chat is not turned on yet" and the System screen shows the step with a Copy button).
+
+- **Two numbers:** chat reports waiting, and students you turned chat off for.
+- **Reported chats**, oldest first: the reported student (league name and buddy), the reason (rude or unkind, sexual or not suitable, asks for personal details or contact information, spam or advertising, something else), when it came, and **a copy of the last messages in that chat** with the reported student's own lines marked. It is a copy made at the moment of the report. Messages are drawn as plain text. Each report names the student who sent it, so you can judge it, and the student who was reported is never told who reported them.
+- **See person** opens the account behind a league name.
+- **What an owner can do:**
+
+| Button | What it does |
+| --- | --- |
+| **Turn chat off for them** | Asks first. The student cannot send, read or switch on chat any more, and every open report about them is closed. Friendships, league place and everything else stay. They see a short note on the Chat tab. |
+| **Close report** | Closes this one report and changes nothing about the student. Use it for a report that was a mistake or for a chat that is fine. |
+| **Give chat back** | For students in "Chat turned off by you". Chat stays off until the student switches it on again themselves. |
+
+- A viewer (a mentor while `ADMIN_EMAILS` is not set) sees the reports and gets no buttons. The buttons are owner-only on the server too: `chat_dismiss` and `chat_ban` in `api/admin.js` answer a viewer with the same "view only" message as the other owner actions (the report list itself is `chat`, and a viewer may read it).
+- Each action is one line in the history on the System screen (`chat_off`, `chat_on`, `chat_dismiss`, with the league name, never message text).
+- **There is no screen that reads chats.** The only messages you ever see are the copies that come with a report. Everything else stays between the two friends.
+- The System screen has a "Chat tables" row and a "Chat between friends" row (On, Waiting for its tables, or Off when `CHAT=off`), and once the friends step is done and chat is missing, a box with `docs/sql/chat.sql` and a Copy button.
 
 ## Counting visits
 

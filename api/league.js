@@ -9,22 +9,25 @@
 //   POST { "action": "board", "friends": true }            the same, with my friends, requests and blocks (docs/FRIENDS.md)
 //   POST { "action": "friend", "op", "pid"?, "target"?, "requests"? }
 //                                                          add | accept | decline | cancel | remove | block | unblock | settings
+//   POST { "action": "chat_set", "on" }                    switch my own chat on or off (the chat itself is api/chat.js, docs/CHAT.md)
 //
 // Every call is JSON with the student's own sign-in token. Answers are { ok: true, ... } or { ok: false, error, message }:
 //   401 unauthorized   400 bad_request / bad_name   403 removed / not_member   404 not_found   409 name_taken / already_member
-//   429 too_soon / slow_down / too_many   500 server_error   (friends: 409 blocked / friends_full / their_friends_full)
+//   429 too_soon / slow_down / too_many   500 server_error   (friends: 409 blocked / friends_full / their_friends_full; chat_set: 403 chat_banned)
 // When the league is switched off (LEAGUE=off), or its tables have not been created (docs/sql/league.sql), a signed-in student gets a quiet
 // { ok: true, ready: false } so that no screen shows an error for something that is simply not open yet. Friends are the same: until
 // docs/sql/friends.sql has been run the board's answer says `friends: { ready: false }` and the friend action answers { ready: false }.
+// Chat is the same: its facts are part of the friends answer (`friends.chat`), `{ ready: false }` until docs/sql/chat.sql has been run or while CHAT=off.
 //
 // What other students can ever see of someone: a nickname, a buddy picture (a few ids from a fixed list), a rank and this week's XP.
 // The rules are in src/lib/league.js and what the server does with them is in src/lib/leagueServer.js.
 //
-// Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, LEAGUE (optional: "off").
+// Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, LEAGUE (optional: "off"), CHAT (optional: "off").
 import {
   LeagueError, NotSetUp, ensureWeek, getMember, joinLeague, leagueEnv, leagueOn, leaveLeague, renameMember, reportMember, standingRow, syncMember, syncOnly, tooSoon,
 } from '../src/lib/leagueServer.js'
 import { checkFriendInput, friendAction, friendsBadge, friendsFor, loadFriends } from '../src/lib/friendsServer.js'
+import { chatOn, setChat } from '../src/lib/chatServer.js'
 
 export const config = { runtime: 'edge' }
 
@@ -105,6 +108,15 @@ export default async function handler(req) {
         const state = await ensureWeek(e)
         const row = await syncMember(e, me, { avatar: body.avatar })
         const done = await friendAction(e, row, body)
+        return json(200, { ok: true, ready: true, ...done, friends: await loadFriends(e, row, state) })
+      }
+      case 'chat_set': {
+        if (typeof body.on !== 'boolean') return fail(400, 'bad_request', 'Choose on or off.')
+        if (!chatOn()) return quiet('off')
+        const me = await own(e, user.id)
+        const state = await ensureWeek(e)
+        const row = await syncMember(e, me, { avatar: body.avatar })
+        const done = await setChat(e, row, { on: body.on })
         return json(200, { ok: true, ready: true, ...done, friends: await loadFriends(e, row, state) })
       }
       case 'leave': {

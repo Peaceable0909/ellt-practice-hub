@@ -6,6 +6,7 @@
 // A call that fails never gets in the way of learning: nothing here throws, and nothing is kept on the device (no cookie, no storage).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
+import { markedRead } from './friends'
 
 const TIMEOUT_MS = 10000
 /** How long the Today card trusts its last answer before asking again. */
@@ -15,15 +16,15 @@ export const SYNC_DELAY_MS = 4000
 /** While the League page stays open it looks again this often. */
 export const REFRESH_MS = 60 * 1000
 
-/** POST an action. Always resolves: { ok: true, ... } or { ok: false, error, message, status }. */
-export async function callLeague(action, params = {}) {
+/** POST an action to one of the league's endpoints (/api/league, /api/chat). Always resolves: { ok: true, ... } or { ok: false, error, message, status }. */
+export async function callApi(path, action, params = {}) {
   const { data } = await supabase.auth.getSession()
   const token = data?.session?.access_token
   if (!token) return { ok: false, status: 401, error: 'unauthorized', message: 'Please sign in again.' }
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
   try {
-    const res = await fetch('/api/league', {
+    const res = await fetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ action, ...params }),
@@ -38,6 +39,9 @@ export async function callLeague(action, params = {}) {
     clearTimeout(timer)
   }
 }
+
+/** POST an action to /api/league. Always resolves: { ok: true, ... } or { ok: false, error, message, status }. */
+export const callLeague = (action, params = {}) => callApi('/api/league', action, params)
 
 // ── the last answer, kept in memory only (never on the device) ────────────────────────────────────────────────
 
@@ -72,7 +76,8 @@ export function stateOf(res) {
  *   maxAge  how old (ms) an earlier answer may be and still be used without asking (0 = always ask)
  *   compact asks for the short answer (no list of other students), for the Today card
  *   friends asks for the Friends tab too (the League page); without it the answer only says how many requests are waiting
- *   act     join / rename / leave / report / friend: resolves with the server's answer and updates `data` when the league changed
+ *   act     join / rename / leave / report / friend / chat_set: resolves with the server's answer and updates `data` when the league changed
+ *   markRead  the student opened the chat with one friend (by public id): the "new message" mark beside that friend goes, on this screen only
  */
 export function useLeague(userId, avatar, { compact = false, maxAge = 0, friends = false } = {}) {
   const [state, setState] = useState(() => {
@@ -109,7 +114,7 @@ export function useLeague(userId, avatar, { compact = false, maxAge = 0, friends
     const res = await callLeague(action, { avatar: look.current.avatar, ...(look.current.friends && !look.current.compact ? { friends: true } : {}), ...params })
     if (!live.current || !res.ok || res.ready !== true) return res
     if (action === 'join' || action === 'rename') { heard(userId, 'ready', res); setState({ id: userId, status: 'ready', data: res, skew: skewOf(res) }) }
-    if (action === 'friend' && res.friends) {
+    if ((action === 'friend' || action === 'chat_set') && res.friends) {
       // the answer carries the whole Friends tab as it is now: it replaces the old one, and a look that began before this is ignored
       epoch.current += 1
       if (cache.id === userId && cache.data) heard(userId, 'ready', { ...cache.data, friends: res.friends })
@@ -123,8 +128,18 @@ export function useLeague(userId, avatar, { compact = false, maxAge = 0, friends
     return res
   }, [userId])
 
+  const markRead = useCallback(pid => {
+    epoch.current += 1
+    if (cache.id === userId && cache.data && cache.data.friends) cache = { ...cache, data: { ...cache.data, friends: markedRead(cache.data.friends, pid) } }
+    setState(s => {
+      if (s.id !== userId || !s.data || !s.data.friends) return s
+      const friends = markedRead(s.data.friends, pid)
+      return friends === s.data.friends ? s : { ...s, data: { ...s.data, friends } }
+    })
+  }, [userId])
+
   const current = state.id === userId ? state : { id: userId, status: userId ? 'loading' : 'idle', data: null, skew: 0 }
-  return { status: current.status, data: current.data, skew: current.skew, reload: useCallback(() => load(false), [load]), refresh: useCallback(() => load(true), [load]), act }
+  return { status: current.status, data: current.data, skew: current.skew, reload: useCallback(() => load(false), [load]), refresh: useCallback(() => load(true), [load]), act, markRead }
 }
 
 /**

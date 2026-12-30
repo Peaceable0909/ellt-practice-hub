@@ -5,6 +5,7 @@
 import account from '../api/account.js'
 import admin from '../api/admin.js'
 import adminJobs from '../api/admin-jobs.js'
+import chat from '../api/chat.js'
 import email from '../api/email.js'
 import feedback from '../api/feedback.js'
 import league from '../api/league.js'
@@ -23,6 +24,7 @@ const ROUTES = {
   '/api/account': account,
   '/api/admin': admin,
   '/api/admin-jobs': adminJobs,
+  '/api/chat': chat,
   '/api/email': email,
   '/api/feedback': feedback,
   '/api/league': league,
