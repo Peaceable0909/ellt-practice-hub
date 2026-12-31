@@ -8,7 +8,7 @@ import { quietCard } from '../PlanBits'
 // The privacy page, in plain language. It describes what the app really does (see the notes in docs/GAME.md);
 // if the app changes what it collects or who it sends data to, change this page in the same pull request.
 
-const UPDATED = '30 December 2026'
+const UPDATED = '31 December 2026'
 const CONTACT = contactAddress(import.meta.env.VITE_CONTACT_EMAIL)
 
 const h2 = { fontSize: 19, fontWeight: 900, color: 'var(--text)', margin: '28px 0 8px', scrollMarginTop: 16 }
@@ -112,7 +112,7 @@ export default function Privacy({ loggedIn, dark, setDark }) {
       <p style={p}>ELLTPulse is for people aged 13 and over. If you are younger, please do not create an account.</p>
 
       <h2 style={h2}>Who we are</h2>
-      <p style={p}>ELLTPulse is an independent study tool. It is not affiliated with, or endorsed by, Oxford, Cambridge, IELTS, Duolingo or any exam board. Those names are used only to describe the kind of practice you can do here. The Daily 5 questions are our own. The <Link to="/disclaimer" style={{ color: 'var(--blueT)', fontWeight: 800 }}>exam disclaimer</Link> says where our material comes from, and the <Link to="/terms" style={{ color: 'var(--blueT)', fontWeight: 800 }}>terms of use</Link> say how to use the site.</p>
+      <p style={p}>ELLTPulse is an independent study tool. It is not affiliated with, or endorsed by, Oxford, Cambridge, IELTS, Duolingo, Pearson, TOEFL or any exam board. Those names are used only to describe the kind of practice you can do here. The Daily 5 questions are our own. The <Link to="/disclaimer" style={{ color: 'var(--blueT)', fontWeight: 800 }}>exam disclaimer</Link> says where our material comes from, and the <Link to="/terms" style={{ color: 'var(--blueT)', fontWeight: 800 }}>terms of use</Link> say how to use the site.</p>
 
       <h2 id="contact" style={h2}>Contact</h2>
       <p style={p}>{CONTACT

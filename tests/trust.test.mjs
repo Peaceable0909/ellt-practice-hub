@@ -70,7 +70,7 @@ test('the footer links to every information page, every study guide and the priv
   assert.ok(footerColumns(true).flatMap(c => c.links).some(l => l.label === 'Open the app'))
   assert.ok(read('src/components/Landing.jsx').includes('<SiteFooter'), 'the home page must use the shared footer')
   assert.ok(read('src/components/game/PublicShell.jsx').includes('<SiteFooter'), 'public pages must use the shared footer')
-  assert.ok(read('src/components/SiteFooter.jsx').includes('Not affiliated with Oxford, Cambridge, IELTS, Duolingo or any exam board'), 'the footer must keep the independence line')
+  assert.ok(read('src/components/SiteFooter.jsx').includes('Not affiliated with Oxford, Cambridge, IELTS, Duolingo, Pearson, TOEFL or any exam board'), 'the footer must keep the independence line')
 })
 
 test('every link inside the pages goes to a page that exists, and every #anchor exists', () => {

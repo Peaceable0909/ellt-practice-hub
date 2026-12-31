@@ -206,7 +206,7 @@ export default function Auth({ isPasswordRecovery }) {
 
         <div style={{ textAlign:'center', marginTop:14, fontSize:12, color:'var(--textD)', fontWeight:600 }}>
           Your progress is saved securely to your account and shared with your mentor
-          <div style={{ marginTop: 6, fontWeight: 500 }}>Independent study tool — not affiliated with Oxford, Cambridge, IELTS or any exam board.</div>
+          <div style={{ marginTop: 6, fontWeight: 500 }}>Independent study tool — not affiliated with Oxford, Cambridge, IELTS, Duolingo, Pearson, TOEFL or any exam board.</div>
         </div>
       </div>
     </div>

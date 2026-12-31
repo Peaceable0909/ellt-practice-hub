@@ -43,6 +43,8 @@ const EXAMS = [
     points: ['Practice tests for each skill', 'A full mock: all four sections back to back', 'Band scores tracked on your Progress page'] },
   { id: 'det', name: 'DET', line: 'Practice for every Duolingo English Test question type.',
     points: ['Read and Complete, Listen and Type, Read Aloud and the rest', 'Uses the sample questions Duolingo publishes', 'A Quick Check mix for a fast warm-up'] },
+  { id: 'any', name: 'Any test', line: 'Taking Pearson PTE, TOEFL or another English test? Build the skills every test checks.',
+    points: ['Short lessons on grammar, vocabulary and reading', 'Listening, Reading, Writing and Speaking practice', 'The Daily 5, and a countdown to your exam date'] },
 ]
 
 // The path every lesson follows. The numbers come from the app itself (a test keeps them equal to src/lib/learn/engine.js).
@@ -56,7 +58,8 @@ const STEPS = [
 
 const FAQ = [
   { q: 'Is it free?', a: 'You can create an account and start practising for free. The Daily 5 needs no account at all.' },
-  { q: 'Is this the official exam site?', a: 'No. ELLTPulse is an independent study tool. It is not affiliated with, endorsed by or sponsored by Oxford, Cambridge, IELTS, Duolingo or any exam board, and the scores and bands you see are practice estimates.' },
+  { q: 'Which English tests is it for?', a: 'Any of them. The lessons, the Daily 5 and the Listening, Reading, Writing and Speaking practice build the skills every English test checks, so they help with IELTS, the Duolingo English Test, the Oxford ELLT, Pearson PTE, TOEFL and the rest. IELTS, ELLT and DET also have practice in their own style. For other tests the practice builds the same skills, but the questions are not in the same format as that test, so read what the test provider says about its format.' },
+  { q: 'Is this the official exam site?', a: 'No. ELLTPulse is an independent study tool. It is not affiliated with, endorsed by or sponsored by Oxford, Cambridge, IELTS, Duolingo, Pearson, TOEFL or any exam board, and the scores and bands you see are practice estimates.' },
   { q: 'What do I need to use it?', a: 'A phone, tablet or computer with an up-to-date browser, and headphones for the listening tests. For speaking practice, Chrome, Edge and Safari can turn your speech into text. In other browsers you can type your answer instead.' },
   { q: 'Who can see my progress?', a: <>You can. If you have a mentor, they can also see your practice progress so they can help you improve. The <Link to="/privacy">privacy page</Link> says in plain words what the site keeps.</> },
 ]
@@ -125,7 +128,7 @@ function TryOne() {
 }
 
 // The exam name in the headline changes every few seconds. The heading itself says "exam" (lp-sr); with reduced motion the word stays "exam".
-const ROLL = ['IELTS', 'ELLT', 'DET']
+const ROLL = ['IELTS', 'ELLT', 'DET', 'PTE', 'TOEFL']
 function RollingExam() {
   const reduced = prefersReducedMotion()
   const [i, setI] = useState(0)
@@ -263,7 +266,7 @@ export default function Landing({ dark, setDark }) {
 
           <div className="lp-wrap lp-hero-grid">
             <div className="lp-hero-copy" data-drift="0.04">
-              <p className="lp-eyebrow" data-intro style={{ '--d': 0 }}><i aria-hidden="true" />Free English exam practice</p>
+              <p className="lp-eyebrow" data-intro style={{ '--d': 0 }}><i aria-hidden="true" />Free practice for any English test</p>
               <h1 id="lp-h1" className="lp-h1" data-intro style={{ '--d': 1 }}>
                 Practise English for your <RollingExam />
               </h1>
@@ -320,7 +323,7 @@ export default function Landing({ dark, setDark }) {
 
         <section id="exams" tabIndex={-1} className="lp-section" aria-labelledby="lp-exams-h">
           <div className="lp-wrap">
-            <Head id="lp-exams-h" kicker="Your exam" title="Pick your exam" lead="One account covers all three. Switch whenever you like." />
+            <Head id="lp-exams-h" kicker="Your exam" title="Pick your exam" lead="One account covers every test. Switch whenever you like." />
             <div className="lp-exams">
               {EXAMS.map((e, i) => (
                 <article key={e.id} className={`lp-exam lp-exam--${e.id}`} data-rv style={{ '--d': i }}>

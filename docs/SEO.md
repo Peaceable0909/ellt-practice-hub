@@ -20,7 +20,7 @@ to find, read and trust, and keep everything private out of the way.
 
 | Address | Title | What it is |
 | --- | --- | --- |
-| `/` | ELLTPulse: free English exam practice (ELLT, IELTS, DET) | The home page |
+| `/` | ELLTPulse: free practice for any English test | The home page |
 | `/play` | Daily 5: five free English questions a day | The Daily 5, no account needed |
 | `/privacy` | Privacy policy | What is kept, who sees it |
 | `/about` | About ELLTPulse: free English exam practice | What the site is, what it is not |

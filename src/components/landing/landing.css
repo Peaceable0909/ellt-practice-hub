@@ -366,6 +366,13 @@ body[data-lp] { padding-bottom: 0 !important; }
 .lp-exam--ielts { --ex: var(--lp-sky); --ex-t: var(--blueT); }
 .lp-exam--ellt  { --ex: var(--lp-lime); --ex-t: var(--greenT); }
 .lp-exam--det   { --ex: var(--lp-violet); --ex-t: var(--purpleT); }
+/* The fourth card is for any other test. It runs the full width under the three tests that have practice in their own style. */
+.lp-exam--any   { --ex: var(--lp-sun); --ex-t: var(--text); grid-column: 1 / -1; }
+@media (min-width: 860px) {
+  .lp-exam--any { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 48px; align-items: center; }
+  .lp-exam--any h3, .lp-exam--any p { grid-column: 1; }
+  .lp-exam--any .lp-points { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
+}
 .lp-exam h3 { font: 700 clamp(44px, 7vw, 58px)/1 var(--lp-display); letter-spacing: -.01em; color: var(--ex-t); }
 .lp-exam p { margin-top: 10px; font-size: 16px; font-weight: 700; line-height: 1.55; }
 .lp-points { display: grid; gap: 11px; margin-top: 18px; list-style: none; }

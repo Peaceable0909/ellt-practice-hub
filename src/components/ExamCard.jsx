@@ -6,7 +6,8 @@ import { supabase } from '../lib/supabase'
 import { rememberUser, useFreshUser } from '../lib/freshUser'
 import { quietCard } from './PlanBits'
 
-const TYPES = [['ELLT', 'ELLT'], ['DET', 'Duolingo English Test (DET)'], ['IELTS', 'IELTS'], ['TOEFL', 'TOEFL'], ['Other', 'Another exam']]
+// The choice is kept as plain text on the account (cut to 20 characters), so a test can be added to this list without touching the database.
+const TYPES = [['ELLT', 'ELLT'], ['DET', 'Duolingo English Test (DET)'], ['IELTS', 'IELTS'], ['PTE', 'Pearson PTE'], ['TOEFL', 'TOEFL'], ['Other', 'Another English test']]
 const SNOOZE_KEY = 'ellt_exam_prompt_snoozed'
 const SNOOZE_DAYS = 14
 

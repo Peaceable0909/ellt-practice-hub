@@ -4,7 +4,7 @@ import { Page, H2, P, UL, A, Short, WriteToUs } from './Doc'
 // the notes in README.md and docs/LEARN.md. If the site starts to use anything from content-sources/ (the openly licensed
 // material), add its credit lines from content-sources/CREDITS.md here first: the licences ask for it.
 
-const UPDATED = '25 December 2026'
+const UPDATED = '31 December 2026'
 
 export default function Disclaimer(props) {
   return (
@@ -18,7 +18,7 @@ export default function Disclaimer(props) {
       ]} />
 
       <H2>Who we are not</H2>
-      <P>ELLTPulse is not affiliated with, endorsed by or sponsored by Oxford, Cambridge, IELTS, Duolingo, or any exam board or test provider. The names ELLT, IELTS and Duolingo English Test belong to their owners. We use them only to say what kind of practice you can do here.</P>
+      <P>ELLTPulse is not affiliated with, endorsed by or sponsored by Oxford, Cambridge, IELTS, Duolingo, Pearson, TOEFL, or any exam board or test provider. The names ELLT, IELTS, Duolingo English Test, PTE and TOEFL belong to their owners. We use them only to say what kind of practice you can do here.</P>
 
       <H2>What your scores mean</H2>
       <UL>

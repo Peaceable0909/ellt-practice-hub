@@ -159,11 +159,11 @@ test('the listing has no emoji, no stray symbols, no email address or phone numb
 
 test('the listing says what the site says about exams: independent, not affiliated, not official', () => {
   assert.match(full, /independent study tool/)
-  assert.match(full, /not affiliated with, endorsed by or sponsored by Oxford, Cambridge, IELTS, Duolingo or any exam board or test provider/)
+  assert.match(full, /not affiliated with, endorsed by or sponsored by Oxford, Cambridge, IELTS, Duolingo, Pearson, TOEFL or any exam board or test provider/)
   assert.match(full, /practice estimates, not official results/)
   assert.match(full, /Only the test provider can give you an official score/)
   const disclaimer = read('src/components/trust/Disclaimer.jsx')
-  assert.match(disclaimer, /not affiliated with, endorsed by or sponsored by Oxford, Cambridge, IELTS, Duolingo, or any exam board or test provider/)
+  assert.match(disclaimer, /not affiliated with, endorsed by or sponsored by Oxford, Cambridge, IELTS, Duolingo, Pearson, TOEFL, or any exam board or test provider/)
 })
 
 test('the listing promises no result and names no exam in its title', () => {
