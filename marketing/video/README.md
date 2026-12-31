@@ -44,6 +44,34 @@ node marketing/video/render.cjs --page=kinetic.html --stills=1.0,5.3,9.0   # onl
 - **Sound:** `audio/kinetic.py` makes the hits (a low thud and a crack on every word, a zip on each bar, a riser into FREE, a whoosh on each wipe) and a beat that keeps out of the hits' way (a kick or bass note that would land on a hit is left out, and the music dips on every hit). `audio/build_kinetic.py` mixes it with the same voice lines as the first video. Like the first video, it is made from sine waves and noise, so there is nothing to license. `--stems` writes the voice, the music, the hits and the small sounds as separate files; `--hits` and `--voice-gap` change the balance.
 - The scene "On your phone. Or your laptop." has no voice (only music and hits). To add a line there, add it to `audio/script.json`, make it with `audio/tts.py --only=<id>` and give it a `vo` cue in `kinetic.html`.
 
+## The story ad (`story.html`)
+
+A 16-second vertical **story ad** for Facebook and Instagram Stories and Reels (1080 x 1920, 9:16). It tells a tiny story instead of listing features, on a **white** background with the brand's colours as stickers. The very first frame is already the hook, "Your English test is in 30 days." with a worried student and exam names circling their head, so it works with the sound off and in the first second of an autoplaying Story. The voice repeats every word that is on screen.
+
+The story, in order (all of it is true of the app; the same rules as above apply):
+
+1. **The problem (0 to 4 s):** "Your English test is in 30 days." The exam names (IELTS, PTE, TOEFL, DET, ELLT, plain text) circle the student's head, then drop onto it and turn into question marks. "Where do you even start?"
+2. **The turn (4 to 6 s):** the phone buzzes, the exam names blow away and a friend's message arrives: "Try today's Daily 5. About 2 minutes." (the app sends no notifications, so the turn is a message from a friend, not from the app). "Start with five questions."
+3. **Thirty days in a few seconds (6 to 9.5 s):** a calendar tears off from 30 to 1 while the buddy reaches levels 1 to 4 and gets its explorer hat, graduation cap and cape (the real level rewards, `GEARS` in `src/lib/avatar.js`). A real lesson question is tapped and its reason appears (the app's own pictures in `screens/`). "Short lessons. A reason after every answer."
+4. **Test day (9.5 to 11.5 s):** the TEST DAY calendar gets its tick and the student celebrates. "Test day. You showed up." No result is shown or promised.
+5. **The way in (11.5 to 16 s):** the mascot, **ELLTPulse**, "Free practice for any English test", the exam names as text chips, **Try today's Daily 5**, `elltpulse.com/play`, and the small print *Independent study tool.*
+
+Same rules as the other videos: only what the site says (no scores, "number one", testimonials or counts of users), no emojis (the pictures are drawn shapes), no exam board's or company's logo, the small print inside the last scene. The ad text for Meta Ads Manager is in [story-ad-text.md](story-ad-text.md). `tests/story-ad.test.mjs` checks all of this, that the buddy's outfits match the app's level rewards, that every voice line and word time matches the recordings, and that the sound builder knows every cue the page writes.
+
+```
+node marketing/video/render.cjs --page=story.html --cues      # when every sound happens -> out/cues-story.json
+python3 marketing/video/audio/build_story.py                  # the sound -> out/audio/mix-voice-story.wav and mix-no-voice-story.wav
+node marketing/video/render.cjs --page=story.html --jobs=4    # -> out/elltpulse-story-9x16.mp4 (and -no-voice), about two minutes
+node marketing/video/render.cjs --page=story.html --stills=0.8,14.5   # only these moments, as pictures in out/stills-story/ (0.8 s makes a good cover)
+```
+
+- **Words and layout:** the HTML at the top of `story.html` has one `<section>` per scene. The pictures are drawn in the page: the student (`makeStudent`, a face and body that change with the story), the tear-off calendar (`makeCal`), the buddy (`buddies.js`, made from the app's own buddy drawing by `make-buddies.mjs`; run `node marketing/video/make-buddies.mjs` from the project root if the buddy art changes), and the real lesson screens.
+- **Timing:** `T` lists when each scene starts (`s2` 4.0, `s3` 6.0, `s4` 9.5, `s5` 11.5, all on the half-second beat of the music), `VO` lists when each voice line starts and `WORD` the moment a named word is said (from `audio/vo-story/manifest.json`), so the highlighter, the headline pops and the sounds land on the spoken words. Everything is a function of the time, so a render is always identical.
+- **Voice:** the words are in `audio/script-story.json` and the finished lines in `audio/vo-story/` (kept in git). To change a line, edit the script and run `audio/tts.py --script=audio/script-story.json --vo-dir=audio/vo-story --only=<id>` (the same Kokoro voice and set-up as above), then change the numbers in `VO` and `WORD`.
+- **Sound:** `audio/story.py` builds it from the cues in `out/cues-story.json`: a ticking clock and a low pad while the student worries, a buzz when the phone rings (the music almost stops for a moment), a hopeful chord and a soft pulse when the message arrives, the full 120-a-minute beat from the montage on (a page-flip tick for each page of the calendar, climbing in pitch), a stamp on TEST DAY and the home chord under the name. `audio/build_story.py` mixes it with the voice (music 14 dB under the voice before the beat and 11 dB under it after) and sets the loudness to -14 LUFS with a peak of -1.5 dB. `--stems` writes the parts separately. Made from sine waves and noise, so there is nothing to license.
+- **Safe area:** Stories and Reels put their own buttons over the top and bottom of the screen (guides say about the top 14% and the bottom 20 to 35%), so every word and face sits between about 270 px and 1250 px from the top; only colour and the floor run beyond that. Meta's own media page says 9:16, at least 600 px wide and 3 to 60 seconds, and nothing about safe areas: check the "safe zone" outline in Ads Manager's preview before spending money.
+- **Motion blur:** the page lists the fast moments with a number of pictures to blend for each (`moving(a, b, n)`): the sideways whips between scenes and the curtain that lifts the test day away use 28 to 40, so the streaks come out smooth.
+
 ## Make the video
 
 Needs Node, ffmpeg and Playwright's Chromium (all there in the cloud session) and, for the sound, Python 3 with numpy and scipy (`pip install numpy scipy`, in a virtual environment if the computer asks for one). Once, in this folder: `npm install` (it only fetches the two fonts).

@@ -1,0 +1,259 @@
+{
+  "hook": {
+    "say": "Your English test is in thirty days.",
+    "text": "Your English test is in thirty days.",
+    "voice": "af_heart",
+    "speed": 1.0,
+    "seconds": 2.069,
+    "words": [
+      {
+        "w": "your",
+        "start": 0.0,
+        "end": 0.26
+      },
+      {
+        "w": "english",
+        "start": 0.26,
+        "end": 0.54
+      },
+      {
+        "w": "test",
+        "start": 0.54,
+        "end": 0.9
+      },
+      {
+        "w": "is",
+        "start": 0.9,
+        "end": 1.12
+      },
+      {
+        "w": "in",
+        "start": 1.12,
+        "end": 1.34
+      },
+      {
+        "w": "30",
+        "start": 1.34,
+        "end": 1.52
+      },
+      {
+        "w": "days",
+        "start": 1.52,
+        "end": 1.88
+      }
+    ]
+  },
+  "start": {
+    "say": "Where do you even start?",
+    "text": "Where do you even start?",
+    "voice": "af_heart",
+    "speed": 0.97,
+    "seconds": 1.365,
+    "words": [
+      {
+        "w": "where",
+        "start": 0.0,
+        "end": 0.28
+      },
+      {
+        "w": "do",
+        "start": 0.28,
+        "end": 0.36
+      },
+      {
+        "w": "you",
+        "start": 0.36,
+        "end": 0.54
+      },
+      {
+        "w": "even",
+        "start": 0.54,
+        "end": 0.78
+      },
+      {
+        "w": "start",
+        "start": 0.78,
+        "end": 1.04
+      }
+    ]
+  },
+  "five": {
+    "say": "Start with five questions.",
+    "text": "Start with five questions.",
+    "voice": "af_heart",
+    "speed": 0.97,
+    "seconds": 1.557,
+    "words": [
+      {
+        "w": "start",
+        "start": 0.0,
+        "end": 0.34
+      },
+      {
+        "w": "with",
+        "start": 0.34,
+        "end": 0.56
+      },
+      {
+        "w": "five",
+        "start": 0.56,
+        "end": 0.9
+      },
+      {
+        "w": "questions",
+        "start": 0.9,
+        "end": 1.24
+      }
+    ]
+  },
+  "short": {
+    "say": "Short lessons.",
+    "text": "Short lessons.",
+    "voice": "af_heart",
+    "speed": 0.97,
+    "seconds": 1.003,
+    "words": [
+      {
+        "w": "short",
+        "start": 0.0,
+        "end": 0.36
+      },
+      {
+        "w": "lessons",
+        "start": 0.36,
+        "end": 0.6
+      }
+    ]
+  },
+  "reason": {
+    "say": "A reason after every answer.",
+    "text": "A reason after every answer.",
+    "voice": "af_heart",
+    "speed": 0.97,
+    "seconds": 1.813,
+    "words": [
+      {
+        "w": "a",
+        "start": 0.0,
+        "end": 0.32
+      },
+      {
+        "w": "reason",
+        "start": 0.32,
+        "end": 0.6
+      },
+      {
+        "w": "after",
+        "start": 0.6,
+        "end": 1.0
+      },
+      {
+        "w": "every",
+        "start": 1.0,
+        "end": 1.3
+      },
+      {
+        "w": "answer",
+        "start": 1.3,
+        "end": 1.54
+      }
+    ]
+  },
+  "showed": {
+    "say": "Test day. You showed up.",
+    "text": "Test day. You showed up.",
+    "voice": "af_heart",
+    "speed": 0.97,
+    "seconds": 1.515,
+    "words": [
+      {
+        "w": "test",
+        "start": 0.0,
+        "end": 0.36
+      },
+      {
+        "w": "day",
+        "start": 0.36,
+        "end": 0.74
+      },
+      {
+        "w": "you",
+        "start": 0.74,
+        "end": 0.96
+      },
+      {
+        "w": "showed",
+        "start": 0.96,
+        "end": 1.1
+      },
+      {
+        "w": "up",
+        "start": 1.1,
+        "end": 1.44
+      }
+    ]
+  },
+  "brand": {
+    "say": "ELLTPulse.",
+    "text": "E L L T Pulse.",
+    "voice": "af_heart",
+    "speed": 0.97,
+    "seconds": 1.365,
+    "words": [
+      {
+        "w": "el",
+        "start": 0.0,
+        "end": 0.48
+      },
+      {
+        "w": "lt",
+        "start": 0.48,
+        "end": 0.86
+      },
+      {
+        "w": "pulse",
+        "start": 0.86,
+        "end": 1.1
+      }
+    ]
+  },
+  "any": {
+    "say": "Free practice for any English test.",
+    "text": "Free practice for any English test.",
+    "voice": "af_heart",
+    "speed": 0.97,
+    "seconds": 2.048,
+    "words": [
+      {
+        "w": "free",
+        "start": 0.0,
+        "end": 0.36
+      },
+      {
+        "w": "practice",
+        "start": 0.36,
+        "end": 0.78
+      },
+      {
+        "w": "for",
+        "start": 0.78,
+        "end": 1.04
+      },
+      {
+        "w": "any",
+        "start": 1.04,
+        "end": 1.24
+      },
+      {
+        "w": "english",
+        "start": 1.24,
+        "end": 1.5
+      },
+      {
+        "w": "test",
+        "start": 1.5,
+        "end": 1.88
+      }
+    ]
+  }
+}

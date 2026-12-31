@@ -13,6 +13,7 @@ One-time set-up (about 400 MB of downloads, only needed to change the words or t
         config.json, model.bin, tokenizer.json, vocabulary.txt   ->  <models>/whisper-small.en/
 Run:
     .venv/bin/python audio/tts.py --models=<models>
+    .venv/bin/python audio/tts.py --models=<models> --script=audio/script-story.json --vo-dir=audio/vo-story     (the story ad's own lines)
 
 The finished files are kept in git (audio/vo), so rendering the video does not need any of this.
 """
@@ -28,9 +29,11 @@ def main():
     ap.add_argument("--models", required=True, help="folder with model.onnx, voices/ and (optionally) whisper-small.en/")
     ap.add_argument("--only", help="comma-separated line ids to make again")
     ap.add_argument("--no-align", action="store_true", help="skip finding word times")
+    ap.add_argument("--script", default=os.path.join(HERE, "script.json"), help="the file with the words (default: script.json, the promo videos)")
+    ap.add_argument("--vo-dir", default=os.path.join(HERE, "vo"), help="where the voice files go (default: vo)")
     args = ap.parse_args()
 
-    script = json.load(open(os.path.join(HERE, "script.json"), encoding="utf-8"))
+    script = json.load(open(args.script, encoding="utf-8"))
     from kokoro_onnx import Kokoro
 
     voices = {}
@@ -43,7 +46,7 @@ def main():
     kokoro = Kokoro(os.path.join(args.models, "model.onnx"), npz)
 
     only = set(args.only.split(",")) if args.only else None
-    out_dir = os.path.join(HERE, "vo")
+    out_dir = args.vo_dir
     os.makedirs(out_dir, exist_ok=True)
     manifest_path = os.path.join(out_dir, "manifest.json")
     manifest = json.load(open(manifest_path)) if os.path.exists(manifest_path) else {}
