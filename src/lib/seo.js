@@ -39,9 +39,9 @@ export function siteOrigin(value) {
 const MODIFIED = '2026-12-19'
 
 const HOME = {
-  path: '/', label: 'Home', schema: 'WebPage', modified: MODIFIED,
-  title: 'ELLTPulse: free English exam practice (ELLT, IELTS, DET)',
-  description: 'Free English exam practice for ELLT, IELTS and the Duolingo English Test: guided lessons, practice tests, mock tests, AI feedback and a daily 5-question game.',
+  path: '/', label: 'Home', schema: 'WebPage', modified: '2026-12-31',
+  title: 'ELLTPulse: free practice for any English test',
+  description: 'Free practice for IELTS, Duolingo English Test, Oxford ELLT, Pearson PTE, TOEFL and any English test: guided lessons, AI feedback and a daily 5-question game.',
 }
 
 const PLAY = {
@@ -51,7 +51,7 @@ const PLAY = {
 }
 
 const PRIVACY = {
-  path: '/privacy', label: 'Privacy', schema: 'WebPage', modified: '2026-12-30',
+  path: '/privacy', label: 'Privacy', schema: 'WebPage', modified: '2026-12-31',
   title: 'Privacy policy | ELLTPulse',
   description: 'What ELLTPulse stores about you, who can see it, and how to ask for it to be changed or deleted.',
 }
@@ -59,8 +59,8 @@ const PRIVACY = {
 // The information pages (src/lib/trust.js gives their paths and names)
 const TRUST_SEO = {
   '/about': {
-    schema: 'AboutPage', title: 'About ELLTPulse: free English exam practice',
-    description: 'ELLTPulse is a study site for English exams: guided lessons, practice tests, mock tests, Duolingo English Test practice and a daily five-question game.',
+    modified: '2026-12-31', schema: 'AboutPage', title: 'About ELLTPulse: free practice for any English test',
+    description: 'ELLTPulse is a study site for any English test: guided lessons, practice tests, mock tests, Duolingo English Test practice and a daily five-question game.',
   },
   '/whats-new': {
     schema: 'WebPage', title: "What's new: latest changes | ELLTPulse",
@@ -91,7 +91,7 @@ const TRUST_SEO = {
     description: 'Where ELLTPulse uses AI, what it sends, who sees the feedback and why you should treat it as a second opinion, not an examiner.',
   },
   '/disclaimer': {
-    modified: '2026-12-25', schema: 'WebPage', title: 'Exam disclaimer | ELLTPulse',
+    modified: '2026-12-31', schema: 'WebPage', title: 'Exam disclaimer | ELLTPulse',
     description: 'ELLTPulse is an independent study tool, not an exam board. What your practice scores mean, where the questions come from, and who owns what.',
   },
   '/accessibility': {
@@ -155,8 +155,8 @@ export function canonicalUrl(origin, path) {
 
 /** The text for the signed-in app and the "not found" page, which no search engine should list. */
 export const SHELL_TEXT = {
-  title: 'ELLTPulse — English exam practice (ELLT & IELTS)',
-  description: 'Free English exam practice for Listening, Reading, Writing and Speaking, with explanations and AI feedback. Independent site, not affiliated with Oxford University Press or any exam board.',
+  title: 'ELLTPulse — practice for any English test',
+  description: 'Free practice for any English test: Listening, Reading, Writing and Speaking, with explanations and AI feedback. Independent site, not affiliated with Oxford University Press, Pearson or any exam board.',
 }
 export const NOT_FOUND_TEXT = {
   title: 'Page not found | ELLTPulse',

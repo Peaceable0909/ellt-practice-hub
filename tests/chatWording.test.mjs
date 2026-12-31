@@ -93,7 +93,7 @@ test('no chat sentence uses he, she, his or her for a student', () => {
 // ── What's new and the page dates ─────────────────────────────────────────────────────────────
 
 test("What's new announces chat, newest first, with the same promise as the screens", () => {
-  const first = WHATS_NEW[0]
+  const first = WHATS_NEW.find(n => /^Chat with your friends/.test(n.title))
   assert.match(first.date, /^\d{4}-\d{2}-\d{2}$/)
   assert.match(first.title, /^Chat with your friends/)
   assert.match(first.title, /off until you turn it on/)

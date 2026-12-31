@@ -28,7 +28,7 @@ export default function SiteFooter({ loggedIn = false }) {
           </div>
         ))}
       </nav>
-      <p className="sf-note">Independent study tool. Not affiliated with Oxford, Cambridge, IELTS, Duolingo or any exam board.</p>
+      <p className="sf-note">Independent study tool. Not affiliated with Oxford, Cambridge, IELTS, Duolingo, Pearson, TOEFL or any exam board.</p>
       {ADS_LIVE && <Suspense fallback={null}><AdChoice /></Suspense>}
     </div>
   )

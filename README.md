@@ -1,6 +1,6 @@
-# ELLTPulse — English exam practice (ELLT & IELTS)
+# ELLTPulse — practice for any English test
 
-Independent study tool. Not affiliated with, endorsed by, or sponsored by Oxford University Press, Cambridge, IELTS or any exam board.
+Independent study tool. Not affiliated with, endorsed by, or sponsored by Oxford University Press, Cambridge, IELTS, Duolingo, Pearson, TOEFL or any exam board.
 
 Live at: https://elltpulse.com (also reachable at https://ellt-practice-hub.vercel.app while Vercel is kept as a safety net)
 
@@ -17,7 +17,7 @@ Mentor messages and the daily study reminders go out through a Google Apps Scrip
 
 ## Home page
 
-Visitors who are not signed in see a home page at the bare address (`/`). It scrolls: a cobalt poster with the exam name rolling through IELTS, ELLT and DET, a one-question "try it" card, a tape of what the app covers, the four skills as cards that pile up as you scroll (each with a small moving picture of the real feature), the three exams, a lesson path that fills in as you scroll, the level and buddy card, the Daily 5, and a short FAQ. Every other address still opens the sign-in screen, so `/today` is "Log in", `/today?signup=1` is "Sign up", and the links in confirmation and password-reset emails still work (`showsLanding` in `src/lib/landing.js` decides, and is tested). Signed-in students go straight to Today as before.
+Visitors who are not signed in see a home page at the bare address (`/`). It scrolls: a cobalt poster with the exam name rolling through IELTS, ELLT, DET, PTE and TOEFL, a one-question "try it" card, a tape of what the app covers, the four skills as cards that pile up as you scroll (each with a small moving picture of the real feature), the exam cards (IELTS, ELLT, DET and one for any other test), a lesson path that fills in as you scroll, the level and buddy card, the Daily 5, and a short FAQ. Every other address still opens the sign-in screen, so `/today` is "Log in", `/today?signup=1` is "Sign up", and the links in confirmation and password-reset emails still work (`showsLanding` in `src/lib/landing.js` decides, and is tested). Signed-in students go straight to Today as before.
 
 - Code: `src/components/Landing.jsx` (the page) and `src/components/landing/` (styles in `landing.css`, the stacking cards in `ScrollStack.jsx`, the tilting tiles in `Cubes.jsx`, the holographic buddy card in `ProfileCard.jsx`, the four skill pictures in `demos.jsx`, and the scroll helpers in `hooks.js`). `ScrollStack`, `Cubes` and `ProfileCard` come from the open-source React Bits collection and were adapted for this page (the stack is pinned by the browser with `position: sticky`, the tiles never block a finger from scrolling, and the card takes any picture, so it shows the app's own buddy).
 - It loads on its own, so signed-in students never download it. The tiles need `gsap`, so they come in a second, later download; smooth mouse-wheel scrolling uses `lenis` and is switched on only for a mouse or trackpad.

@@ -43,7 +43,7 @@ export function welcomeEmail({ name, origin = '', unsubscribeUrl = '', replyable
   const named = first !== 'there'
   const subject = `${test ? '[Sample] ' : ''}Welcome to ELLTPulse${named ? `, ${first}` : ''}`
   const h = `Welcome${named ? `, ${first}` : ''}`
-  const intro = 'Thank you for joining ELLTPulse. Your account is ready. ELLTPulse is free to start. It helps you practise for exams like the ELLT, IELTS and the Duolingo English Test, and build the English underneath them.'
+  const intro = 'Thank you for joining ELLTPulse. Your account is ready. ELLTPulse is free to start. It helps you practise for any English test, such as IELTS, the ELLT, the Duolingo English Test, Pearson PTE or TOEFL, and build the English underneath them.'
   const lead = 'Here is a simple way to begin:'
   const items = [
     { title: 'Take your first lesson', text: 'The Learn path teaches grammar, vocabulary and reading in short lessons. Every answer is explained, and the ones you miss come back for review.' },
