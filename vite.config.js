@@ -9,7 +9,8 @@ import prerender from './scripts/prerender.mjs'
 const origin = siteOrigin(process.env.SITE_URL)
 
 export default defineConfig({
-  plugins: [react(), prerender({ origin, verification: process.env.GOOGLE_SITE_VERIFICATION })],
+  // CSP_MODE (a build variable, optional): "enforce" (the default), "report-only" or "off" for the content security policy (docs/SECURITY.md)
+  plugins: [react(), prerender({ origin, verification: process.env.GOOGLE_SITE_VERIFICATION, cspMode: process.env.CSP_MODE })],
   // The app reads this to keep its canonical link right while it moves between pages
   define: { __SITE_ORIGIN__: JSON.stringify(origin) },
   build: {

@@ -15,6 +15,7 @@ import { articleView, fillTemplate, indexView, publicArticle, relatedTo, summary
 import { LIBRARY_PATH, isSlug, libraryKind, newestDay } from '../src/lib/libraryCore.js'
 import { StoreError, getPublished, listPublished, storeConfig } from '../src/lib/libraryStore.js'
 import { PAGES, buildArticleHead, buildLibraryHead, buildSitemap, headHtml, jsonLdText, libraryPages, siteOrigin } from '../src/lib/seo.js'
+import { pageHeadersFrom } from '../src/lib/securityHeaders.js'
 
 const START = '<!--seo:start-->'
 const END = '<!--seo:end-->'
@@ -32,11 +33,15 @@ function settings(env) {
   return { cfg: storeConfig(vars), origin: siteOrigin(vars.SITE_URL) }
 }
 
-/** A file from the built site, as text; null when it is not there. A fresh request, so nothing the visitor sent can change the answer. */
-async function fileText(env, request, path) {
+/**
+ * A page template from the built site: its text and its safety headers (the content security policy the build worked out for the scripts in
+ * it, see scripts/headers.mjs); null when it is not there. A fresh request, so nothing the visitor sent can change the answer.
+ * The page made from it is sent with the same headers, so it runs exactly the scripts the template has.
+ */
+async function templateFile(env, request, path) {
   try {
     const res = await env.ASSETS.fetch(new Request(new URL(path, request.url)))
-    return res.ok ? await res.text() : null
+    return res.ok ? { text: await res.text(), safety: pageHeadersFrom(res) } : null
   } catch {
     return null
   }
@@ -70,7 +75,10 @@ function unavailable(request) {
 <style>body{margin:0;font-family:system-ui,sans-serif;background:#131f24;color:#fff;line-height:1.6}main{max-width:560px;margin:0 auto;padding:48px 20px}a{color:#84d8ff}</style></head>
 <body><main><h1>The library is busy</h1><p>The articles could not be loaded just now. Please try again in a minute.</p>
 <p><a href="/">Home</a> · <a href="/english-learning">Study guides</a> · <a href="/play">Today's Daily 5</a></p></main></body></html>`
-  return html(request, page, 503, { 'Cache-Control': 'no-store', 'Retry-After': '60', 'X-Robots-Tag': 'noindex, nofollow' })
+  return html(request, page, 503, {
+    'Cache-Control': 'no-store', 'Retry-After': '60', 'X-Robots-Tag': 'noindex, nofollow',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'",
+  })
 }
 
 const redirect = (to, ttl = 3600) => new Response(null, { status: 301, headers: { Location: to, 'Cache-Control': `public, max-age=${ttl}` } })
@@ -88,10 +96,10 @@ async function indexPage(request, env, { cfg, origin }) {
     return unavailable(request)
   }
   if (!all.length) return null                       // nothing to list yet: the plain file (an empty library, "noindex")
-  const template = await fileText(env, request, '/library.tpl')
+  const template = await templateFile(env, request, '/library.tpl')
   if (!template) return null
   const head = buildLibraryHead(origin, { count: all.length, updated: newestDay(all) })
-  return html(request, complete(template, { head, values: templateValues(indexView(all)), data: { kind: 'index', articles: all } }))
+  return html(request, complete(template.text, { head, values: templateValues(indexView(all)), data: { kind: 'index', articles: all } }), 200, template.safety)
 }
 
 async function articlePage(request, env, slug, { cfg, origin }) {
@@ -102,12 +110,12 @@ async function articlePage(request, env, slug, { cfg, origin }) {
     return unavailable(request)
   }
   if (!article) return null                           // no such article (or it was taken down): a real 404
-  const template = await fileText(env, request, '/library-article.tpl')
+  const template = await templateFile(env, request, '/library-article.tpl')
   if (!template) return null
   const related = relatedTo(article, all)
   const view = articleView(article, related)
   const head = buildArticleHead(summary(article), origin)
-  return html(request, complete(template, { head, values: templateValues(view), data: { kind: 'article', article: publicArticle(article), related } }))
+  return html(request, complete(template.text, { head, values: templateValues(view), data: { kind: 'article', article: publicArticle(article), related } }), 200, template.safety)
 }
 
 /** The sitemap: the file the build wrote, plus the library's index and every published article when there are any. */

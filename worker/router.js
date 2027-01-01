@@ -18,6 +18,7 @@ import unlockWebhook from '../api/unlock-webhook.js'
 import visit from '../api/visit.js'
 import { handleLibrary, isLibraryAddress } from './library.js'
 import { cleanPath, isAppPath, pageFor } from '../src/lib/seo.js'
+import { withApiHeaders, withBaseHeaders } from '../src/lib/securityHeaders.js'
 import { SCHEDULE } from '../src/lib/adminSchedule.js'
 
 const ROUTES = {
@@ -57,7 +58,7 @@ function answer(page, status) {
   headers.delete('last-modified')
   headers.set('X-Robots-Tag', NOINDEX)
   if (status === 404) headers.set('Cache-Control', 'no-cache')
-  return new Response(page.body, { status, headers })
+  return withBaseHeaders(new Response(page.body, { status, headers }))
 }
 
 /**
@@ -72,12 +73,12 @@ function answer(page, status) {
 async function fromStaticFiles(request, env) {
   const first = await env.ASSETS.fetch(request)
   if (first.status !== 404) return first
-  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } })
+  if (request.method !== 'GET' && request.method !== 'HEAD') return withBaseHeaders(new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } }))
 
   const url = new URL(request.url)
   const lower = url.pathname.toLowerCase()
   if (lower !== url.pathname && (pageFor(lower) || isAppPath(lower))) {
-    return new Response(null, { status: 301, headers: { Location: `${lower}${url.search}`, 'Cache-Control': 'public, max-age=3600' } })
+    return withBaseHeaders(new Response(null, { status: 301, headers: { Location: `${lower}${url.search}`, 'Cache-Control': 'public, max-age=3600' } }))
   }
   if (isAppPath(cleanPath(url.pathname))) {
     const shell = await env.ASSETS.fetch(innerRequest(request, '/app'))
@@ -91,15 +92,16 @@ async function fromStaticFiles(request, env) {
 export async function handle(request, env) {
   const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/'
   const route = Object.hasOwn(ROUTES, path) ? ROUTES[path] : null
+  // Every answer of the API carries the API's safety headers where the handler did not set its own (src/lib/securityHeaders.js)
   if (route) {
-    try { return await route(request) }
-    catch { return json(500, { ok: false, error: 'server_error', message: 'Something went wrong on the server.' }) }
+    try { return withApiHeaders(await route(request)) }
+    catch { return withApiHeaders(json(500, { ok: false, error: 'server_error', message: 'Something went wrong on the server.' })) }
   }
-  if (path === '/api' || path.startsWith('/api/')) return json(404, { ok: false, error: 'not_found', message: 'Not found.' })
+  if (path === '/api' || path.startsWith('/api/')) return withApiHeaders(json(404, { ok: false, error: 'not_found', message: 'Not found.' }))
   // The Learning Library's pages and the sitemap come from the database (worker/library.js); it hands back anything that is a plain file or a 404
   if (isLibraryAddress(new URL(request.url).pathname)) {
     const page = await handleLibrary(request, env)
-    if (page) return page
+    if (page) return withBaseHeaders(page)
   }
   return fromStaticFiles(request, env)
 }
