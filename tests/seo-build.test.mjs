@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
 import { handle } from '../worker/router.js'
 import { APP_PATHS, DEFAULT_ORIGIN, PAGES, PUBLIC_PATHS, buildHead, headHtml, isAppPath, pageFor } from '../src/lib/seo.js'
-import { fileOf } from '../scripts/prerender.mjs'
+import { fileOf, scriptsLast } from '../scripts/prerender.mjs'
 import { BASE_HEADERS, CLOUDFLARE_BEACON_HOST, buildCsp } from '../src/lib/securityHeaders.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -158,6 +158,39 @@ test('the scripts, stylesheets and preloads each page names are in the build', (
   }
   const home = tagsOf(head(page('/')), 'link').filter(l => l.rel === 'stylesheet').map(l => l.href)
   assert.ok(home.some(h => /Landing-/.test(h)), 'the home page loads its own stylesheet before the script, so it is styled before anything runs')
+})
+
+test('a page that holds its content has its scripts fetched last; the stylesheet, the typefaces and the big picture go first; the app shell keeps its script at normal priority', () => {
+  const isLow = tag => tag.fetchpriority === 'low'
+  const names = [...PAGES.map(p => p.path), '/404']
+  for (const path of names) {
+    const html = path === '/404' ? file(OUT, '404.html') : page(path)
+    const h = head(html)
+    const modules = tagsOf(h, 'script').filter(s => s.type === 'module')
+    const preloads = tagsOf(h, 'link').filter(l => l.rel === 'modulepreload')
+    assert.ok(modules.length >= 1 && preloads.length >= 1, `${path}: the app's script and its preloads are there`)
+    for (const s of modules) assert.ok(isLow(s), `${path}: ${s.src} is fetched last`)
+    for (const l of preloads) assert.ok(isLow(l), `${path}: ${l.href} is fetched last`)
+    for (const l of tagsOf(h, 'link').filter(l => l.rel === 'stylesheet' || (l.rel === 'preload' && l.as === 'font'))) assert.ok(!isLow(l), `${path}: ${l.href} must not wait`)
+  }
+  for (const name of ['library.tpl', 'library-article.tpl']) {
+    const h = head(file(OUT, name))
+    assert.ok(tagsOf(h, 'script').filter(s => s.type === 'module').every(isLow) && tagsOf(h, 'link').filter(l => l.rel === 'modulepreload').every(isLow), `${name}: the Worker's templates follow the same rule`)
+  }
+  // The shell of the signed-in app is empty until its script runs: that script must not be held back
+  const shell = head(file(OUT, 'app.html'))
+  const shellScripts = tagsOf(shell, 'script').filter(s => s.type === 'module')
+  assert.ok(shellScripts.length >= 1 && !shellScripts.some(isLow), 'the app shell loads its script at normal priority')
+  assert.ok(!tagsOf(shell, 'link').filter(l => l.rel === 'modulepreload').some(isLow), 'and so do its preloads')
+  // The picture that is the largest thing on the home page is asked for first
+  assert.match(page('/'), /<img class="lp-mascot"[^>]*fetchpriority="high"/)
+})
+
+test('scriptsLast changes the two tags Vite writes, once, and nothing else', () => {
+  const html = '<script type="module" crossorigin src="/a.js"></script><link rel="modulepreload" crossorigin href="/b.js"><link rel="stylesheet" crossorigin href="/c.css"><script async src="/ads.js"></script>'
+  const out = scriptsLast(html)
+  assert.equal(out, '<script type="module" crossorigin fetchpriority="low" src="/a.js"></script><link rel="modulepreload" crossorigin fetchpriority="low" href="/b.js"><link rel="stylesheet" crossorigin href="/c.css"><script async src="/ads.js"></script>')
+  assert.equal(scriptsLast(out), out, 'a second pass adds nothing')
 })
 
 test('structured data is valid JSON, matches the page, and claims nothing untrue', () => {
