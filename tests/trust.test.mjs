@@ -60,12 +60,13 @@ test('the page list, the routes and the files agree', () => {
 })
 
 test('the footer links to every information page, every study guide and the privacy page, in every case, and only to pages that exist', () => {
-  const known = new Set(['/', '/play', '/privacy', '/today', ...TRUST_PATHS, ...TOPIC_PATHS])
+  const known = new Set(['/', '/play', '/library', '/privacy', '/today', ...TRUST_PATHS, ...TOPIC_PATHS])
   for (const loggedIn of [false, true]) {
     const links = footerColumns(loggedIn).flatMap(c => c.links)
     for (const l of links) assert.ok(known.has(l.to.split('#')[0]), `the footer links to ${l.to}, which is not a page`)
     for (const path of [...TRUST_PATHS, ...TOPIC_PATHS, '/privacy']) assert.ok(links.some(l => l.to === path), `the footer does not link to ${path}`)
   }
+  for (const loggedIn of [false, true]) assert.ok(footerColumns(loggedIn).flatMap(c => c.links).some(l => l.to === '/library' && l.label === 'Library'), 'the footer links to the Learning Library')
   assert.ok(footerColumns(false).flatMap(c => c.links).some(l => l.label === 'Log in'))
   assert.ok(footerColumns(true).flatMap(c => c.links).some(l => l.label === 'Open the app'))
   assert.ok(read('src/components/Landing.jsx').includes('<SiteFooter'), 'the home page must use the shared footer')
@@ -74,7 +75,7 @@ test('the footer links to every information page, every study guide and the priv
 })
 
 test('every link inside the pages goes to a page that exists, and every #anchor exists', () => {
-  const known = new Set(['/', '/play', '/privacy', '/today', ...TRUST_PATHS, ...TOPIC_PATHS])
+  const known = new Set(['/', '/play', '/library', '/privacy', '/today', ...TRUST_PATHS, ...TOPIC_PATHS])
   const files = [...readdirSync(new URL('src/components/trust/', root)).filter(f => f.endsWith('.jsx')).map(f => `src/components/trust/${f}`), 'src/lib/trust.js', 'src/lib/trustData.js', 'src/components/game/Privacy.jsx']
   for (const file of files) {
     for (const m of read(file).matchAll(/\bto(?:=|:\s*)["'](\/[^"']*)["']/g)) {

@@ -324,7 +324,21 @@ A full check of the site for search readiness (and speed and safety, which [SECU
 
 **Not done, and not claimed.** Nothing says a page is listed, ranked or indexed: that is Google's decision, and Search Console (below) is where to watch it. The scan reads the build, not what Google has stored. The contact page still says the contact address is "being set up"; a public address (`VITE_CONTACT_EMAIL`, see above) helps people and is something Google's quality guidance and ad reviewers look for on a site like this.
 
+### Stage 5: after AdSense said "Low value content" (1 January 2027)
+
+AdSense's first review of `elltpulse.com` came back as **Needs attention: Low value content** (what it said, and what to do before asking again, is in [ADSENSE.md](ADSENSE.md)). A look at the site as a crawler sees it found nine substantial pages (the guides), an empty and unlinked library, a thin Daily 5 page and a site with no search traffic yet.
+
+**Added.**
+- **18 original library articles** in `src/data/library/` (about 21,900 words; 800 to 2,600 words each), served by the same pages and sitemap as the database's articles, with no setup. They are merged with anything mentors publish (same address: the mentor's wins), a database that is missing or down does not take them away, and `LIBRARY_BUILTIN=off` turns them off. Each ends with the honest "written with the help of AI, not yet checked by a teacher" note. Topics: grammar (articles, present perfect or past simple, uncountable nouns, the four conditionals, ten common mistakes), vocabulary (collocations, paraphrasing, word families), reading (True, False, Not Given), listening (distractors, numbers, spelling), writing (Task 2 structure, Task 1 graphs, linking words), speaking (Part 2), exam tips (choosing between IELTS, TOEFL, PTE and Duolingo; test-day checklist) and study habits (30-day plan, error log). Exam facts in them were checked against the providers' own pages and point readers to the provider's site for current rules; a test pins the numbers (Task 1 150 words, Task 2 250) and the hedge.
+- **Links into the library:** a "Library" link in the footer of every public page, a "Learning Library" section and a header link on the home page, "Read deeper in the library" on each of the nine guides, and links from the Daily 5 page (`src/lib/libraryLinks.js`, kept in step with the articles by a test; the text of the articles never goes into the app everyone downloads).
+- **The Daily 5 page** went from 246 to about 490 words: the five question kinds, how the score works, why five a day, where to go next.
+
+**Changed.** `src/lib/libraryStore.js`, `worker/library.js`, `api/library.js` (they read the built-in articles through `src/lib/libraryCatalog.js`), the footer (`src/lib/trustData.js`), the home page, `TopicPage.jsx`, `Play.jsx`, and the sitemap (the Worker lists `/library` and the 18 articles; the static file has no library lines).
+
+**Measured.** Processing time with no database at all: library list 1.0 ms, the longest article 1.5 ms, sitemap 0.5 ms; the first request after a fresh start 4, 6 to 7 and 3 ms (free plan limit 10 ms). `npm test` builds the site and checks every page; the home page, a guide, the library, an article and the Daily 5 page were drawn in a real browser at phone and desktop widths.
+
+**Not done, and not claimed.** Nothing says these pages are indexed, ranked or will get AdSense approval. The contact address is still the owner's to set (`VITE_CONTACT_EMAIL`), Search Console still has to be set up by the owner, and the exam-provider practice material (see "Things to decide") is unchanged.
+
 ### Not done yet
 
-The Search Console and Cloudflare steps above, which only you can do; **the library's table** (`docs/sql/library.sql`, run once in Supabase) and its first article; a footer link to the library
-once it has articles.
+The Search Console and Cloudflare steps above, which only you can do; a public contact address (`VITE_CONTACT_EMAIL`); and **the library's table** (`docs/sql/library.sql`, run once in Supabase) only if mentors will publish their own articles: the 18 built-in ones need no setup.

@@ -5,6 +5,8 @@ import { A, Short } from '../trust/Doc'
 import { pageFor } from '../../lib/seo'
 import { tokens } from '../../lib/inline'
 import { TOPIC_PAGES } from '../../lib/topics'
+import { guideArticles } from '../../lib/libraryLinks'
+import { categoryLabel } from '../../lib/libraryCore'
 import './topics.css'
 
 // The template every study guide shares (src/lib/topics.js lists them; each guide's own words are in its file here).
@@ -96,6 +98,7 @@ export default function TopicPage({ content, loggedIn = false, dark, setDark }) 
   const page = pageFor(content.path)
   const Icon = ICONS[content.path] || Compass
   const group = TOPIC_PAGES.find(p => p.path === content.path)?.group
+  const articles = guideArticles(content.path)
   const tryId = 'try-it', practiseId = 'practise'
   const jumps = [...content.sections.map(s => ({ id: slug(s.h2), text: s.h2 })), { id: tryId, text: content.exercise.heading }, { id: practiseId, text: content.practise.heading }]
 
@@ -165,6 +168,20 @@ export default function TopicPage({ content, loggedIn = false, dark, setDark }) 
             <Link to="/play" className="tp-btn">Try today's Daily 5</Link>
           </div>
         </section>
+
+        {articles.length > 0 && (
+          <section aria-labelledby="read-deeper" className="tp-related">
+            <h2 id="read-deeper" className="tp-h2">Read deeper in the library</h2>
+            <p className="tp-p">Longer articles on one point at a time, free in the <A to="/library">Learning Library</A>.</p>
+            <ul className="tp-related-list">
+              {articles.map(a => (
+                <li key={a.slug}>
+                  <Link to={`/library/${a.slug}`}><span className="tp-related-name">{a.title}<ArrowRight size={16} aria-hidden="true" /></span><span className="tp-related-why">{categoryLabel(a.category)}</span></Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section aria-labelledby="keep-going" className="tp-related">
           <h2 id="keep-going" className="tp-h2">Keep going</h2>

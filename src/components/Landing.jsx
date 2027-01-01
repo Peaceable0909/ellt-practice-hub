@@ -10,6 +10,8 @@ import { ListeningDemo, ReadingDemo, SpeakingDemo, WritingDemo } from './landing
 import { prefersReducedMotion, useInView, useMedia, useReveal, useScrollVars, useSmoothScroll } from './landing/hooks'
 import { levelFor } from '../lib/game'
 import { consumeTakeOver } from '../lib/boot'
+import { homeArticles } from '../lib/libraryLinks'
+import { categoryLabel } from '../lib/libraryCore'
 import {
   BUDDY_UNLOCKS, CHALLENGE_QUESTIONS, DAILY5_KINDS, EXAMPLE_BUDDY, EXAMPLE_STREAK, EXAMPLE_XP, MARQUEE, REVIEW_DAYS_SHOWN, TRY_QUESTION, checkTry,
 } from '../lib/landing'
@@ -244,6 +246,7 @@ export default function Landing({ dark, setDark }) {
             <a href="#skills" onClick={goTo('skills')}>Skills</a>
             <a href="#exams" onClick={goTo('exams')}>Exams</a>
             <a href="#how" onClick={goTo('how')}>How it works</a>
+            <a href="#library" onClick={goTo('library')}>Library</a>
             <a href="#faq" onClick={goTo('faq')}>Questions</a>
           </nav>
           {setDark && (
@@ -419,6 +422,26 @@ export default function Landing({ dark, setDark }) {
               </div>
               <Link to="/play" className="lp-btn lp-btn--ink" data-rv style={{ '--d': 4 }}>Play today's Daily 5</Link>
             </div>
+          </div>
+        </section>
+
+        <section id="library" tabIndex={-1} className="lp-section" aria-labelledby="lp-library-h">
+          <div className="lp-wrap">
+            <Head id="lp-library-h" kicker="Learning Library" title="Read it once, get it right"
+              lead="Free articles on grammar, vocabulary and exam skills. One point at a time, with examples and a short check at the end." />
+            <ul className="lp-lib">
+              {homeArticles().map((a, i) => (
+                <li key={a.slug} data-rv style={{ '--d': i }}>
+                  <Link to={`/library/${a.slug}`} className="lp-lib-card">
+                    <span className="lp-lib-cat">{categoryLabel(a.category)}</span>
+                    <span className="lp-lib-title">{a.title}</span>
+                    <span className="lp-lib-line">{a.line}</span>
+                    <span className="lp-lib-go">Read the article<ArrowRight size={16} aria-hidden="true" /></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="lp-lib-more"><Link to="/library" className="lp-btn lp-btn--lime" data-rv>See all articles</Link></div>
           </div>
         </section>
 

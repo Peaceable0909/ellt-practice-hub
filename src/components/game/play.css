@@ -12,6 +12,10 @@
 .d5-about h2 { font-size: 19px; font-weight: 900; line-height: 1.3; margin: 0 0 8px; color: var(--text); }
 .d5-about p { font-size: 14.5px; font-weight: 600; line-height: 1.65; color: var(--textM); margin: 0 0 10px; }
 .d5-about a { color: var(--text); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.d5-about h3 { font-size: 16px; font-weight: 900; line-height: 1.3; margin: 22px 0 6px; color: var(--text); }
+.d5-about ul { margin: 0 0 12px; padding-left: 20px; }
+.d5-about li { font-size: 14.5px; font-weight: 600; line-height: 1.65; color: var(--textM); margin: 0 0 8px; }
+.d5-about li b { color: var(--text); font-weight: 900; }
 
 @media (min-width: 1000px) {
   .d5-about { margin: 40px 0 6px; }

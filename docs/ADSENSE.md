@@ -30,9 +30,30 @@ So the tag is kept in the page exactly as Google gave it, but inert. `src/lib/ad
 
 Ads never load on practice, lessons, exams, the Daily 5, sign-in, the home page, the study guides, or the privacy, cookies and terms pages. `tests/adsense.test.mjs` checks every one of these rules, and that the Privacy, Cookies, Terms and Help pages say what is true for the state the site is in.
 
+## The first review: "Low value content" (1 January 2027)
+
+AdSense looked at `elltpulse.com` and marked it **Needs attention: Low value content**. Google's message says a site must offer substantial unique value, a consistent presence on the web and real user interest. It does not name pages, and it does not say what to change, so what follows is our reading of it, not Google's.
+
+**What was true then.** Nine real pages to read (the study guides), a Learning Library that was empty and not linked from anywhere, a Daily 5 page with little on it besides the quiz, a contact page that said the address was being set up, and a site that is new and has no search traffic yet. To a reviewer the site looked like a small app with a few pages in front of it.
+
+**What has been done** (details in `docs/SEO.md`, "Stage 5", and `docs/LIBRARY.md`):
+
+- **18 original articles** now come with the site, about 21,900 words in all, in the Learning Library: grammar, vocabulary, reading, listening, writing, speaking, choosing a test, a 30-day plan, an error log and a test-day checklist. Each has examples and a short check with answers, and each says honestly that it was written with the help of AI and has not been checked by a teacher yet.
+- The library is linked from **every footer**, the **home page** (a section and a header link), the **Daily 5 page** and a "Read deeper in the library" list on **each study guide**, so readers and Google can reach the articles.
+- The **Daily 5 page** explains what each question type is, how the score works and why five a day (about 490 words, up from 246).
+
+**What only you can do**, and why it matters more than any code:
+
+1. **Do not press "I confirm I have fixed the issues" yet.** A review you ask for too early can fail, and it then takes longer to ask again.
+2. **Give the site a public contact address** (`VITE_CONTACT_EMAIL`, `docs/TRUST.md`). The Contact and Privacy pages still say the address is "being set up", which reads as unfinished.
+3. **Let Google find the pages.** In Search Console add `elltpulse.com`, submit `https://elltpulse.com/sitemap.xml` (it now lists the library and all 18 articles), and ask it to index the home page, `/play`, `/library` and a few articles. Pages Google has not indexed cannot count for anything.
+4. **Give it a few weeks** to index and to see some visitors. "A consistent presence" and "user interest" cannot be built in a day, and posting on Facebook and other places is what brings the first ones.
+5. **Decide about the exam-provider material** (step 3 below). It can count against a site in a review.
+6. **Then** press the button and ask for a review. Nobody can promise the outcome. If Google says no again, read the new message, write down what it says, and change the next thing (more articles are the next step: add them as described in `docs/LIBRARY.md`).
+
 ## What you do, in order
 
-1. **Let the review happen.** In AdSense, add the site `elltpulse.com` if it is not already there and let Google review it. This usually takes days, sometimes weeks. Google wants a site with real, original pages to read and the usual pages (about, contact, privacy, terms), which ELLTPulse has. Google cannot see pages behind a login, and pages that are mostly quizzes count for little, so the pages with something to read (the nine study guides, and the Learning Library once it has articles: [docs/LIBRARY.md](LIBRARY.md)) are what help most. The guides carry no ads, and that is on purpose: Google reads them, and nothing on them gets in the way. If you later want ads on them, `AD_PAGE_PREFIXES` in `src/lib/adsense.js` is the place, and the tests that pin it have to be changed on purpose. Nobody can promise approval, and Google does not always say exactly why when it says no.
+1. **Let the review happen.** In AdSense, add the site `elltpulse.com` if it is not already there and let Google review it. This usually takes days, sometimes weeks. Google wants a site with real, original pages to read and the usual pages (about, contact, privacy, terms), which ELLTPulse has. Google cannot see pages behind a login, and pages that are mostly quizzes count for little, so the pages with something to read (the nine study guides and the 18 articles of the Learning Library: [docs/LIBRARY.md](LIBRARY.md)) are what help most. The guides carry no ads, and that is on purpose: Google reads them, and nothing on them gets in the way. If you later want ads on them, `AD_PAGE_PREFIXES` in `src/lib/adsense.js` is the place, and the tests that pin it have to be changed on purpose. Nobody can promise approval, and Google does not always say exactly why when it says no.
 2. **Add a contact address** (`VITE_CONTACT_EMAIL`, `docs/TRUST.md`). AdSense and visitors expect one.
 3. **Deal with the exam-provider material.** Some practice sets carry recordings, passages and prompts that belong to Cambridge, Oxford and the IELTS owners (the list is in `docs/SEO.md`, "Things to decide"). Google's programme policies do not allow its ads on a site that shows other people's copyrighted material without permission, and a review looks at the whole site, not only the pages that carry ads. Replace that material, or get permission for it, as early as you can: ideally before Google's review ends, and in any case before you switch ads on. If a review says no because of it, fix that and ask for another one.
 4. **Switch ads on, only after Google approves the site.** In Cloudflare: your Worker, **Settings**, **Build**, **Variables and secrets**, add `VITE_ADSENSE_LIVE` with the value `true`, then retry the build. It is a **build** variable (baked in when the site is built), so a runtime variable does nothing. The pages rewrite themselves: the Privacy and Cookies pages switch to the wording for live ads, the footer gets a **Cookie settings** button, and the box appears on pages that can carry ads.

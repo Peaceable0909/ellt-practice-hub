@@ -19,13 +19,17 @@ export class StoreError extends Error {
   constructor(code, message) { super(message); this.name = 'StoreError'; this.code = code }
 }
 
-/** The database address and keys from the environment (the same variables the other server code reads). */
+/**
+ * The database address and keys from the environment (the same variables the other server code reads), and whether the articles that come
+ * with the site are shown (src/lib/libraryCatalog.js): always, unless LIBRARY_BUILTIN is set to "off".
+ */
 export function storeConfig(env = {}) {
   const url = String(env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '')
   return {
     url: /^https:\/\/[^/\s]+$/.test(url) ? url : '',
     anon: String(env.VITE_SUPABASE_ANON_KEY || '').trim(),
     service: String(env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
+    builtIn: !/^(off|false|no|0)$/i.test(String(env.LIBRARY_BUILTIN || '').trim()),
   }
 }
 

@@ -12,7 +12,10 @@ import { build } from 'vite'
 import { handle } from '../worker/router.js'
 import { PAGES } from '../src/lib/seo.js'
 import { TOPIC_PAGES } from '../src/lib/topics.js'
+import { GUIDE_LIBRARY, HOME_ARTICLES } from '../src/lib/libraryLinks.js'
 import { articleView, indexView } from '../src/lib/library.js'
+import { BUILT_IN } from '../src/data/library/index.js'
+import { MADE_NOTE, builtInArticle } from '../src/lib/libraryBuiltin.js'
 import { siteAssets, withWorld } from './helpers/fakeSite.mjs'
 import { ANON, SERVICE, URL_BASE, fakeLibraryDb } from './helpers/fakeLibraryDb.mjs'
 import { renderPage } from './helpers/render.mjs'
@@ -78,8 +81,10 @@ const row = (n, over = {}) => ({
 const DRAFT = row(3, { status: 'draft', published_at: null, slug: 'secret-draft', title: 'A draft nobody may see yet' })
 const TWO = () => [row(1), row(2), DRAFT]
 
-const CONFIGURED = { VITE_SUPABASE_URL: URL_BASE, VITE_SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, SITE_URL: undefined }
-const UNCONFIGURED = { VITE_SUPABASE_URL: undefined, VITE_SUPABASE_ANON_KEY: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined, SITE_URL: undefined }
+// The articles that come with the site are switched off here (LIBRARY_BUILTIN), so that these tests are about the database's articles alone;
+// the built-in ones, and how they mix with these, are in tests/library-builtin.test.mjs.
+const CONFIGURED = { VITE_SUPABASE_URL: URL_BASE, VITE_SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, SITE_URL: undefined, LIBRARY_BUILTIN: 'off' }
+const UNCONFIGURED = { VITE_SUPABASE_URL: undefined, VITE_SUPABASE_ANON_KEY: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined, SITE_URL: undefined, LIBRARY_BUILTIN: 'off' }
 
 /** One request to the Worker with the built site behind it. `db` is the database stand-in (or none); `vars` are the settings. */
 async function ask(path, { db, vars = CONFIGURED, method = 'GET', origin = SITE, headers, assets = siteAssets(OUT) } = {}) {
@@ -89,6 +94,31 @@ async function ask(path, { db, vars = CONFIGURED, method = 'GET', origin = SITE,
   const text = await res.text()
   return { res, text, status: res.status, calls, header: name => res.headers.get(name) }
 }
+
+// ── the links into the library from the rest of the site, as the build writes them ────────────────
+
+const hrefs = html => [...html.matchAll(/<a\b[^>]*?\shref="([^"]+)"/g)].map(m => decode(m[1]))
+
+test('the home page, the guides and the footer of every public page lead into the library', () => {
+  const home = hrefs(file('index.html'))
+  assert.ok(home.includes('/library'), 'the home page links to the library index')
+  for (const h of HOME_ARTICLES) assert.ok(home.includes(`/library/${h.slug}`), `the home page does not link to ${h.slug}`)
+  for (const [path, slugs] of Object.entries(GUIDE_LIBRARY)) {
+    const links = hrefs(file(`${path.slice(1)}.html`))
+    for (const s of slugs) assert.ok(links.includes(`/library/${s}`), `${path} does not link to ${s}`)
+  }
+  for (const p of PAGES.filter(p => !p.dynamic && p.path !== '/')) assert.ok(hrefs(file(`${p.path.slice(1)}.html`)).includes('/library'), `the footer of ${p.path} has no link to the library`)
+})
+
+test('the Daily 5 page explains itself in words a reader and a search engine can use, with its way into the library', () => {
+  const html = file('play.html')
+  const words = visible(html).split(/\s+/).filter(Boolean).length
+  assert.ok(words >= 450, `the Daily 5 page has ${words} words on it (450 or more, footer included)`)
+  const links = hrefs(html)
+  for (const slug of ['collocations-that-make-english-sound-natural', 'the-four-conditionals-with-examples', 'common-grammar-mistakes-that-cost-marks', 'paraphrasing-five-techniques']) assert.ok(links.includes(`/library/${slug}`), `the Daily 5 page does not link to ${slug}`)
+  assert.ok(links.includes('/library'))
+  for (const heading of ['How the Daily 5 works', 'The five questions', 'How the score works', 'Why five questions a day', 'Where to go next']) assert.ok(html.includes(`>${heading}</h`), `the Daily 5 page has no "${heading}" heading`)
+})
 
 // ── what the build writes ─────────────────────────────────────────────────────────────────────────
 
@@ -519,6 +549,135 @@ test('an article from the Worker and the same article drawn by the app from its 
 test('the library index from the Worker and the same list drawn by the app from its data are the same page', async () => {
   const db = fakeLibraryDb({ rows: TWO() })
   const { text } = await ask('/library', { db })
+  const data = dataOf(text)
+  const app = await renderPage('src/components/library/LibraryIndex.jsx', { route: '/library', props: { view: indexView(data.articles), loggedIn: false, dark: true, setDark: quiet } })
+  assert.equal(normal(app), normal(rootOf(text)))
+})
+
+// ── the articles that come with the site ──────────────────────────────────────────────────────────
+// Everything above is about the database's articles alone (LIBRARY_BUILTIN is off). From here the built-in articles are on, as they are
+// for a visitor: the library is never empty and never "busy" because of the database.
+
+const WITH_BUILT_IN = { ...CONFIGURED, LIBRARY_BUILTIN: undefined }
+const NO_DATABASE = { ...UNCONFIGURED, LIBRARY_BUILTIN: undefined }
+const FIRST = BUILT_IN[0]
+const built = a => `/library/${a.meta.slug}`
+
+test('with no database at all, the library is a complete page that search engines may list, and the database is never called', async () => {
+  const { status, text, calls } = await ask('/library', { vars: NO_DATABASE })
+  assert.equal(status, 200)
+  assert.equal(calls.length, 0, 'nothing was sent anywhere')
+  assert.doesNotMatch(robots(text), /noindex/, 'a library with articles is listed')
+  assert.deepEqual(canonical(text), [`${SITE}/library`])
+  assert.ok(!text.includes('[[LIB_'))
+  const words = visible(text)
+  for (const a of BUILT_IN) {
+    assert.ok(text.includes(`href="${built(a)}"`), `${a.meta.slug} is linked from the index`)
+    assert.ok(words.includes(a.meta.title), `${a.meta.slug}: its title is on the page`)
+  }
+  assert.ok(text.includes(`data-count="${BUILT_IN.length}"`))
+  const data = dataOf(text)
+  assert.equal(data.kind, 'index')
+  assert.deepEqual(data.articles.map(a => a.slug).sort(), BUILT_IN.map(a => a.meta.slug).sort())
+  for (const a of data.articles) assert.ok(!('body' in a), 'the index carries no text')
+  const collection = ldNodes(text).find(n => n['@type'] === 'CollectionPage')
+  assert.equal(collection.dateModified, BUILT_IN.map(a => a.meta.updated).sort().at(-1))
+})
+
+test('a built-in article is a complete page: its own title, address, structured data, contents list, text and more to read', async () => {
+  const { status, text, calls } = await ask(built(FIRST), { vars: NO_DATABASE })
+  assert.equal(status, 200)
+  assert.equal(calls.length, 0)
+  assert.ok(!text.includes('[[LIB_'))
+  assert.ok(titles(text)[0].startsWith(FIRST.meta.title))
+  assert.equal(titles(text).length, 1)
+  assert.deepEqual(canonical(text), [`${SITE}${built(FIRST)}`])
+  assert.equal(meta(text, 'description')[0], FIRST.meta.description)
+  assert.doesNotMatch(robots(text), /noindex/)
+  assert.deepEqual(h1s(text), [FIRST.meta.title])
+  const article = ldNodes(text).find(n => n['@type'] === 'Article')
+  assert.equal(article.headline, FIRST.meta.title)
+  assert.equal(article.datePublished, FIRST.meta.published)
+  assert.equal(article.dateModified, FIRST.meta.updated)
+  assert.equal(article.wordCount, builtInArticle(FIRST.meta.slug).word_count)
+  // the text itself, without running a script
+  const words = visible(text)
+  const firstSentence = FIRST.body.trim().split('\n')[0].replace(/[*_`]/g, '').slice(0, 60)
+  assert.ok(words.includes(firstSentence), 'the opening of the article is on the page')
+  assert.ok(words.includes(MADE_NOTE.replaceAll('*', '')), 'and how it was made, at the end')
+  for (const h of FIRST.body.match(/^## .+$/gm)) assert.ok(words.includes(h.slice(3).replace(/[*_`]/g, '')), `the part "${h}" is on the page`)
+  assert.ok(text.includes('id="lib-practise"') && text.includes('href="/today?signup=1"'), 'and the way to practise on the site')
+  const data = dataOf(text)
+  assert.equal(data.kind, 'article')
+  assert.equal(data.article.slug, FIRST.meta.slug)
+  assert.ok(data.related.length >= 1 && data.related.every(r => r.slug !== FIRST.meta.slug), 'more to read, never itself')
+})
+
+test('the sitemap lists the library and every built-in article with the day it changed, with or without a database', async () => {
+  for (const [name, vars, db] of [['no database', NO_DATABASE, undefined], ['an empty library table', WITH_BUILT_IN, fakeLibraryDb({ rows: [] })], ['a missing table', WITH_BUILT_IN, fakeLibraryDb({ missingTable: true })]]) {
+    const { status, text } = await ask('/sitemap.xml', { vars, db })
+    assert.equal(status, 200, name)
+    const urls = locs(text)
+    assert.ok(urls.includes(`${SITE}/library`), name)
+    for (const a of BUILT_IN) assert.ok(urls.includes(`${SITE}${built(a)}`), `${name}: ${a.meta.slug}`)
+    assert.equal(urls.length, PAGES.filter(p => !p.dynamic).length + 1 + BUILT_IN.length, `${name}: every fixed page, the library, and each article`)
+    assert.equal(new Set(urls).size, urls.length, `${name}: no address twice`)
+    assert.ok(text.includes(`<loc>${SITE}${built(FIRST)}</loc><lastmod>${FIRST.meta.updated}</lastmod>`) || new RegExp(`<loc>${SITE}${built(FIRST)}</loc>\\s*<lastmod>${FIRST.meta.updated}</lastmod>`).test(text), name)
+  }
+})
+
+test('a table that was never created, or an empty one, costs the library nothing; an address that is not an article is still a real 404', async () => {
+  for (const db of [fakeLibraryDb({ missingTable: true }), fakeLibraryDb({ rows: [] })]) {
+    assert.equal((await ask('/library', { db, vars: WITH_BUILT_IN })).status, 200)
+    assert.equal((await ask(built(FIRST), { db, vars: WITH_BUILT_IN })).status, 200)
+    assert.equal((await ask('/library/no-such-article-at-all', { db, vars: WITH_BUILT_IN })).status, 404)
+    assert.ok(db.calls.every(c => c.key === ANON), 'the public key only')
+  }
+})
+
+test('a database that is down takes only its own articles: built-in pages answer, and an address that may be the database\'s says "try again"', async () => {
+  const down = () => fakeLibraryDb({ down: true })
+  const index = await ask('/library', { db: down(), vars: WITH_BUILT_IN })
+  assert.equal(index.status, 200)
+  assert.ok(index.text.includes(`href="${built(FIRST)}"`))
+  assert.equal((await ask(built(FIRST), { db: down(), vars: WITH_BUILT_IN })).status, 200)
+  const other = await ask('/library/an-article-in-the-database', { db: down(), vars: WITH_BUILT_IN })
+  assert.equal(other.status, 503, 'not a 404: the article may exist')
+  assert.equal(other.header('cache-control'), 'no-store')
+  assert.equal(other.header('retry-after'), '60')
+  const map = await ask('/sitemap.xml', { db: down(), vars: WITH_BUILT_IN })
+  assert.equal(map.status, 200)
+  assert.ok(locs(map.text).includes(`${SITE}${built(FIRST)}`))
+})
+
+test('articles the mentors publish are listed with the built-in ones, and one at a built-in address is the one shown', async () => {
+  const fresh = row(7, { slug: 'fresh-from-a-mentor', title: 'Fresh from a mentor about grammar', published_at: '2027-02-01T09:00:00Z', updated_at: '2027-02-01T09:00:00Z' })
+  const better = row(8, { slug: FIRST.meta.slug, title: 'A better version from a mentor', published_at: '2027-03-01T09:00:00Z', updated_at: '2027-03-01T09:00:00Z' })
+  const db = fakeLibraryDb({ rows: [fresh, better, DRAFT] })
+  const index = await ask('/library', { db, vars: WITH_BUILT_IN })
+  const data = dataOf(index.text)
+  assert.deepEqual(data.articles.map(a => a.slug).sort(), [...BUILT_IN.map(a => a.meta.slug), 'fresh-from-a-mentor'].sort())
+  assert.equal(data.articles.find(a => a.slug === FIRST.meta.slug).title, 'A better version from a mentor')
+  assert.ok(!index.text.includes('secret-draft'))
+  const one = await ask(built(FIRST), { db, vars: WITH_BUILT_IN })
+  assert.deepEqual(h1s(one.text), ['A better version from a mentor'])
+  assert.ok(!visible(one.text).includes(FIRST.meta.title), 'the built-in text is replaced, not shown beside it')
+  const theirs = await ask('/library/fresh-from-a-mentor', { db, vars: WITH_BUILT_IN })
+  assert.equal(theirs.status, 200)
+  const map = await ask('/sitemap.xml', { db, vars: WITH_BUILT_IN })
+  assert.equal(locs(map.text).length, PAGES.filter(p => !p.dynamic).length + 1 + BUILT_IN.length + 1)
+})
+
+test('a built-in article from the Worker and the same article drawn by the app from its data are the same page', async () => {
+  const { text } = await ask(built(FIRST), { vars: NO_DATABASE })
+  const data = dataOf(text)
+  const view = articleView(data.article, data.related)
+  const app = await renderPage('src/components/library/LibraryArticle.jsx', { route: built(FIRST), props: { view, loggedIn: false, dark: true, setDark: quiet } })
+  assert.equal(normal(app), normal(rootOf(text)))
+})
+
+test('the library index of the built-in articles from the Worker and the same list drawn by the app are the same page', async () => {
+  const { text } = await ask('/library', { vars: NO_DATABASE })
   const data = dataOf(text)
   const app = await renderPage('src/components/library/LibraryIndex.jsx', { route: '/library', props: { view: indexView(data.articles), loggedIn: false, dark: true, setDark: quiet } })
   assert.equal(normal(app), normal(rootOf(text)))
