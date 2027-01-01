@@ -20,8 +20,11 @@ import * as stripe from '../src/lib/payments/stripe.js'
 import * as paystack from '../src/lib/payments/paystack.js'
 import * as flutterwave from '../src/lib/payments/flutterwave.js'
 import { grantUnlock } from '../src/lib/payments/grant.js'
+import { readText } from '../src/lib/requestGuard.js'
 
 export const config = { runtime: 'edge' }
+
+const MAX_BODY = 1024 * 1024    // the provider's events are a few kilobytes; nothing bigger is read before its signature has been checked
 
 const json = (status, body) => new Response(JSON.stringify(body), {
   status,
@@ -46,7 +49,9 @@ export default async function handler(req) {
   const cfg = paymentConfig(process.env)
   if (!e.url || !e.service) return json(503, { ok: false, error: 'not_configured' })
 
-  const raw = await req.text()               // exactly as sent: the signature is over these bytes
+  const read = await readText(req, MAX_BODY)   // exactly as sent: the signature is over these bytes
+  if (!read.ok) return json(read.reason === 'too_big' ? 413 : 400, { ok: false, error: read.reason === 'too_big' ? 'too_big' : 'bad_request' })
+  const raw = read.text
   const stripeHeader = req.headers.get('stripe-signature')
   const paystackSig = req.headers.get('x-paystack-signature')
   const flutterwaveHash = req.headers.get('verif-hash')

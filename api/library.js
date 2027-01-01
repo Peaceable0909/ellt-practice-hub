@@ -20,8 +20,11 @@
 import { articleProblems, cleanArticle, publicArticle, relatedTo, summary, wordCount, SLUG } from '../src/lib/library.js'
 import { StoreError, deleteArticle, getById, getPublished, insertArticle, listAll, listPublished, storeConfig, updateArticle } from '../src/lib/libraryStore.js'
 import { isMentorUser } from '../src/lib/mentorList.js'
+import { CROSS_SITE_MESSAGE, TOO_BIG_MESSAGE, crossSite, readJson, siteHosts } from '../src/lib/requestGuard.js'
 
 export const config = { runtime: 'edge' }
+
+const MAX_BODY = 256 * 1024   // an article: a body of at most 30,000 characters (four bytes each at the very most) and a few short fields
 
 const json = (status, body, cache = 'no-store') => new Response(JSON.stringify(body), {
   status,
@@ -80,7 +83,9 @@ async function editor(req, cfg) {
   if (!cfg.url || !cfg.anon) return fail(503, 'not_connected', 'The site is not connected to the database. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to the hosting settings, then try again.')
   const who = await caller(req, cfg)
   if (!who) return fail(401, 'unauthorized', 'Please sign in again.')
-  const body = await req.json().catch(() => null)
+  const read = await readJson(req, MAX_BODY)
+  if (!read.ok && read.reason === 'too_big') return fail(413, 'too_big', TOO_BIG_MESSAGE)
+  const body = read.ok ? read.body : null   // anything that cannot be read is answered as an unknown action, below
   const action = body && typeof body === 'object' ? body.action : null
   const allowed = isMentorUser(who, process.env)
   if (action === 'whoami') return json(200, { ok: true, editor: allowed, ready: !!cfg.service })
@@ -143,6 +148,6 @@ async function editor(req, cfg) {
 export default async function handler(req) {
   const cfg = storeConfig(process.env)
   if (req.method === 'GET') return readPublic(req, cfg)
-  if (req.method === 'POST') return editor(req, cfg)
+  if (req.method === 'POST') return crossSite(req, siteHosts(process.env)) ? fail(403, 'cross_site', CROSS_SITE_MESSAGE) : editor(req, cfg)
   return fail(405, 'method_not_allowed', 'Use GET to read the library.')
 }

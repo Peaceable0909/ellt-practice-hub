@@ -24,8 +24,12 @@ import { ALL_ACTIONS, badLinkPage, checkToken, confirmPage, donePage, errorPage,
 import { siteOrigin } from '../src/lib/email/brand.js'
 import { allowanceHint, sendMail } from '../src/lib/mailer.js'
 import { mentorEmails } from '../src/lib/mentorList.js'
+import { CROSS_SITE_MESSAGE, TOO_BIG_MESSAGE, crossSite, readJson, readText, siteHosts } from '../src/lib/requestGuard.js'
 
 export const config = { runtime: 'edge' }
+
+const MAX_FORM = 2000    // the unsubscribe page's own form: a few short words
+const MAX_JSON = 2048    // { action: 'welcome' }
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
 const fail = (status, error, message) => json(status, { ok: false, error, message })
@@ -158,15 +162,18 @@ export default async function handler(req) {
     if (req.method !== 'POST') return new Response(JSON.stringify({ ok: false, error: 'method_not_allowed', message: 'Method not allowed.' }), { status: 405, headers: { 'Content-Type': 'application/json', Allow: 'GET, HEAD, POST' } })
 
     if (type.startsWith('application/x-www-form-urlencoded')) {
-      const body = await req.text()
-      if (body.length > 2000) return page(413, badLinkPage({ origin: siteOrigin(process.env, req.url) }))
-      return await linkPage(new URLSearchParams(body), req, true)
+      // The form on the unsubscribe page, and the one-click unsubscribe of mail programs. The signed link is what allows it, not who sent it.
+      const read = await readText(req, MAX_FORM)
+      if (!read.ok) return page(read.reason === 'too_big' ? 413 : 400, badLinkPage({ origin: siteOrigin(process.env, req.url) }))
+      return await linkPage(new URLSearchParams(read.text), req, true)
     }
 
+    if (crossSite(req, siteHosts(process.env))) return fail(403, 'cross_site', CROSS_SITE_MESSAGE)
     const e = env()
     if (!e.url || !e.anon) return fail(500, 'not_configured', 'The server is missing its Supabase settings.')
-    let body
-    try { body = await req.json() } catch { return fail(400, 'bad_json', 'Invalid request.') }
+    const read = await readJson(req, MAX_JSON)
+    if (!read.ok) return read.reason === 'too_big' ? fail(413, 'too_big', TOO_BIG_MESSAGE) : fail(400, 'bad_json', 'Invalid request.')
+    const body = read.body
     if (body?.action === 'welcome') return await welcome(req, e)
     return fail(400, 'bad_request', 'Unknown action.')
   } catch {

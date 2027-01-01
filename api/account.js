@@ -15,8 +15,11 @@
 // Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY.
 
 import { ACCOUNT_TABLES, sameEmail } from '../src/lib/account.js'
+import { CROSS_SITE_MESSAGE, TOO_BIG_MESSAGE, crossSite, readJson, siteHosts } from '../src/lib/requestGuard.js'
 
 export const config = { runtime: 'edge' }
+
+const MAX_BODY = 2048   // { action, confirm }: the address on the account is the longest part
 
 const json = (status, body, headers = {}) => new Response(JSON.stringify(body), {
   status,
@@ -70,12 +73,14 @@ const TRY_AGAIN = 'We could not finish deleting the account. Please try again in
 
 export default async function handler(req) {
   if (req.method !== 'POST') return fail(405, 'method_not_allowed', 'Use POST.', { Allow: 'POST' })
+  if (crossSite(req, siteHosts(process.env))) return fail(403, 'cross_site', CROSS_SITE_MESSAGE)
   const e = env()
   const who = await caller(req, e)
   if (!who) return fail(401, 'unauthorized', 'Please sign in again.')
 
-  let body = null
-  try { body = await req.json() } catch { /* answered just below */ }
+  const read = await readJson(req, MAX_BODY)
+  if (!read.ok && read.reason === 'too_big') return fail(413, 'too_big', TOO_BIG_MESSAGE)
+  const body = read.ok ? read.body : null   // anything that cannot be read is answered just below
   if (!body || typeof body !== 'object' || body.action !== 'delete') return fail(400, 'bad_request', 'Send { "action": "delete", "confirm": "<the address on your account>" }.')
 
   // Without the service key nothing can be deleted for the student, so say so before asking anything else of them

@@ -143,6 +143,19 @@ Check the Worker logs the next morning for a line starting `Daily reminders: 200
 
 Keep it for a week as a safety net, with its cron off. Then remove the domain from Vercel and pause or delete the project. Before you do, open a page on your own domain and check that its share card address and canonical link start with your own domain (they do unless a `SITE_URL` build variable says otherwise), so link previews stop fetching their picture from Vercel. If you decided to keep Vercel for the morning emails (see the free plan notes below), leave the project and its cron on and only remove the domain.
 
+## 8. Slow down floods of requests to the API (recommended, five minutes)
+
+The API (`/api/*`) already refuses a body that is too big, a request made by another website, and anyone who is not signed in (see [SECURITY.md](SECURITY.md#api-requests)). What it cannot do from the inside is slow down a *flood* of requests, because each running copy of the Worker counts only its own. Cloudflare can do it before a request reaches the Worker, and the free plan includes one rate-limiting rule.
+
+1. Cloudflare dashboard → the **elltpulse.com** website → **Security** → look for **Rate limiting rules** (the menu names move around; it may be under **WAF** or **Security rules**) → **Create rule**.
+2. **Rule name:** `Limit API requests per address`.
+3. **If incoming requests match:** choose *Edit expression* and paste `(starts_with(http.request.uri.path, "/api/"))`. That matches the API only. Pages, files, `robots.txt` and the sitemap are not touched, and Googlebot does not call the API, so search is not affected.
+4. **Rate:** count requests from the same **IP address**, **200 requests** in **10 seconds** (10 seconds is the shortest period the free plan offers; the numbers Cloudflare offers can change).
+5. **Then:** **Block**, for **10 seconds**. A student who hits it waits a few seconds and is fine. If a school shares one address and someone is blocked by mistake, raise the number of requests (400, for example).
+6. **Deploy**, and use the website's **Security → Events** page to see whether the rule ever fires. Someone opening the site normally never reaches 200 requests in 10 seconds.
+
+Two cautions. Once payments are switched on, leave `/api/unlock-webhook` out of anything that *challenges* requests (Bot Fight Mode, a managed challenge): the payment provider's server cannot solve a challenge. And do not add a **Cache Rule** for `/api/*`: the API sends `Cache-Control: no-store` so that nothing private is ever kept, and it should stay that way.
+
 ## Switching back
 
 Cloudflare → remove the custom domain, add the old DNS records for Vercel back, set `CRON_ENABLED` to `false`, turn the Vercel cron on, and put the old Site URL back in Supabase.

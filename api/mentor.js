@@ -36,6 +36,7 @@ import { paymentConfig } from '../src/lib/payments/config.js'
 import { giftUnlock, revokeGift } from '../src/lib/payments/grant.js'
 import { formatPrice } from '../src/lib/learn/access.js'
 import { adConfig } from '../src/lib/learn/ads.js'
+import { CROSS_SITE_MESSAGE, TOO_BIG_MESSAGE, crossSite, readJson, siteHosts } from '../src/lib/requestGuard.js'
 
 export const config = { runtime: 'edge' }
 
@@ -43,6 +44,7 @@ const WINDOW_DAYS = 120          // how far back the roster looks
 const PAGE = 1000                // Supabase returns at most 1000 rows per request
 const MAX_RESULT_PAGES = 30      // 30,000 result rows: more than that and the edge function's CPU budget gets tight
 const MAX_BROADCAST = 25
+const MAX_BODY = 64 * 1024       // the biggest request is a message to at most 25 students: a subject and 3,000 characters
 const SAMPLE_KINDS = ['reminder', 'welcome', 'nudge', 'weekly']   // the automatic emails a mentor can send themself a sample of
 const DAILY_EMAIL_CAP = 150
 
@@ -483,14 +485,16 @@ async function testEmail(e, who, body, req) {
 
 export default async function handler(req) {
   if (req.method !== 'POST') return fail(405, 'method_not_allowed', 'Method not allowed.')
+  if (crossSite(req, siteHosts(process.env))) return fail(403, 'cross_site', CROSS_SITE_MESSAGE)
   const e = env()
   if (!e.url || !e.anon) return fail(500, 'not_configured', 'The server is missing its Supabase settings.')
 
   const who = await caller(req, e)
   if (!who) return fail(401, 'unauthorized', 'Please sign in.')
 
-  let body
-  try { body = await req.json() } catch { return fail(400, 'bad_json', 'Invalid request.') }
+  const read = await readJson(req, MAX_BODY)
+  if (!read.ok) return read.reason === 'too_big' ? fail(413, 'too_big', TOO_BIG_MESSAGE) : fail(400, 'bad_json', 'Invalid request.')
+  const body = read.body
   const action = body?.action
 
   // Everyone may ask "am I a mentor?" and gets a quiet 200, so students never see an error for it.

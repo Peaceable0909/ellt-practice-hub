@@ -28,10 +28,14 @@ export function slugify(text) {
     .slice(0, LIMITS.slug[1]).replace(/-+$/, '')
 }
 
-/** The address a link may point to: a page on this site (/…), a place on this page (#…) or an https:// address. Anything else gives ''. */
+/**
+ * The address a link may point to: a page on this site (/…), a place on this page (#…) or an https:// address. Anything else gives ''.
+ * A page of this site starts with one slash and holds no space and no backslash: browsers read "/\evil.example" as "//evil.example",
+ * an address on another site, so a backslash anywhere would let a link leave the site while looking like one of its own pages.
+ */
 export function safeHref(href) {
   const h = String(href ?? '').trim()
-  if (/^\/(?!\/)\S*$/.test(h)) return h
+  if (/^\/(?!\/)[^\s\\]*$/.test(h)) return h
   if (/^#[A-Za-z0-9_-]+$/.test(h)) return h
   try {
     const u = new URL(h)
