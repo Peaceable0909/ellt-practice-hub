@@ -1,6 +1,6 @@
 # Post text for the "One dream" video
 
-For an ordinary post (not an ad) on the ELLTPulse Facebook Page, Instagram Reels, TikTok and YouTube Shorts. The video is `out/elltpulse-dream-9x16.mp4` (with the voices); `out/elltpulse-dream-9x16-no-voice.mp4` is the same video with music and sounds only, to put your own voice on. A good cover picture is the frame at 46.8 seconds, when the logo lands: `node marketing/video/render.cjs --page=dream.html --stills=46.8`.
+For an ordinary post (not an ad) on the ELLTPulse Facebook Page, Instagram Reels, TikTok and YouTube Shorts. The video is `out/elltpulse-dream-9x16.mp4` (with the voices); `out/elltpulse-dream-9x16-no-voice.mp4` is the same video with music and sounds only, to put your own voice on. A good cover picture is the frame at 47.4 seconds, just after the logo lands (the logo, confetti and both students cheering): `node marketing/video/render.cjs --page=dream.html --stills=47.4`.
 
 Plain words, no emojis, nothing the site does not say: no scores, no "number one", no promise of a result. `tests/dream-video.test.mjs` checks this file as well as the video.
 

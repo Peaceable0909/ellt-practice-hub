@@ -1,17 +1,18 @@
 # The three glossy 3D words of the end card ("Prepare." "Practise." "Progress."), each on a transparent background.
-#   python3 words.py <out-dir> <font.ttf> [--res=1400x420] [--samples=48]
+#   python3 words.py <out-dir> <font.ttf> [--res=1400x420] [--samples=48] [--only=progress]
 import bpy, os, sys, math, time
 
 out_dir, font_path = sys.argv[1], sys.argv[2]
 opt = dict(a[2:].split('=', 1) for a in sys.argv[3:] if a.startswith('--') and '=' in a)
 W, H = [int(v) for v in opt.get('res', '1400x420').split('x')]
 SAMPLES = int(opt.get('samples', 48))
+ONLY = [w for w in opt.get('only', '').split(',') if w]       # draw just these words (prepare, practise, progress); all three if not given
 
 def hexc(h):
     f = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
     return tuple(f(int(h[i:i + 2], 16) / 255) for i in (1, 3, 5)) + (1.0,)
 
-WORDS = [('Prepare.', '#FFFFFF', 0.30, 0.55), ('Practise.', '#FFC800', 0.35, 0.45), ('Progress.', '#131F24', 0.32, 0.50)]   # text, colour, roughness, coat
+WORDS = [('Prepare.', '#FFFFFF', 0.30, 0.55), ('Practise.', '#FFC800', 0.35, 0.45), ('Progress.', '#2A4BD7', 0.32, 0.50)]   # text, colour, roughness, coat
 
 def principled(name, color, rough, coat):
     m = bpy.data.materials.new(name); m.use_nodes = True
@@ -21,6 +22,7 @@ def principled(name, color, rough, coat):
     return m
 
 for text, colour, rough, coat in WORDS:
+    if ONLY and text.lower().rstrip('.') not in ONLY: continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     try: bpy.ops.preferences.addon_enable(module='cycles')
     except Exception as e: print('cycles addon:', e)
