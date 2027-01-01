@@ -694,7 +694,7 @@ test('the sounds, the recordings and the files in the folder are the same nine',
   const text = read('src/lib/sound/samples.js')
   for (const n of NINE) assert.ok(text.includes(`new URL('./files/${n}.mp3', import.meta.url).href`), `${n}: written as new URL('./files/${n}.mp3', import.meta.url)`)
   // Small files would otherwise be written into the script as text, and the page would carry them whether or not the sound is ever on.
-  assert.match(read('vite.config.js'), /assetsInlineLimit:[^\n]*\.mp3/, 'the build keeps the mp3 files as files')
+  assert.match(read('vite.config.js'), /assetsInlineLimit:[^\n]*\b(mp3\||\.mp3)/, 'the build keeps the mp3 files as files')
   assert.ok(read('src/lib/feedback.js').includes('samples: SAMPLE_URLS'), 'the player is given the files')
 })
 

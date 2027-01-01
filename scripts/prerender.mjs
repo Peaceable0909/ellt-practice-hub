@@ -71,6 +71,20 @@ function assetsFor(bundle, source) {
   return { scripts, css }
 }
 
+/**
+ * Preload links for the typefaces a page draws its first screen with (the Latin file of each), so the text is drawn once, in its own
+ * typeface, instead of first in a system font and then again when the file arrives. The files are the ones src/index.css (Nunito, every
+ * page) and src/components/landing/landing.css (Fredoka, the home page's headlines) name; Vite gives them hashed names, so they are found in the
+ * build. A font preload always needs `crossorigin`, even from the same site.
+ */
+function fontPreloads(bundle, base, families) {
+  return families.map(family => {
+    const file = Object.keys(bundle).find(name => new RegExp(`^assets/${family}-latin-wght-normal-[\\w-]+\\.woff2$`).test(name))
+    if (!file) throw new Error(`prerender: the build has no Latin file for the ${family} typeface (src/fonts/)`)
+    return `    <link rel="preload" as="font" type="font/woff2" crossorigin href="${base}${file}">`
+  })
+}
+
 // keepMarkers: the page is a template that the Worker finishes (the library's), so the place for the head stays marked
 function intoTemplate(template, { head, body, route, tags, keepMarkers = false }) {
   if (!template.includes(START) || !template.includes(END)) throw new Error(`prerender: index.html has lost its ${START} … ${END} markers`)
@@ -121,12 +135,14 @@ export default function prerender({ origin: rawOrigin, verification: rawVerifica
         const write = (name, html) => writeFileSync(join(outDir, name), html)
 
         // The signed-in app: an empty shell. It says "noindex", has no canonical address, and the app fills it in.
-        write('app.html', intoTemplate(template, { head: headHtml(buildHead('/today', origin)) }))
+        write('app.html', intoTemplate(template, { head: headHtml(buildHead('/today', origin)), tags: fontPreloads(bundle, base, ['nunito']).join('\n') }))
 
         for (const path of [...PAGES.map(p => p.path), NOT_FOUND]) {
           const missing = path === NOT_FOUND
           const { scripts, css } = assetsFor(bundle, sourceOf(path))
           const tags = [
+            // the typefaces first: they are small and the first screen's text waits for them
+            ...fontPreloads(bundle, base, path === '/' ? ['nunito', 'fredoka'] : ['nunito']),
             ...scripts.map(f => `    <link rel="modulepreload" crossorigin href="${base}${f}">`),
             ...css.map(f => `    <link rel="stylesheet" crossorigin href="${base}${f}">`),
             // Without scripts the home page's "appear as you scroll" items would stay invisible
@@ -142,6 +158,7 @@ export default function prerender({ origin: rawOrigin, verification: rawVerifica
         for (const [name, kind, source] of [['library.tpl', 'index', LIBRARY_INDEX_FILE], ['library-article.tpl', 'article', LIBRARY_ARTICLE_FILE]]) {
           const { scripts, css } = assetsFor(bundle, source)
           const tags = [
+            ...fontPreloads(bundle, base, ['nunito']),
             ...scripts.map(f => `    <link rel="modulepreload" crossorigin href="${base}${f}">`),
             ...css.map(f => `    <link rel="stylesheet" crossorigin href="${base}${f}">`),
           ].join('\n')
