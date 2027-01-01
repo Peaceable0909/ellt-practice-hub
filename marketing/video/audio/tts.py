@@ -14,6 +14,7 @@ One-time set-up (about 400 MB of downloads, only needed to change the words or t
 Run:
     .venv/bin/python audio/tts.py --models=<models>
     .venv/bin/python audio/tts.py --models=<models> --script=audio/script-story.json --vo-dir=audio/vo-story     (the story ad's own lines)
+    .venv/bin/python audio/tts.py --models=<models> --script=audio/script-dream.json --vo-dir=audio/vo-dream     (the 'One dream' video: three voices)
 
 The finished files are kept in git (audio/vo), so rendering the video does not need any of this.
 """
@@ -39,8 +40,10 @@ def main():
     voices = {}
     for p in sorted(glob.glob(os.path.join(args.models, "voices", "*.bin"))):
         voices[os.path.basename(p)[:-4]] = np.fromfile(p, dtype=np.float32).reshape(-1, 1, 256)
-    if script["voice"] not in voices:
-        sys.exit(f"voice {script['voice']} not found in {args.models}/voices")
+    wanted = {script["voice"]} | {line["voice"] for line in script["lines"] if line.get("voice")}
+    for name in sorted(wanted):
+        if name not in voices:
+            sys.exit(f"voice {name} not found in {args.models}/voices")
     npz = os.path.join(args.models, "voices.npz")
     np.savez(npz, **voices)
     kokoro = Kokoro(os.path.join(args.models, "model.onnx"), npz)
@@ -61,10 +64,11 @@ def main():
         if only and line["id"] not in only:
             continue
         speed = line.get("speed", script["speed"])
-        audio, sr = kokoro.create(line["text"], voice=script["voice"], speed=speed, lang=script["lang"])
+        voice = line.get("voice", script["voice"])            # a line can name its own voice (the 'One dream' video has three)
+        audio, sr = kokoro.create(line["text"], voice=voice, speed=speed, lang=script["lang"])
         path = os.path.join(out_dir, line["id"] + ".wav")
         sf.write(path, audio, sr, subtype="PCM_16")
-        entry = {"say": line["say"], "text": line["text"], "voice": script["voice"], "speed": speed,
+        entry = {"say": line["say"], "text": line["text"], "voice": voice, "speed": speed,
                  "seconds": round(len(audio) / sr, 3), "words": []}
         if whisper is not None:
             from math import gcd

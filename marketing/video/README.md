@@ -72,6 +72,34 @@ node marketing/video/render.cjs --page=story.html --stills=0.8,14.5   # only the
 - **Safe area:** Stories and Reels put their own buttons over the top and bottom of the screen (guides say about the top 14% and the bottom 20 to 35%), so every word and face sits between about 270 px and 1250 px from the top; only colour and the floor run beyond that. Meta's own media page says 9:16, at least 600 px wide and 3 to 60 seconds, and nothing about safe areas: check the "safe zone" outline in Ads Manager's preview before spending money.
 - **Motion blur:** the page lists the fast moments with a number of pictures to blend for each (`moving(a, b, n)`): the sideways whips between scenes and the curtain that lifts the test day away use 28 to 40, so the streaks come out smooth.
 
+## The "One dream" video (`dream.html`)
+
+A 50-second vertical video (1080 x 1920, 9:16) for Facebook, Instagram, TikTok and YouTube Shorts: **ONE DREAM. ONE CHALLENGE. A WORLD OF POSSIBILITIES.** Two students in two rooms both find out they need an English test, struggle with it, and one of them finds ELLTPulse and calls the other. It is made in our own style, not from stock footage or an AI video tool: two toy-style 3D students drawn with **Blender**, 3D words, the mascot logo and the app's own screenshots, moved by the same page-and-clock method as the other videos. Three voices (the narrator, the man and the woman, all Kokoro), a bright beat and every sound made from scratch.
+
+The scenes (times are when they start; all of it is true of the site, and the same rules as above apply):
+
+1. **The hook (0 s):** two students, two rooms, two dreams (a graduation cap, a plane). The title lines land, then a requirement card shows the last item: *English language test*. "But they had one thing standing in their way."
+2. **The struggle (5 s):** he stares at a hard question with a timer running; she tries to speak and keeps stopping; then both together while six words land (QUESTIONS, TIME PRESSURE, SPEAKING, LISTENING, READING, WRITING) and the room gets hotter.
+3. **The find (13 s):** she finds **ELLTPulse**, her face lights up and she video-calls him ("Wait! Have you seen this?" "What is it?" "E L L T Pulse!"). The logo lands on the word "pulse".
+4. **The solution (19 s):** the site on a laptop (real screens), the test names as chips (IELTS, TOEFL, PTE, Duolingo English Test, Cambridge English, "Any other English test"), then "a place to practise, learn and build your confidence" on three phone screens.
+5. **The change (32.5 s):** a right answer, a clear voice in a headset, a week of days ticked off, and five steps up to the goal: "every step brings you closer".
+6. **The reveal (41.5 s):** both of them together on brand green. "Don't just prepare for a test. Prepare for your future." The logo lands on "pulse", then *Prepare. Practise. Progress.* in 3D, `Visit: ELLTPulse.com` and the small print *Independent study tool.*
+
+The exam names on the chips are plain text, as the script names them, with no logos and no claim that any exam board is involved; the small print is on the last screen. Same rules as the other videos: only what the site says (no scores, "number one", testimonials or counts of users), no emojis, no exam board's or company's logo. The post text is in [dream-post-text.md](dream-post-text.md). `tests/dream-video.test.mjs` checks all of this, that the voice lines and word times match the recordings, that every picture exists and that the sound builder knows every cue the page writes.
+
+```
+node marketing/video/render.cjs --page=dream.html --cues      # when every sound happens -> out/cues-dream.json
+python3 marketing/video/audio/build_dream.py                  # the sound -> out/audio/mix-voice-dream.wav and mix-no-voice-dream.wav
+node marketing/video/render.cjs --page=dream.html --jobs=4    # -> out/elltpulse-dream-9x16.mp4 (and -no-voice), about six minutes
+node marketing/video/render.cjs --page=dream.html --stills=18.2,46.8   # only these moments, as pictures in out/stills-dream/
+```
+
+- **The Blender part:** the students are `blender/chars.py` (24 poses: each face is a few flat shapes laid on a round head, so an expression is a few numbers; run `python3 chars.py <out-dir> --list` to see them) and the three 3D words are `blender/words.py <out-dir> <Fredoka-Bold.ttf>` (Fredoka is the site's own font, SIL Open Font Licence). Both need Blender as a Python module (`pip install bpy==5.3.1`, a big download, and it wants Python 3.13) and draw on the processor only: about 35 seconds a pose at 1500 x 1260 with 40 samples. The renders have a transparent background and are converted to WebP (1200 x 1008, quality 90) into `assets/dream/`, which is what the page uses (about 1.5 MB in all), so you only need Blender to change a pose. `assets/dream/logo.webp` is the site's own mascot logo (`public/brand/logo-email.png`) with a white sticker edge.
+- **Timing:** `T` lists when each scene starts, `VO` when each voice line starts and `WORD` the moment a named word is said (from `audio/vo-dream/manifest.json`), so captions, pops and sounds land on the spoken words. Everything is a function of the time `t`; the page never animates by itself. The scene changes are a push up, a whip from the right, a circle that opens on her find, a whip from the left and a circle of green, each drawn with motion blur (`moving(a, b, n)`).
+- **Voice:** the words are in `audio/script-dream.json` (each line can have its own voice; `tts.py` reads `"voice"` per line) and the finished lines in `audio/vo-dream/` (kept in git). To change a line, edit the script and run `audio/tts.py --script=audio/script-dream.json --vo-dir=audio/vo-dream --only=<id>` (the same Kokoro set-up as above), then change the numbers in `VO` and `WORD`.
+- **Sound:** `audio/dream.py` builds it from the cues in `out/cues-dream.json`: bright open chords while they dream, a needle-off-the-record sting and a minor pad with a heartbeat that speeds up while they struggle, half a second of near silence before she finds it, a bloom and a call chime, then the 120-a-minute beat from the solution on (each climbing note is the same pentatonic scale: chips, ticks, steps), an uplifting change, and a crash when the name lands. `audio/build_dream.py` mixes it with the voices at -14 LUFS, peak -1.5 dB.
+- **Safe area:** the captions sit between about 270 px and 1650 px from the top; only colour and the floor run beyond that.
+
 ## Make the video
 
 Needs Node, ffmpeg and Playwright's Chromium (all there in the cloud session) and, for the sound, Python 3 with numpy and scipy (`pip install numpy scipy`, in a virtual environment if the computer asks for one). Once, in this folder: `npm install` (it only fetches the two fonts).
