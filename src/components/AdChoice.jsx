@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ADS_LIVE, CONSENT_EVENT, adsAllowedOn, deviceStorage, loadAdScript, readChoice, saveChoice, shouldLoadAds } from '../lib/adsense'
+import { ADS_LIVE, CONSENT_CHANGED_EVENT, CONSENT_EVENT, adsAllowedOn, deviceStorage, loadAdScript, readChoice, saveChoice, shouldLoadAds } from '../lib/adsense'
+import { ADSTERRA_LIVE, ADSTERRA_NETWORK, bannerScriptLoaded } from '../lib/adsterra'
 
-// The visitor's choice about ads from Google (see src/lib/adsense.js and docs/ADSENSE.md).
+// The visitor's choice about ads (see src/lib/adsense.js and docs/ADSENSE.md). It is about ONE company at a time: Google when Google ads
+// are switched on, otherwise Adsterra (src/lib/adsterra.js, docs/ADSTERRA.md).
 //
-// It is only mounted when the owner has switched ads on. It asks once, on a page that can carry ads, with two equal buttons, and
-// remembers the answer on the device. "Cookie settings" in the footer opens it again. Google's ad code is loaded only after "Allow ads".
+// It is only mounted when the owner has switched ads on. For Google it asks once, on a page that can carry ads, with two equal buttons, and
+// remembers the answer on the device. For Adsterra the question is on the home page itself (AdBanner.jsx), so this box only opens when
+// "Cookie settings" in the footer asks for it. Either way the company's ad code is loaded only after "Allow ads".
 // Nothing here is shown on practice, exam, sign-in or legal screens, because those never carry ads.
 
 const button = {
@@ -13,9 +16,12 @@ const button = {
   border: '2px solid var(--border)', borderBottom: '3px solid var(--borderB)', background: 'var(--bg2)', color: 'var(--text)',
 }
 
+const NETWORK = ADS_LIVE ? 'adsense' : ADSTERRA_NETWORK
+const WHO = ADS_LIVE ? 'Google' : 'Adsterra'
+
 export default function AdChoice() {
   const { pathname } = useLocation()
-  const [choice, setChoice] = useState(() => readChoice(deviceStorage()))
+  const [choice, setChoice] = useState(() => readChoice(deviceStorage(), NETWORK))
   const [reopened, setReopened] = useState(false)          // opened from "Cookie settings" in the footer
   const firstButton = useRef(null)
 
@@ -26,11 +32,14 @@ export default function AdChoice() {
 
   useEffect(() => {
     const open = () => setReopened(true)
+    // The home page's own question is the other place where the choice can change
+    const sync = e => { const d = e.detail; if (d?.network === NETWORK && (d.choice === 'yes' || d.choice === 'no')) setChoice(d.choice) }
     window.addEventListener(CONSENT_EVENT, open)
-    return () => window.removeEventListener(CONSENT_EVENT, open)
+    window.addEventListener(CONSENT_CHANGED_EVENT, sync)
+    return () => { window.removeEventListener(CONSENT_EVENT, open); window.removeEventListener(CONSENT_CHANGED_EVENT, sync) }
   }, [])
 
-  const visible = ADS_LIVE && (reopened || (choice === null && adsAllowedOn(pathname)))
+  const visible = (ADS_LIVE || ADSTERRA_LIVE) && (reopened || (ADS_LIVE && choice === null && adsAllowedOn(pathname)))
 
   // Opened on purpose from the footer: move to it, so a keyboard or screen-reader user finds it. The first-visit message is not forced on anyone.
   useEffect(() => { if (reopened) firstButton.current?.focus() }, [reopened])
@@ -45,10 +54,12 @@ export default function AdChoice() {
 
   const choose = ads => {
     const before = choice
-    setChoice(saveChoice(deviceStorage(), ads))
+    const value = saveChoice(deviceStorage(), ads, new Date(), NETWORK)
+    setChoice(value)
     setReopened(false)
-    // Google's code cannot be taken back out of a page that has already loaded it, so that page starts again without it.
-    if (ads === 'no' && before === 'yes' && document.querySelector('script[data-ellt-ads-loaded]')) window.location.reload()
+    window.dispatchEvent(new CustomEvent(CONSENT_CHANGED_EVENT, { detail: { network: NETWORK, choice: value } }))
+    // The company's code cannot be taken back out of a page that has already loaded it, so that page starts again without it.
+    if (ads === 'no' && before === 'yes' && (document.querySelector('script[data-ellt-ads-loaded]') || bannerScriptLoaded())) window.location.reload()
   }
 
   return (
@@ -58,13 +69,13 @@ export default function AdChoice() {
         fontFamily: 'Nunito, sans-serif' }}>
       <div id="ad-choice-title" style={{ fontSize: 16, fontWeight: 900, marginBottom: 4 }}>Ads on ELLTPulse</div>
       <p id="ad-choice-text" style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 600, lineHeight: 1.55, color: 'var(--textM)' }}>
-        ELLTPulse is free, and ads from Google help pay for it. If you allow ads, Google may store cookies on your device to show and measure them.
-        If you say no thanks, no ad code from Google runs, and the site works the same.{' '}
+        {`ELLTPulse is free, and ads from ${WHO} help pay for it. If you allow ads, ${WHO} may store cookies on your device to show and measure them. `}
+        {`If you say no thanks, no ad code from ${WHO} runs, and the site works the same.`}{' '}
         <Link to="/cookies" style={{ color: 'var(--blueT)', fontWeight: 800 }}>More on the cookies page</Link>.
       </p>
       {reopened && choice && (
         <p style={{ margin: '0 0 10px', fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>
-          Your choice now: {choice === 'yes' ? 'ads from Google are allowed.' : 'no ads from Google.'}
+          {`Your choice now: ${choice === 'yes' ? `ads from ${WHO} are allowed.` : `no ads from ${WHO}.`}`}
         </p>
       )}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>

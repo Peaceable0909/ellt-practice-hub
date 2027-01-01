@@ -37,7 +37,9 @@ There is no cookie banner today, on purpose. The site sets no cookies and loads 
 
 **Google AdSense is connected but switched off** (`docs/ADSENSE.md`). Its tag is in the page head as an inert `type="text/plain"` tag, so nothing loads. The consent choice for it is built: `src/components/AdChoice.jsx` (a box with two equal buttons, "Allow ads" and "No thanks"), a remembered choice (`ellt-consent`, listed on the Cookies page), a "Cookie settings" button in the footer, and Privacy and Cookies pages that describe both states. All of it appears only when the owner sets the build variable `VITE_ADSENSE_LIVE` to `true`, and Google's code loads only after a visitor says yes, on pages that can carry ads (`AD_PAGE_PREFIXES`). Google also requires its own certified consent tool for visitors in the EEA, the UK and Switzerland, which ELLTPulse's box is not.
 
-It still changes again when **analytics**, **rewarded ads** or another advertising network arrive. Then build, in the same pull request: a consent choice that appears before anything loads, a remembered choice, the updated Cookies and privacy pages, and an entry in the lists in `tests/trust.test.mjs` and `tests/adsense.test.mjs`. `docs/ADS.md` has the rest.
+**The Adsterra banner is built but switched off** (`docs/ADSTERRA.md`). It follows the same pattern: the build variable `VITE_ADSTERRA_BANNER` switches it on, the home page itself asks first ("Allow ads" and "No thanks"), the choice is saved per company in `ellt-consent`, the footer's "Cookie settings" button opens it again, and the Privacy, Cookies, Help and Terms pages name Adsterra only while it is on.
+
+It still changes again when **analytics**, **rewarded ads** or yet another advertising network arrive. Then build, in the same pull request: a consent choice that appears before anything loads, a remembered choice, the updated Cookies and privacy pages, and an entry in the lists in `tests/trust.test.mjs` and `tests/adsense.test.mjs`. `docs/ADS.md` has the rest.
 
 ## What a person has to decide (the code cannot)
 

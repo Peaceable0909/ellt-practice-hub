@@ -6,6 +6,8 @@
 //
 // Free of Node-only imports: the Worker bundles this file.
 
+import { isAdHost } from './adHost.js'
+
 /** Sent with every page and file. */
 export const BASE_HEADERS = Object.freeze({
   // A browser must believe the type the server names (never guess that a text file is a script)
@@ -75,24 +77,30 @@ export const isScriptHash = value => HASH.test(String(value))
  *                  any other policy "may result in a disruption of ad serving". So while ads are on, the rules about scripts, pictures and
  *                  connections are left out and only the rules that cannot disturb ads stay (no plug-ins, no <base> tag, forms only to this
  *                  site, no framing by another site).
+ *   adHost         Adsterra's banner script comes from this one host (src/lib/adsterra.js). It is the policy of the HOME PAGE ONLY (the build
+ *                  writes a separate rule for it, scripts/headers.mjs): scripts and connections may also go to that host, and the banner's
+ *                  frame may come from any https address. Everything else in the policy stays, including the ban on inline scripts that the
+ *                  build did not write. Ignored while adsLive is on (that policy already leaves all of it out).
  */
-export function buildCsp({ scriptHashes = [], supabase = '', adsLive = false } = {}) {
+export function buildCsp({ scriptHashes = [], supabase = '', adsLive = false, adHost = '' } = {}) {
   const always = ["object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"]
   if (adsLive) return always.join('; ')
   const hashes = [...new Set(scriptHashes.map(String))]
   for (const h of hashes) if (!isScriptHash(h)) throw new Error(`not a script hash: ${h}`)
+  if (adHost && !isAdHost(adHost)) throw new Error(`not a host name: ${adHost}`)
+  const ad = adHost ? [`https://${adHost}`] : []
   return [
     "default-src 'self'",
-    ["script-src 'self'", ...hashes, CLOUDFLARE_BEACON_HOST].join(' '),
+    ["script-src 'self'", ...hashes, CLOUDFLARE_BEACON_HOST, ...ad].join(' '),
     // Pages set style="..." on many elements (the app draws its screens with them), so inline styles stay allowed
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: data:",
     "font-src 'self'",
-    ['connect-src', "'self'", ...supabaseSources(supabase)].join(' '),
+    ['connect-src', "'self'", ...supabaseSources(supabase), ...ad].join(' '),
     "worker-src 'self'",
     "manifest-src 'self'",
-    "frame-src 'none'",
+    adHost ? 'frame-src https:' : "frame-src 'none'",
     ...always,
   ].join('; ')
 }

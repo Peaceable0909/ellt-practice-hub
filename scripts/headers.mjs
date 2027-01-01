@@ -57,20 +57,45 @@ export function checkHeadersFile(text) {
  *   scriptHashes the hashes of the inline scripts the pages contain
  *   supabase     the database address the app was built with
  *   adsLive      Google AdSense is switched on (see buildCsp for what that changes)
+ *   adHost       Adsterra's banner is switched on and its script comes from this host (src/lib/adsterra.js). The HOME PAGE then gets a policy of its
+ *                own, with that host added; every other address keeps the full policy. Ignored while adsLive is on, or when the policy is off.
  *   mode         'enforce' (default), 'report-only' or 'off' (CSP_MODE): whether the content security policy is applied, only reported, or not sent
+ *
+ * Why three rules and not one for the home page: Cloudflare runs the rules that match an address in the order of their patterns, and it cannot take a
+ * header away from a rule that runs later ("/" runs before "/*"), so a header sent by both would be sent twice and both policies would apply. So the
+ * rule for every address carries only the basic headers, and the policy is sent by rules whose addresses do not overlap: "/" (the home page),
+ * "/:section" (any one-part address, such as /play or /sw.js) and "/:section/*" (anything longer, such as /assets/x.js). Each address matches exactly one.
  */
-export function headersFile({ staticText = '', scriptHashes = [], supabase = '', adsLive = false, mode = 'enforce' } = {}) {
+export function headersFile({ staticText = '', scriptHashes = [], supabase = '', adsLive = false, adHost = '', mode = 'enforce' } = {}) {
   // Two rules for every address would each send the same headers, and a browser ignores a header it is sent twice (X-Frame-Options, for one)
   if (/^\/\*[ \t]*$/m.test(String(staticText))) throw new Error('public/_headers has its own "/*" rule: delete it, the build writes that rule (src/lib/securityHeaders.js)')
   const policy = cspMode(mode)
   const lines = headerLines(BASE_HEADERS)
-  if (policy !== 'off') lines.push(`  ${cspHeaderName(policy)}: ${buildCsp({ scriptHashes, supabase, adsLive })}`)
+  const csp = extra => `  ${cspHeaderName(policy)}: ${buildCsp({ scriptHashes, supabase, adsLive, ...extra })}`
+  const split = policy !== 'off' && !adsLive && Boolean(adHost)
+  let rules
+  if (split) {
+    rules = `/*
+${lines.join('\n')}
+
+# While Adsterra's banner is on, the home page has a policy of its own: the full one plus that one host. Every other address keeps the full policy
+# ("/:section" is any address of one part, "/:section/*" any longer one; with "/" they cover every address exactly once). docs/SECURITY.md explains why.
+/
+${csp({ adHost })}
+/:section
+${csp()}
+/:section/*
+${csp()}`
+  } else {
+    if (policy !== 'off') lines.push(csp())
+    rules = `/*
+${lines.join('\n')}`
+  }
   const text = `${String(staticText).trimEnd()}
 
 # The rule for every address below is written by the build (scripts/headers.mjs). The headers and the content security policy are
 # in src/lib/securityHeaders.js, explained in docs/SECURITY.md. Change them there, never here: this file is rewritten on every build.
-/*
-${lines.join('\n')}
+${rules}
 `
   checkHeadersFile(text)
   return text
@@ -80,12 +105,12 @@ ${lines.join('\n')}
  * Reads the built pages, works out which inline scripts they hold, and writes dist/_headers. Returns what it did, for the build's log and the tests.
  *   root, publicDir   where public/_headers is      outDir   the built site      env   the values the app was built with (VITE_SUPABASE_URL, VITE_ADSENSE_LIVE)
  */
-export function writeHeadersFile({ publicDir, outDir, supabase = '', adsLive = false, mode = 'enforce' }) {
+export function writeHeadersFile({ publicDir, outDir, supabase = '', adsLive = false, adHost = '', mode = 'enforce' }) {
   const source = publicDir ? join(publicDir, '_headers') : ''
   const staticText = source && existsSync(source) ? readFileSync(source, 'utf8') : ''
   const hashes = new Set()
   for (const file of builtPages(outDir)) for (const script of inlineScripts(readFileSync(file, 'utf8'))) hashes.add(scriptHash(script))
-  const text = headersFile({ staticText, scriptHashes: [...hashes], supabase, adsLive, mode })
+  const text = headersFile({ staticText, scriptHashes: [...hashes], supabase, adsLive, adHost, mode })
   writeFileSync(join(outDir, '_headers'), text)
-  return { hashes: [...hashes], mode: cspMode(mode), adsLive }
+  return { hashes: [...hashes], mode: cspMode(mode), adsLive, adHost: !adsLive && cspMode(mode) !== 'off' ? adHost : '' }
 }

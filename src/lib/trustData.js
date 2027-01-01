@@ -4,6 +4,7 @@
 
 import { TRUST_PAGES } from './trust.js'
 import { TOPIC_PAGES } from './topics.js'
+import { ADSTERRA_LIVE } from './adsterra.js'
 
 const link = path => {
   const page = TRUST_PAGES.find(p => p.path === path)
@@ -65,7 +66,9 @@ export const STORAGE_ITEMS = [
     kept: 'Until you clear your browser data.',
     file: 'src/App.jsx', proof: "'ellt-theme'" },
   { title: 'Your choice about ads', key: 'ellt-consent', kind: 'local',
-    what: "Whether you allowed ads from Google or said no thanks, and the day you chose. It is only written when the site asks (when ads are switched on), and Google's ad code loads only if it says yes.",
+    what: ADSTERRA_LIVE
+      ? "Whether you allowed ads from Adsterra or said no thanks, and the day you chose. It is only written when the site asks (when ads are switched on), and Adsterra's ad code loads only if it says yes."
+      : "Whether you allowed ads from Google or said no thanks, and the day you chose. It is only written when the site asks (when ads are switched on), and Google's ad code loads only if it says yes.",
     kept: 'Until you change it or clear your browser data. You are asked again if the wording of the choice changes.',
     file: 'src/lib/adsense.js', proof: "'ellt-consent'" },
   { title: 'Your daily goal', key: 'ellt-goal', kind: 'local',

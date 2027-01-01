@@ -2,6 +2,7 @@ import { Page, H2, P, A, WriteToUs, h2, p } from './Doc'
 import { REVIEW_DAYS_SHOWN, CHALLENGE_QUESTIONS, DAILY5_KINDS } from '../../lib/landing'
 import { quietCard } from '../PlanBits'
 import { ADS_LIVE } from '../../lib/adsense'
+import { ADSTERRA_LIVE } from '../../lib/adsterra'
 import { XP_EFFORT, XP_ONCE, XP_PROMISE } from '../../lib/xpGuide'
 import { ALL_ACHIEVEMENTS } from '../../lib/achievements'
 import { WEEK_GOAL_CHOICES } from '../../lib/game'
@@ -19,7 +20,9 @@ const GROUPS = [
     { q: 'Is ELLTPulse free?', a: <>It is free to start: you can make an account and begin practising without paying, and the Daily 5 needs no account at all. If any part of the site ever costs money, the price and what you get are shown before you pay, and you pay on the payment provider's own page. See the <A to="/about">about page</A> for more.</> },
     { q: 'Does ELLTPulse show ads?', a: ADS_LIVE
       ? <>Sometimes. The site can show a short ad before you start a new unit, and pages with something to read can show ads from Google. They are always marked as ads and never appear on practice, lessons, exams or the sign-in screen. Google's ads load only if you tap "Allow ads", and "Cookie settings" at the bottom of any page lets you change your mind. The <A to="/privacy#google-ads">privacy page</A> has the details.</>
-      : <>The site can show a short ad before you start a new unit, always marked as an ad and never during practice, lessons or exams. Ads from Google are connected but switched off: no code from Google loads on any page. If they are switched on, the site will ask you first. The <A to="/privacy#google-ads">privacy page</A> has the details.</> },
+      : ADSTERRA_LIVE
+        ? <>Sometimes. The site can show a short ad before you start a new unit, and the home page can show one ad from Adsterra. They are always marked as ads and never appear on practice, lessons, exams or the sign-in screen. Adsterra's ad loads only if you tap "Allow ads", and "Cookie settings" at the bottom of any page lets you change your mind. Ads from Google are connected but switched off. The <A to="/privacy#adsterra">privacy page</A> has the details.</>
+        : <>The site can show a short ad before you start a new unit, always marked as an ad and never during practice, lessons or exams. Ads from Google are connected but switched off: no code from Google loads on any page. If they are switched on, the site will ask you first. The <A to="/privacy#google-ads">privacy page</A> has the details.</> },
     { q: 'Do I need an account?', a: <>Not for the Daily 5. For lessons, practice tests, your study plan and your progress you do. You can sign up with your email address or with Google.</> },
     { q: 'What do I need to use it?', a: <>A phone, tablet or computer with an up-to-date browser, and headphones for the listening tests. For speaking practice, Chrome, Edge and Safari can turn your speech into text. In other browsers you can type your answer instead.</> },
     { q: 'Can I put it on my phone like an app?', a: <>Yes, and it is free. On an Android phone, open the account menu (your picture, top right) and tap "Install app", or use your browser's menu and choose "Install app" or "Add to Home screen". On an iPhone or iPad, open ELLTPulse in Safari, tap the Share button and choose "Add to Home Screen". It then opens full screen from its own icon, like any other app. Pages you have already opened still open when your connection drops, but your plan and your results need a connection to load.</> },
