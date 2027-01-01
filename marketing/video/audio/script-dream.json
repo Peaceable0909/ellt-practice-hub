@@ -1,0 +1,18 @@
+{
+  "note": "The words of the 'One dream' video (dream.html): a narrator and two students. Same rules as script.json: 'text' is what the voice is given (letters are spaced out so ELLT is read right, IELTS is spelled eye-elts), 'say' is what a reader sees. Each line can name its own voice. Change a line, run tts.py with --script=audio/script-dream.json --vo-dir=audio/vo-dream --only=<id>, then render again.",
+  "voice": "af_heart",
+  "lang": "en-us",
+  "speed": 0.97,
+  "lines": [
+    { "id": "two",      "say": "Two students. Two different dreams. But they had one thing standing in their way...", "text": "Two students. Two different dreams. But they had one thing standing in their way...", "speed": 0.93 },
+    { "id": "struggle", "say": "Preparing for an English language test can be overwhelming.", "text": "Preparing for an English language test can be overwhelming.", "speed": 0.95 },
+    { "id": "list",     "say": "The questions, the time pressure, the speaking, the listening, the reading and the writing...", "text": "The questions, the time pressure, the speaking, the listening, the reading and the writing...", "speed": 1.08 },
+    { "id": "wait",     "say": "Wait! Have you seen this?", "text": "Wait! Have you seen this?", "voice": "af_bella", "speed": 1.05 },
+    { "id": "what",     "say": "What is it?", "text": "What is it?", "voice": "am_michael", "speed": 1.0 },
+    { "id": "name",     "say": "ELLTPULSE!", "text": "E L L T Pulse!", "voice": "af_bella", "speed": 1.0 },
+    { "id": "solution", "say": "Whether you're preparing for IELTS, TOEFL, PTE, Duolingo English Test, Cambridge English or another English proficiency exam, ELLTPULSE gives you a place to practise, learn and build your confidence.", "text": "Whether you're preparing for eye-elts, toe-full, P T E, Duolingo English Test, Cambridge English or another English proficiency exam, E L L T Pulse gives you a place to practise, learn and build your confidence.", "speed": 1.1 },
+    { "id": "steps",    "say": "With the right practice, the right resources and a commitment to improving, every step brings you closer to your goal.", "text": "With the right practice, the right resources and a commitment to improving, every step brings you closer to your goal.", "speed": 0.97 },
+    { "id": "future",   "say": "Don't just prepare for a test. Prepare for your future.", "text": "Don't just prepare for a test. Prepare for your future.", "speed": 0.92 },
+    { "id": "journey",  "say": "ELLTPULSE. Your English journey starts here.", "text": "E L L T Pulse. Your English journey starts here.", "speed": 0.95 }
+  ]
+}
