@@ -231,6 +231,22 @@ test('the library says where the site is from the SITE_URL setting, as the rest 
   assert.ok(locs(map.text).every(u => u.startsWith('https://learn.example.org/')), 'every address in the sitemap is on that site')
 })
 
+test('a SITE_URL left on a host\'s temporary address (workers.dev) never becomes the site address: the pages and the sitemap keep the real domain', async () => {
+  // This happened live: the Cloudflare setting still held the workers.dev address from before the domain, and the canonical links, the
+  // share addresses and every line of the sitemap named it, so search engines were told the site lives there
+  const db = fakeLibraryDb({ rows: TWO() })
+  const vars = { ...CONFIGURED, SITE_URL: 'https://my-site.someone.workers.dev' }
+  const index = await ask('/library', { db, vars })
+  assert.deepEqual(canonical(index.text), [`${SITE}/library`])
+  const article = await ask('/library/article-number-1', { db, vars })
+  assert.deepEqual(canonical(article.text), [`${SITE}/library/article-number-1`])
+  assert.equal(meta(article.text, 'og:url')[0], `${SITE}/library/article-number-1`)
+  const map = await ask('/sitemap.xml', { db, vars })
+  assert.ok(locs(map.text).length > 3, 'the sitemap has the pages and the articles')
+  assert.ok(locs(map.text).every(u => u.startsWith(`${SITE}/`)), 'every address in the sitemap is on the real domain')
+  for (const page of [index, article, map]) assert.ok(!page.text.includes('workers.dev'), 'the temporary address is nowhere in the answer')
+})
+
 // ── an article ────────────────────────────────────────────────────────────────────────────────────
 
 test('an article is a complete page: its own title, address, structured data, contents list and text', async () => {
@@ -582,6 +598,21 @@ test('with no database at all, the library is a complete page that search engine
   for (const a of data.articles) assert.ok(!('body' in a), 'the index carries no text')
   const collection = ldNodes(text).find(n => n['@type'] === 'CollectionPage')
   assert.equal(collection.dateModified, BUILT_IN.map(a => a.meta.updated).sort().at(-1))
+})
+
+test('with the built-in articles and a temporary address in SITE_URL, the pages and the sitemap still name the real domain', async () => {
+  const vars = { ...NO_DATABASE, SITE_URL: 'https://my-site.someone.workers.dev' }
+  const map = await ask('/sitemap.xml', { vars })
+  const addresses = locs(map.text)
+  assert.ok(addresses.includes(`${SITE}/library`))
+  for (const a of BUILT_IN) assert.ok(addresses.includes(`${SITE}${built(a)}`), `${a.meta.slug} is in the sitemap, on the real domain`)
+  assert.ok(addresses.every(u => u.startsWith(`${SITE}/`)), 'every address in the sitemap is on the real domain')
+  const index = await ask('/library', { vars })
+  assert.deepEqual(canonical(index.text), [`${SITE}/library`])
+  const article = await ask(built(FIRST), { vars })
+  assert.deepEqual(canonical(article.text), [`${SITE}${built(FIRST)}`])
+  assert.equal(meta(article.text, 'og:url')[0], `${SITE}${built(FIRST)}`)
+  for (const page of [map, index, article]) assert.ok(!page.text.includes('workers.dev'))
 })
 
 test('a built-in article is a complete page: its own title, address, structured data, contents list, text and more to read', async () => {

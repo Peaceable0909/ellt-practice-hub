@@ -1,6 +1,8 @@
 // Colours, fonts and small safety helpers shared by every email ELLTPulse sends.
 // Pure code with no network or browser calls, so it runs on the server, in the Mentor preview and in tests.
 
+import { isTemporaryHost } from '../siteHosts.js'
+
 export const BRAND = {
   name: 'ELLTPulse',
   navy: '#06256E',      // wordmark and headings
@@ -39,13 +41,15 @@ export function cleanOrigin(v) {
 /**
  * Where the links in an email should point. In order: SITE_URL, then the address the request came in on
  * (unless it is a local or internal one; pass no request for jobs that have no visitor), then the fallback.
+ * A SITE_URL that holds a host's temporary address (workers.dev, vercel.app, ...) is ignored: a person who taps a link there lands on a
+ * different website from the one they are signed in to, so they would have to sign in again (src/lib/siteHosts.js).
  *
  * Vercel's own "production domain" variable is deliberately not used. It names any domain added to the project,
  * including one that has not been pointed at the site yet, and that gave links and logos that went nowhere.
  */
 export function siteOrigin(env = {}, requestUrl = '') {
   const explicit = cleanOrigin(env.SITE_URL)
-  if (explicit) return explicit
+  if (explicit && !isTemporaryHost(explicit.replace(/^https:\/\//, '').replace(/:\d+$/, ''))) return explicit
   try {
     const u = new URL(requestUrl)
     const o = cleanOrigin(u.origin)

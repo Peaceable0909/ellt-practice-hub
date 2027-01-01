@@ -13,6 +13,7 @@ import {
 } from '../src/lib/seo.js'
 import { canShowAtOnce, consumeTakeOver, hasStoredSession, markTakeOver, pageKind } from '../src/lib/boot.js'
 import lazyPage from '../src/lib/lazyPage.js'
+import { isTemporaryHost } from '../src/lib/siteHosts.js'
 import { fileOf, verificationToken } from '../scripts/prerender.mjs'
 
 const read = rel => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8')
@@ -29,6 +30,17 @@ test('the site address is the real domain unless SITE_URL is a plain https addre
   for (const bad of ['http://elltpulse.com', 'elltpulse.com', 'https://a.test/path', 'https://a.test?x=1', 'https://a.test#x', 'https://user:pw@a.test', '//a.test', 'javascript:alert(1)', 'https://exa mple.test', 'https://', null, 42]) {
     assert.equal(siteOrigin(bad), DEFAULT_ORIGIN, `${bad} must not become the site address`)
   }
+})
+
+test('a host\'s temporary address is never the site address, even when SITE_URL says so', () => {
+  // The Cloudflare setting SITE_URL once held the workers.dev address, and for a while the library pages and the sitemap named it as the site
+  for (const temporary of ['https://my-site.someone.workers.dev', 'https://my-site.pages.dev', 'https://my-site.vercel.app', 'https://my-site.netlify.app', 'https://MY-SITE.Workers.Dev/', 'https://my-site.someone.workers.dev:8443', 'https://workers.dev']) {
+    assert.equal(siteOrigin(temporary), DEFAULT_ORIGIN, `${temporary} is a temporary address`)
+  }
+  for (const real of ['https://workers.dev.example.org', 'https://notworkers.dev', 'https://vercel.app.example.org', 'https://practice.example.org']) {
+    assert.equal(siteOrigin(real), real, `${real} is a real domain`)
+  }
+  assert.ok(isTemporaryHost('a.b.workers.dev') && isTemporaryHost('A.VERCEL.APP') && !isTemporaryHost('elltpulse.com') && !isTemporaryHost('') && !isTemporaryHost(undefined))
 })
 
 // ── the list of public pages ──────────────────────────────────────────────────────────────────────

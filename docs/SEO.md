@@ -139,7 +139,7 @@ over, and Google's Largest Contentful Paint would then be reported at the takeov
 | `SITE_URL` | Cloudflare **build** variable (and Vercel) | The site's address, for canonical links, share cards, the sitemap and the structured data. **Not needed**: without it the real domain `https://elltpulse.com` is used. Set it only to try the site on another domain. It must be a plain `https://…` address |
 | `GOOGLE_SITE_VERIFICATION` | Cloudflare **build** variable | The token Google Search Console gives for the "HTML tag" way of proving the site is yours (see below). Written on the home page only. **Not needed** if you verify with DNS |
 
-Note: `SITE_URL` as a *runtime* variable still sets where links in emails point. As a build variable it only affects the pages above.
+Note: `SITE_URL` as a *runtime* variable still sets where links in emails point, and where the library's pages and the library's part of `sitemap.xml` point. As a build variable it only affects the pages above. A host's temporary address (`workers.dev`, `pages.dev`, `vercel.app`, `netlify.app`) is **never** used, in either place: `siteOrigin()` (and the email code) fall back to `https://elltpulse.com` (`src/lib/siteHosts.js`).
 
 ## Search Console: what to do (once)
 
@@ -338,6 +338,8 @@ AdSense's first review of `elltpulse.com` came back as **Needs attention: Low va
 **Measured.** Processing time with no database at all: library list 1.0 ms, the longest article 1.5 ms, sitemap 0.5 ms; the first request after a fresh start 4, 6 to 7 and 3 ms (free plan limit 10 ms). `npm test` builds the site and checks every page; the home page, a guide, the library, an article and the Daily 5 page were drawn in a real browser at phone and desktop widths.
 
 **Not done, and not claimed.** Nothing says these pages are indexed, ranked or will get AdSense approval. The contact address is still the owner's to set (`VITE_CONTACT_EMAIL`), Search Console still has to be set up by the owner, and the exam-provider practice material (see "Things to decide") is unchanged.
+
+**Found after release, and fixed.** The live check after the merge showed `/library`, the article pages and **every line of `sitemap.xml`** naming the site's `workers.dev` address instead of `https://elltpulse.com`. The cause: the library's pages and the sitemap the Worker builds (it does so as soon as the library has an article; before that it sent the file the build wrote) read the **runtime** variable `SITE_URL`, and that setting in Cloudflare still held the `workers.dev` address from before the domain. The pages the build writes were right, because the build does not see that variable. The fix: a host's temporary address is never accepted as the site's address (`src/lib/siteHosts.js`, used by `siteOrigin()` and by the email code); three tests reproduce the live failure and pass with the fix. The sitemap the Worker serves was wrong for about a quarter of an hour, before the site had been given to Search Console. Still worth doing: delete the `SITE_URL` runtime variable in Cloudflare (or set it to `https://elltpulse.com`); until then it is harmless, because it is ignored.
 
 ### Not done yet
 
