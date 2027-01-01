@@ -51,6 +51,20 @@ export function pageKind(pathname) {
   return TOPIC_PATHS.includes(path) ? 'topic' : 'info'
 }
 
+/**
+ * How long the ready-made page has been on screen when the app takes over, in milliseconds, or null when the visitor has not seen it
+ * (it was kept hidden for someone who looks signed in, or nothing has been drawn yet). The app's copy of the home page uses it to carry on
+ * its start-up animation from where the ready-made copy had got to, instead of playing it again (.ellt-resumed in landing.css).
+ * root: the element holding the page; perf and view: window.performance and window (passed in so a test can stand in for them).
+ */
+export function shownForMs(root, perf, view) {
+  try {
+    if (view.getComputedStyle(root).visibility === 'hidden') return null
+    const paint = perf.getEntriesByName('first-contentful-paint')[0]
+    return paint ? Math.max(0, Math.round(perf.now() - paint.startTime)) : null
+  } catch { return null }
+}
+
 // Whether the page now opening replaced a ready-made copy. A reader who had already scrolled that copy keeps their place instead of
 // being sent back to the top by the page's own "start at the top" step. Asked once: later page changes start at the top as usual.
 let tookOver = false

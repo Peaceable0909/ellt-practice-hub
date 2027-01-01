@@ -19,17 +19,17 @@ export default defineConfig({
     assetsInlineLimit: file => (file.endsWith('.mp3') ? false : undefined),
     rollupOptions: {
       output: {
-        manualChunks: {
-          'react-vendor':  ['react', 'react-dom'],
-          'charts':        ['recharts'],
-          'supabase':      ['@supabase/supabase-js'],
-          'data-tests':    [
-            './src/data/reading.js',
-            './src/data/listening.js',
-            './src/data/writing.js',
-            './src/data/speaking.js',
-            './src/data/timetable.js',
-          ],
+        // Which library goes in which file. Every page needs React and the database client, so each has a file of its own (cached between
+        // releases). The charts library is not listed: it is only used by the big screens, which load on first visit (src/App.jsx), so the
+        // build puts it inside their files and the public pages never download it. (An earlier list named it as a chunk, and React, which
+        // it shares, was put inside it: every page then carried the charts library.) The test questions are one more file for those
+        // screens alone. tests/first-screen.test.mjs holds all this to the built site.
+        manualChunks(id) {
+          const file = id.split('?')[0].replace(/\\/g, '/')
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(file)) return 'react-vendor'
+          if (/\/node_modules\/@supabase\//.test(file)) return 'supabase'
+          if (/\/src\/data\/(reading|listening|writing|speaking)\.js$/.test(file)) return 'data-tests'
+          return undefined
         },
       },
     },

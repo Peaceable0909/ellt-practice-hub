@@ -6,6 +6,7 @@ import test, { after, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
 import { handle } from '../worker/router.js'
@@ -277,3 +278,45 @@ test('SITE_URL and the Search Console token reach every page, the sitemap and ro
   assert.ok(file(OUT2, 'robots.txt').includes('Sitemap: https://staging.example.org/sitemap.xml'))
   assert.ok(!file(OUT2, 'app.html').includes('google-site-verification'))
 }, { timeout: 240000 })
+
+
+// ── what the first load of a public page downloads ─────────────────────────────────────────────────────────────────
+
+/** The scripts a page loads before it can take over (its own script tags and preload links, and everything those import in turn), by file name. */
+function firstLoad(html, dir = OUT) {
+  const start = [
+    ...[...html.matchAll(/<script[^>]*type="module"[^>]*src="\/assets\/([^"]+)"/g)].map(m => m[1]),
+    ...[...html.matchAll(/<link[^>]*rel="modulepreload"[^>]*href="\/assets\/([^"]+)"/g)].map(m => m[1]),
+  ]
+  const seen = new Set()
+  const queue = [...start]
+  while (queue.length) {
+    const name = queue.pop()
+    if (seen.has(name) || !existsSync(join(dir, 'assets', name))) continue
+    seen.add(name)
+    const code = file(dir, `assets/${name}`)
+    // ordinary imports only: import{a}from"./x.js", import"./x.js" and export{a}from"./x.js" (a lazy import("./x.js") has a bracket and is not matched)
+    for (const m of code.matchAll(/(?:import|export)\s*(?:\{[^}]*\}|\*(?:\s+as\s+\w+)?|\w+)?\s*(?:from)?\s*["']\.\/([^"']+\.js)["']/g)) queue.push(m[1])
+  }
+  return [...seen]
+}
+
+test('no public page downloads the charts library, the test questions or the big screens on its first load', () => {
+  const BIG = /^(BarChart|data-tests|Practice|MockTests|Progress|TodaySession|FullMockTest|ReadingHub|ListeningHub|WritingHub|SpeakingHub)-/
+  for (const p of PUBLIC_PATHS) {
+    const names = firstLoad(page(p))
+    assert.ok(names.length > 3, `${p}: the first load was not found (${names.length} files)`)
+    const big = names.filter(n => BIG.test(n))
+    assert.deepEqual(big, [], `${p} downloads ${big.join(', ')} on its first load`)
+    for (const n of names) assert.ok(!/CartesianGrid|ResponsiveContainer/.test(file(OUT, `assets/${n}`)), `${p}: ${n} carries the charts library`)
+  }
+})
+
+test('the home page\'s first load stays small', () => {
+  const names = firstLoad(page('/'))
+  const gz = names.reduce((sum, n) => sum + gzipSync(readFileSync(join(OUT, 'assets', n))).length, 0)
+  // It was about 440 kB (compressed) when every page carried the charts library and the test questions; it is about 220 kB now.
+  assert.ok(gz < 300 * 1024, `the home page's scripts are ${Math.round(gz / 1024)} kB compressed: something big is loading on every page again (${names.join(', ')})`)
+  assert.ok(names.some(n => n.startsWith('react-vendor-')), 'React has a file of its own')
+  assert.ok(file(OUT, `assets/${names.find(n => n.startsWith('react-vendor-'))}`).length > 100000, 'the React file is empty: React was put in another file')
+})

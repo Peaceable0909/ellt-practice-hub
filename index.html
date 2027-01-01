@@ -41,8 +41,9 @@
   <body>
     <script>
       /* Runs before anything is drawn. It sets the colour theme (so a dark page never flashes white), and marks the page when this
-         browser looks signed in, so that the ready-made public page is not shown to someone the app will send elsewhere.
-         See src/lib/boot.js and src/index.css. */
+         browser looks signed in or the address is a sign-in link, so that the ready-made public page is not shown to someone the app
+         will send elsewhere. Everyone else sees the ready-made page at once. The two lists of link keys are the ones in
+         src/lib/landing.js (a test keeps them equal). See src/lib/boot.js and src/index.css. */
       (function () {
         var root = document.documentElement
         root.className += ' js'
@@ -53,6 +54,16 @@
             if (/^sb-.+-auth-token/.test(store.key(i))) { root.className += ' ellt-session'; break }
           }
         } catch (e) { document.body.className = 'dark' }
+        try {
+          var has = function (text, keys) {
+            var found = new URLSearchParams(String(text || '').replace(/^[#?]/, ''))
+            return keys.some(function (k) { return found.has(k) })
+          }
+          var at = window.location
+          if (has(at.hash, ['access_token', 'refresh_token', 'token_hash', 'type', 'error', 'error_code', 'error_description'])
+            || has(at.search, ['code', 'token_hash', 'type', 'error', 'error_code', 'error_description'])
+            || (at.pathname.replace(/\/+$/, '') === '' && at.hash.replace(/^#/, '') === 'admin')) root.className += ' ellt-callback'
+        } catch (e) { /* a browser without URLSearchParams: the page is simply not held back */ }
       })()
     </script>
     <div id="root"></div>

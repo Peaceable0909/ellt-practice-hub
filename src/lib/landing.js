@@ -2,8 +2,8 @@
 
 // Links that sign-in emails and Google bring people back with. Supabase puts them in the address as
 // #access_token=...&type=recovery, #error=access_denied... or ?code=... and the app has to handle them, not the home page.
-const HASH_KEYS = ['access_token', 'refresh_token', 'token_hash', 'type', 'error', 'error_code', 'error_description']
-const QUERY_KEYS = ['code', 'token_hash', 'type', 'error', 'error_code', 'error_description']
+export const HASH_KEYS = ['access_token', 'refresh_token', 'token_hash', 'type', 'error', 'error_code', 'error_description']
+export const QUERY_KEYS = ['code', 'token_hash', 'type', 'error', 'error_code', 'error_description']
 
 function keysOf(text) {
   try { return new Set(new URLSearchParams(String(text || '').replace(/^[#?]/, '')).keys()) } catch { return new Set() }

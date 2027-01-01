@@ -38,6 +38,18 @@ body[data-lp] { padding-bottom: 0 !important; }
   .lp [data-rv="pop"][data-in] { animation-name: lp-pop; }
   .lp [data-intro] { animation: lp-rise .95s var(--lp-ease) backwards; animation-delay: calc(var(--d, 0) * 110ms + 120ms); }
 }
+/* The ready-made copy of the page (before the app takes over) shows everything at once: nothing waits for a script to reveal it. */
+#root[data-prerendered] .lp [data-rv]:not([data-in]) { opacity: 1 !important; }
+#root[data-prerendered] .lp [data-rv="words"]:not([data-in]) .lp-w > span { transform: none !important; }
+/* When the app takes over a page that was already on screen (src/main.jsx adds .ellt-resumed first), its copy must not play the start-up
+   animations again. The headline block carries on from where the ready-made copy had got to (--ellt-resumed is how long that copy has been
+   on screen; a delay that is negative makes an animation start part-way through), and the reveals start already finished, so the page keeps
+   its look, with no flash and no movement. */
+.ellt-resumed .lp [data-intro] { animation-delay: calc(var(--d, 0) * 110ms + 120ms - var(--ellt-resumed, 6s)) !important; }
+.ellt-resumed .lp [data-rv],
+.ellt-resumed .lp [data-rv="words"][data-in] .lp-w > span { animation-delay: -6s !important; }
+.ellt-resumed .lp [data-rv]:not([data-in]) { opacity: 1 !important; }
+.ellt-resumed .lp [data-rv="words"]:not([data-in]) .lp-w > span { transform: none !important; }
 @keyframes lp-rise { from { opacity: 0; transform: translateY(30px); } }
 @keyframes lp-pop { from { opacity: 0; transform: translateY(18px) scale(.82) rotate(calc(var(--r, 0deg) * -2)); } }
 
