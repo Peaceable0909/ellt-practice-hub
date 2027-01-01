@@ -81,6 +81,21 @@ After changing it, run a new build (**Deployments** → **Retry build**, or push
 
 While `VITE_ADSENSE_LIVE` is `true`, the build sends **only** `object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'` and leaves out the rules about scripts, pictures and connections. The reason is Google's own guidance: it supports only a policy whose scripts carry a fresh random `nonce` on every page and says it does not support allow-lists (<https://support.google.com/adsense/answer/16283098>). A host that serves ready-made files cannot add a fresh nonce to every page, and Google warns that any other policy "may result in a disruption of ad serving". Ads matter more than this one rule, so they win; the four rules that remain cannot disturb ads. With `VITE_ADSENSE_LIVE` off (today), the full policy is in force. `tests/seo-build.test.mjs` builds the site both ways.
 
+## The Adsterra banner (home page only)
+
+While the build variable `VITE_ADSTERRA_BANNER` holds a good banner address and Google ads are off ([ADSTERRA.md](ADSTERRA.md)), the banner's script host is added to the policy of **the home page and nothing else**. The build then writes four rules instead of one:
+
+| Address | What it sends |
+| --- | --- |
+| `/*` (every address) | the basic headers only (nosniff, referrer, framing, HSTS, permissions, opener policy) |
+| `/` (the home page) | the full policy, plus `https://<ad host>` in `script-src` and `connect-src`, and `frame-src https:` (the banner comes in a frame) |
+| `/:section` (one part: `/play`, `/app`, `/sw.js`) | the full policy |
+| `/:section/*` (anything longer: `/assets/x.js`, `/library/an-article`) | the full policy |
+
+Why four rules and not a policy in `/*` that the home page then overrides: Cloudflare runs the rules that match an address in the order of their patterns (`/` before `/*`), it cannot take a header away from a rule that runs later, and it joins a header that two rules both send. Two policies sent together are both enforced, so the extra host would still be blocked by the stricter one. The three policy rules never overlap, so every address gets exactly one policy. `tests/adsterra.test.mjs` proves that with a copy of Cloudflare's matching on a list of real addresses. With no banner address, with Google ads on, or with `CSP_MODE=off`, the file is the same single `/*` rule as before.
+
+What stays: no inline script the build did not write, no plug-ins, forms only to this site, no framing by other sites, pictures over https. What the home page gives up: scripts and connections may also go to that one host, and frames from any https address (Adsterra does not publish the addresses its banner frames come from). Leaving the home page after the ad ran reloads the page, so the code and the looser policy never follow a visitor into the rest of the site.
+
 ## Things that are not a fault
 
 - **Cloudflare's Bot Fight Mode** (if it is ever switched on with "JavaScript Detections") adds a small inline script of its own to pages. The policy refuses it, the console shows one "Refused to execute inline script" line, and the site is unaffected: the check only loses one signal. If Cloudflare ever needs that script to run, set `CSP_MODE` to `report-only`.

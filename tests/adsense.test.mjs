@@ -189,8 +189,10 @@ test('the code that shows the choice is only reachable when ads are live, and lo
   assert.match(footer, /const AdChoice = lazy\(\(\) => import\('\.\/AdChoice'\)\)/, 'AdChoice is loaded on demand, not shipped to everyone')
   const uses = [...footer.matchAll(/<AdChoice\b/g)].length
   assert.equal(uses, 1)
-  assert.match(footer, /\{ADS_LIVE && <Suspense fallback=\{null\}><AdChoice \/><\/Suspense>\}/)
-  assert.match(footer, /\{ADS_LIVE && col\.heading === 'Legal' && \(/, 'the "Cookie settings" button exists only when ads are live')
+  // "any ads live" is Google's switch or Adsterra's banner switch (src/lib/adsterra.js, tests/adsterra.test.mjs): the box and the button exist for either company and for no other reason
+  assert.match(footer, /\{ANY_ADS_LIVE && <Suspense fallback=\{null\}><AdChoice \/><\/Suspense>\}/)
+  assert.match(footer, /\{ANY_ADS_LIVE && col\.heading === 'Legal' && \(/, 'the "Cookie settings" button exists only when ads are live')
+  assert.match(read('src/lib/adsterra.js'), /export const ANY_ADS_LIVE = ADS_LIVE \|\| ADSTERRA_LIVE\b/, 'ANY_ADS_LIVE is exactly Google\'s switch or Adsterra\'s, nothing else')
   // nobody else imports it
   for (const file of ['src/App.jsx', 'src/main.jsx', 'src/components/game/PublicShell.jsx', 'src/components/trust/Doc.jsx']) assert.ok(!/AdChoice/.test(read(file)), `${file} must not use AdChoice directly`)
   const choice = read(PAGES.choice)

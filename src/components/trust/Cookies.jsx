@@ -1,12 +1,14 @@
 import { Page, H2, P, UL, A, Short, WriteToUs } from './Doc'
 import { STORAGE_ITEMS } from '../../lib/trustData'
 import { ADS_LIVE } from '../../lib/adsense'
+import { ADSTERRA_LIVE } from '../../lib/adsterra'
 import { quietCard } from '../PlanBits'
 
 // What the site keeps on a person's device. The list comes from STORAGE_ITEMS in src/lib/trustData.js, and
 // tests/trust.test.mjs fails if the code starts using a storage key that is not in it. The site sets no cookies of its own.
-// Google's ad code is the one thing that could add cookies, and only if the owner switches ads on (ADS_LIVE, src/lib/adsense.js)
-// and the visitor allows them: the wording below follows ADS_LIVE, and tests/adsense.test.mjs holds it to the code.
+// An ad company's code is the one thing that could add cookies, and only if the owner switches ads on (Google: ADS_LIVE in src/lib/adsense.js,
+// Adsterra: ADSTERRA_LIVE in src/lib/adsterra.js) and the visitor allows them: the wording below follows those two switches, and
+// tests/adsense.test.mjs and tests/adsterra.test.mjs hold it to the code.
 
 const UPDATED = '1 January 2027'
 
@@ -20,10 +22,14 @@ export default function Cookies(props) {
         'ELLTPulse does not set cookies of its own.',
         'It keeps a few small items in your browser\'s storage so the site can remember you and your choices. They are all listed below.',
         'It also keeps copies of its own pages and files in your browser, so the app opens quickly and still opens without a connection. They hold nothing from your account.',
-        'There are no analytics scripts from other companies and no tracking cookies. The site counts visits itself, as plain numbers, with no cookie and nothing kept on your device.',
+        ADSTERRA_LIVE
+          ? 'There are no analytics scripts from other companies. The site counts visits itself, as plain numbers, with no cookie and nothing kept on your device.'
+          : 'There are no analytics scripts from other companies and no tracking cookies. The site counts visits itself, as plain numbers, with no cookie and nothing kept on your device.',
         ADS_LIVE
           ? 'Pages with something to read can show ads from Google, but Google\'s ad code loads only if you tap "Allow ads". If you do, Google may set advertising cookies. "Cookie settings" at the bottom of any page changes your choice.'
-          : 'Ads from Google are connected but switched off, so no advertising cookies are set. If they are switched on, you will be asked first.',
+          : ADSTERRA_LIVE
+            ? 'The home page can show one ad from Adsterra, but Adsterra\'s ad code loads only if you tap "Allow ads". If you do, Adsterra may set advertising cookies. "Cookie settings" at the bottom of any page changes your choice.'
+            : 'Ads from Google are connected but switched off, so no advertising cookies are set. If they are switched on, you will be asked first.',
         'You can clear all of it at any time.',
       ]} />
 
@@ -63,6 +69,13 @@ export default function Cookies(props) {
         <H2>Your choice about ads</H2>
         <P>The first time you open a page that can show ads, a small box asks whether you allow them, with two equal buttons: "Allow ads" and "No thanks". Nothing from Google loads until you tap "Allow ads". Your answer is kept on your device (the item called <span style={code}>ellt-consent</span> above), and the box does not ask again. You can change your mind at any time: "Cookie settings" at the bottom of every page opens it again. If you change from yes to no, the page reloads so that Google's code is gone, and you can clear the cookies Google already set in your browser's settings.</P>
         <P>Ads are never shown on practice, lessons, exams, the Daily 5, the sign-in screen, or the pages about privacy, cookies and the terms, so the box only appears on pages that can show them.</P>
+      </>) : ADSTERRA_LIVE ? (<>
+        <H2>Cookies from Adsterra, if you allow ads</H2>
+        <P>The home page can show one ad from Adsterra. When you tap "Allow ads", the page loads Adsterra's ad code, and Adsterra and the companies that work with it can set cookies and similar identifiers in your browser to show the ad and to measure it. These are Adsterra's cookies, set under Adsterra's rules, and we do not control them or see them. If you tap "No thanks", or have not chosen, none of Adsterra's ad code is loaded and none of these cookies is set by this site. Adsterra's own rules are in its <A href="https://adsterra.com/privacy-policy-managed/">privacy policy</A>. The <A to="/privacy#adsterra">privacy page</A> says what Adsterra receives.</P>
+
+        <H2>Your choice about ads</H2>
+        <P>On the home page a small box asks whether you allow the ad, with two equal buttons: "Allow ads" and "No thanks". Nothing from Adsterra loads until you tap "Allow ads". Your answer is kept on your device (the item called <span style={code}>ellt-consent</span> above), and the box does not ask again. You can change your mind at any time: "Cookie settings" at the bottom of every page opens the choice again. If Adsterra's code has loaded and you change from yes to no, or move on from the home page, the page reloads so that the code is gone, and you can clear the cookies Adsterra already set in your browser's settings. If your browser sends "Global Privacy Control", we treat that as "No thanks" and do not ask.</P>
+        <P>The ad is never shown on practice, lessons, exams, the Daily 5, the Learning Library, the sign-in screen, or the pages about privacy, cookies and the terms. It is never shown to someone who is signed in, and never in the ELLTPulse Android app.</P>
       </>) : (<>
         <H2>Why there is no cookie banner</H2>
         <P>Many countries require a website to ask first before it uses cookies for things like advertising or tracking. ELLTPulse sets none: it keeps only what the site needs to work, or to remember something you chose, so there is nothing to ask about. The site is connected to Google AdSense, Google's advertising service, but that is switched off: no Google ad code is loaded or run, and no Google cookie is set. If ads are switched on, a box will ask you first, before anything from Google loads, and this page will be updated before then.</P>

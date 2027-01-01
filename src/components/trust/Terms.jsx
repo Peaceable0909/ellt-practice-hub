@@ -1,4 +1,5 @@
 import { Page, H2, P, UL, A, Short, WriteToUs } from './Doc'
+import { ADSTERRA_LIVE } from '../../lib/adsterra'
 
 // The terms of use, in plain language. They describe how the app really works (read them next to the privacy page and
 // docs/TRUST.md). They have not been reviewed by a lawyer: have someone check them for your country before you rely on
@@ -82,7 +83,7 @@ export default function Terms(props) {
       <P>If you have a mentor, they can see what the privacy page lists, and they can send you notes and emails through the site. A mentor's advice is guidance for your study, not an official assessment.</P>
 
       <H2>Ads, sponsors and payments</H2>
-      <P>The site may show a sponsor link, a short ad before a new unit, or (on pages with something to read) ads from Google that load only if you allow them. They are always marked as ads. If you tap one you leave ELLTPulse, and the advertiser's own terms and privacy rules apply there. We do not control what advertisers say or sell, and showing an ad is not a recommendation. The <A to="/privacy#google-ads">privacy page</A> and the <A to="/cookies">cookies and storage</A> page say what ads involve. Later units could cost a one-time payment. If you choose to pay, you pay on the payment provider's own page, and the price and what you get are shown before you pay. For a question about a payment, <WriteToUs />.</P>
+      <P>{`The site may show a sponsor link, a short ad before a new unit, or (on pages with something to read) ads from Google that load only if you allow them${ADSTERRA_LIVE ? ', or one ad from Adsterra on the home page, which also loads only if you allow it' : ''}. They are always marked as ads. If you tap one you leave ELLTPulse, and the advertiser's own terms and privacy rules apply there. We do not control what advertisers say or sell, and showing an ad is not a recommendation. The `}<A to="/privacy#google-ads">privacy page</A> and the <A to="/cookies">cookies and storage</A> page say what ads involve. Later units could cost a one-time payment. If you choose to pay, you pay on the payment provider's own page, and the price and what you get are shown before you pay. For a question about a payment, <WriteToUs />.</P>
 
       <H2>The site can change</H2>
       <P>We may add, change, pause or remove features, lessons or the whole site. We cannot promise that it will always be available or free of errors, so please keep your own copy of anything you cannot afford to lose. If we change these terms we will update the date at the top. If you keep using ELLTPulse after that, the new terms apply.</P>

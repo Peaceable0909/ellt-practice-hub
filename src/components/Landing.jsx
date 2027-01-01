@@ -10,6 +10,7 @@ import { ListeningDemo, ReadingDemo, SpeakingDemo, WritingDemo } from './landing
 import { prefersReducedMotion, useInView, useMedia, useReveal, useScrollVars, useSmoothScroll } from './landing/hooks'
 import { levelFor } from '../lib/game'
 import { consumeTakeOver } from '../lib/boot'
+import { ADSTERRA_LIVE } from '../lib/adsterra'
 import { homeArticles } from '../lib/libraryLinks'
 import { categoryLabel } from '../lib/libraryCore'
 import {
@@ -23,6 +24,10 @@ import './landing/landing.css'
 
 // The tiles behind the headline need GSAP, so they come in a second download once the page is up. If that fails, the page simply goes without.
 const Cubes = lazy(() => import('./landing/Cubes').catch(() => ({ default: () => null })))
+
+// The one ad on this page, from Adsterra. It exists only while the owner has switched it on (src/lib/adsterra.js, docs/ADSTERRA.md), and until then
+// nothing about it is downloaded. The ready-made copy of the page never holds it: it draws itself once the page is on screen.
+const AdBanner = lazy(() => import('./AdBanner'))
 
 const SKILLS = [
   { id: 'listening', Icon: Headphones, name: 'Listening', Demo: ListeningDemo, title: 'Hear it. Answer it. See why.',
@@ -424,6 +429,8 @@ export default function Landing({ dark, setDark }) {
             </div>
           </div>
         </section>
+
+        {ADSTERRA_LIVE && <Suspense fallback={null}><AdBanner /></Suspense>}
 
         <section id="library" tabIndex={-1} className="lp-section" aria-labelledby="lp-library-h">
           <div className="lp-wrap">

@@ -25,6 +25,7 @@ import { PAGES, buildHead, buildRobots, buildSitemap, headHtml, siteOrigin } fro
 import { TOPIC_PAGES } from '../src/lib/topics.js'
 import { LIBRARY_PATH } from '../src/lib/libraryCore.js'
 import { adsLive } from '../src/lib/adsense.js'
+import { adsterraFrom } from '../src/lib/adsterra.js'
 import { writeHeadersFile } from './headers.mjs'
 
 const START = '<!--seo:start-->'
@@ -193,10 +194,14 @@ export default function prerender({ origin: rawOrigin, verification: rawVerifica
       }
 
       // Last, because the content security policy names the inline scripts of the pages above by their hash
+      // The Adsterra banner (docs/ADSTERRA.md) is on only for a good banner address while Google ads are off. An address that is not right is said out loud, then left out.
+      const adsterra = adsterraFrom(config.env, { adsenseLive: adsLive(config.env) })
+      if (adsterra.asked && !adsterra.banner) config.logger.warn('VITE_ADSTERRA_BANNER is not a banner address like //host/<32 letters and digits>/invoke.js (or VITE_ADSTERRA_SIZE is not a size Adsterra offers), so the Adsterra banner stays off')
+      else if (adsterra.banner && !adsterra.live) config.logger.warn('Google ads are switched on (VITE_ADSENSE_LIVE), so the Adsterra banner stays off: one ad company per page')
       const headers = writeHeadersFile({
-        publicDir: config.publicDir, outDir, supabase: config.env?.VITE_SUPABASE_URL, adsLive: adsLive(config.env), mode: rawCspMode,
+        publicDir: config.publicDir, outDir, supabase: config.env?.VITE_SUPABASE_URL, adsLive: adsLive(config.env), adHost: adsterra.live ? adsterra.banner.host : '', mode: rawCspMode,
       })
-      config.logger.info(`security headers written; content security policy: ${headers.adsLive ? 'ads are on, so only the rules that cannot disturb ads' : headers.mode}, ${headers.hashes.length} inline script(s) allowed by hash`)
+      config.logger.info(`security headers written; content security policy: ${headers.adsLive ? 'ads are on, so only the rules that cannot disturb ads' : headers.mode}, ${headers.hashes.length} inline script(s) allowed by hash${headers.adHost ? `; the home page alone also allows ${headers.adHost} for the Adsterra banner` : ''}`)
     },
   }
 }

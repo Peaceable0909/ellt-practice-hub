@@ -21,6 +21,13 @@ export const CONSENT_KEY = 'ellt-consent'
 export const CONSENT_VERSION = 1
 /** Fired on window by the "Cookie settings" button in the footer; AdChoice listens for it. */
 export const CONSENT_EVENT = 'ellt:cookie-settings'
+/**
+ * Fired on window after a choice is saved, with { network, choice } in its detail, so the two places that can ask (the box opened from
+ * the footer and the home page's own question, src/components/AdBanner.jsx) always agree, even in a browser that cannot keep the answer.
+ */
+export const CONSENT_CHANGED_EVENT = 'ellt:consent-changed'
+/** The ad companies a choice can be about. A yes to one is never a yes to another: the record says which one it was for. */
+export const AD_NETWORKS = Object.freeze(['adsense', 'adsterra'])
 
 /** Pages that may carry ads, by address (a prefix covers the pages under it). Everything else never loads Google's ad code. */
 export const AD_PAGE_PREFIXES = ['/library']
@@ -36,19 +43,28 @@ export function deviceStorage() {
   try { return window.localStorage } catch { return { getItem: () => null, setItem: () => {} } }
 }
 
-/** The visitor's choice: 'yes', 'no', or null when they have not chosen (or chose under an older wording). */
-export function readChoice(storage) {
+/**
+ * The visitor's choice about one ad company: 'yes', 'no', or null when they have not chosen (or chose under an older wording, or
+ * chose about another company: a record that does not name a company is the one about Google, which is all there was before).
+ */
+export function readChoice(storage, network = 'adsense') {
+  if (!AD_NETWORKS.includes(network)) return null
   try {
     const saved = JSON.parse(storage.getItem(CONSENT_KEY))
-    if (saved && saved.v === CONSENT_VERSION && (saved.ads === 'yes' || saved.ads === 'no')) return saved.ads
+    if (saved && saved.v === CONSENT_VERSION && (saved.ads === 'yes' || saved.ads === 'no') && (saved.n ?? 'adsense') === network) return saved.ads
   } catch { /* nothing saved, or unreadable: the same as not chosen */ }
   return null
 }
 
-/** Remember the choice (and the day it was made). Returns 'yes' or 'no'. If storage is blocked it is simply not remembered. */
-export function saveChoice(storage, ads, now = new Date()) {
+/**
+ * Remember the choice (and the day it was made) about one company. Returns 'yes' or 'no'. If storage is blocked it is simply not remembered.
+ * The record for Google is exactly what it always was; the record for another company also names it.
+ */
+export function saveChoice(storage, ads, now = new Date(), network = 'adsense') {
   const value = ads === 'yes' ? 'yes' : 'no'
-  try { storage.setItem(CONSENT_KEY, JSON.stringify({ ads: value, at: now.toISOString().slice(0, 10), v: CONSENT_VERSION })) } catch { /* not remembered */ }
+  const record = { ads: value, at: now.toISOString().slice(0, 10), v: CONSENT_VERSION }
+  if (network !== 'adsense') record.n = AD_NETWORKS.includes(network) ? network : 'unknown'
+  try { storage.setItem(CONSENT_KEY, JSON.stringify(record)) } catch { /* not remembered */ }
   return value
 }
 
