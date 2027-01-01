@@ -42,6 +42,7 @@ import {
   listUsers, mailable, statsByUser,
 } from '../src/lib/adminInsights.js'
 import { adminEmails, adminLevel, adminListSource } from '../src/lib/adminList.js'
+import { CROSS_SITE_MESSAGE, TOO_BIG_MESSAGE, crossSite, readJson, siteHosts } from '../src/lib/requestGuard.js'
 import {
   DAILY_EMAIL_CAP, MAX_AUDIENCE, MAX_SEND, RESULT_COLS, accountRows, allUsers, digestMessage, loadDigest, loadWindow, logAction, mentorList, oneUser,
   probeTable, putUser, readLog, replyAddress, rest, restAll, sendAnnouncement, serverEnv, staffSet, svc,
@@ -67,6 +68,7 @@ import { adminChat, adminChatBan, adminChatDismiss, chatOn, chatTables } from '.
 export const config = { runtime: 'edge' }
 
 const EXPORT_MAX = 5000
+const MAX_BODY = 64 * 1024   // the biggest request is an email: a subject, a message of 3,000 characters and a list of at most 25 people
 const BAN_FOREVER = '876000h'    // about a hundred years: how the sign-in service blocks someone
 
 const sent = new Map()           // adminId -> { day, count }. A brake, not a ledger.
@@ -620,14 +622,16 @@ const OWNER_ONLY = new Set(['email_send', 'schedule_create', 'schedule_cancel', 
 
 export default async function handler(req) {
   if (req.method !== 'POST') return fail(405, 'method_not_allowed', 'Method not allowed.')
+  if (crossSite(req, siteHosts(process.env))) return fail(403, 'cross_site', CROSS_SITE_MESSAGE)
   const e = env()
   if (!e.url || !e.anon) return fail(500, 'not_configured', 'The server is missing its Supabase settings.')
 
   const who = await caller(req, e)
   if (!who) return fail(401, 'unauthorized', 'Please sign in.')
 
-  let body
-  try { body = await req.json() } catch { return fail(400, 'bad_json', 'Invalid request.') }
+  const read = await readJson(req, MAX_BODY)
+  if (!read.ok) return read.reason === 'too_big' ? fail(413, 'too_big', TOO_BIG_MESSAGE) : fail(400, 'bad_json', 'Invalid request.')
+  const body = read.body
   const action = body?.action
 
   const level = adminLevel(who, process.env, mentorList())

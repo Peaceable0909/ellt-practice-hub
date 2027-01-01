@@ -28,6 +28,7 @@ import {
 } from '../src/lib/leagueServer.js'
 import { checkFriendInput, friendAction, friendsBadge, friendsFor, loadFriends } from '../src/lib/friendsServer.js'
 import { chatOn, setChat } from '../src/lib/chatServer.js'
+import { CROSS_SITE_MESSAGE, crossSite, readJson, siteHosts } from '../src/lib/requestGuard.js'
 
 export const config = { runtime: 'edge' }
 
@@ -68,15 +69,13 @@ async function friendsPart(e, out, body, userId, compact = false) {
 
 export default async function handler(req) {
   if (req.method !== 'POST') return new Response(JSON.stringify({ ok: false, error: 'method_not_allowed', message: 'Method not allowed.' }), { status: 405, headers: { 'Content-Type': 'application/json', Allow: 'POST' } })
+  if (crossSite(req, siteHosts(process.env))) return fail(403, 'cross_site', CROSS_SITE_MESSAGE)
   const e = leagueEnv()
   if (!e.url || !e.anon) return fail(500, 'not_configured', 'The server is missing its Supabase settings.')
 
-  let body
-  try {
-    const text = await req.text()
-    if (text.length > MAX_BODY) return fail(400, 'bad_request', 'Invalid request.')
-    body = JSON.parse(text)
-  } catch { return fail(400, 'bad_json', 'Invalid request.') }
+  const read = await readJson(req, MAX_BODY)   // never more than MAX_BODY bytes are read, whatever is sent
+  if (!read.ok) return fail(400, read.reason === 'too_big' ? 'bad_request' : 'bad_json', 'Invalid request.')
+  const body = read.body
   if (!body || typeof body !== 'object' || Array.isArray(body)) return fail(400, 'bad_request', 'Invalid request.')
 
   const user = await signedIn(req, e)

@@ -60,6 +60,12 @@ test('a link may only go to this site, to a place on the page, or to another sit
     assert.equal(safeHref(bad), '', String(bad))
 })
 
+test('a link cannot use a backslash to leave the site: browsers read "/\\evil.example" as "//evil.example"', () => {
+  for (const bad of ['/\\evil.example', '/\\\\evil.example', '/ok\\evil.example', '/a/b\\c', '/\t/evil.example', '/\n/evil.example', '/ ok']) assert.equal(safeHref(bad), '', JSON.stringify(bad))
+  assert.equal(inlineHtml('[x](/\\evil.example)'), 'x', 'shown as plain words, with no link')
+  for (const ok of ['/library/a-guide?x=1#top', '/today', '/']) assert.equal(safeHref(ok), ok, 'ordinary pages of the site still work')
+})
+
 test('bold, italic and links turn into safe HTML, and everything else is plain text', () => {
   assert.equal(inlineHtml('a **b** and *c* and [d](/e)'), 'a <strong>b</strong> and <em>c</em> and <a href="/e">d</a>')
   assert.equal(inlineHtml('[out](https://example.org/x)'), '<a href="https://example.org/x" rel="noopener noreferrer">out</a>', 'outside links carry rel')

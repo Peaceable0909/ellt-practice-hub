@@ -10,6 +10,7 @@
 // It always answers quietly (204), so a visitor never sees a problem. The `x-visits` header says why nothing was counted, for the owner's
 // own testing. It is switched off by setting VISITS to "off" (or by leaving SUPABASE_SERVICE_ROLE_KEY out), and it costs one Worker call per page.
 import { readVisit } from '../src/lib/visitRules.js'
+import { crossSite, readJson, siteHosts } from '../src/lib/requestGuard.js'
 
 export const config = { runtime: 'edge' }
 
@@ -28,17 +29,15 @@ function ownNames(req) {
 export default async function handler(req) {
   if (req.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST', 'Cache-Control': 'no-store' } })
   if (String(process.env.VISITS || '').trim().toLowerCase() === 'off') return quiet('off')
+  if (crossSite(req, siteHosts(process.env))) return quiet('cross-site')   // only the site's own pages may count a visit
 
   const url = process.env.VITE_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return quiet('not-set-up')
 
-  let body = null
-  try {
-    const text = await req.text()
-    if (text.length > MAX_BODY) return quiet('bad')
-    body = JSON.parse(text)
-  } catch { return quiet('bad') }
+  const sent = await readJson(req, MAX_BODY)   // never more than MAX_BODY bytes are read, whatever is sent
+  if (!sent.ok) return quiet('bad')
+  const body = sent.body
 
   const read = readVisit({
     body,

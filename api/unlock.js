@@ -34,8 +34,11 @@ import { readUnlock, formatPrice } from '../src/lib/learn/access.js'
 import { adConfig } from '../src/lib/learn/ads.js'
 import { isMentorUser } from '../src/lib/mentorList.js'
 import { siteOrigin } from '../src/lib/email/brand.js'
+import { CROSS_SITE_MESSAGE, TOO_BIG_MESSAGE, crossSite, readJson, siteHosts } from '../src/lib/requestGuard.js'
 
 export const config = { runtime: 'edge' }
+
+const MAX_BODY = 8 * 1024             // { action, ref, transactionId }: a few short words
 
 const MAX_CHECKOUTS_PER_HOUR = 10      // per student, per server instance: a brake, not a ledger
 const MAX_CONFIRMS_PER_HOUR = 40
@@ -158,14 +161,16 @@ async function confirm(cfg, e, who, body) {
 
 export default async function handler(req) {
   if (req.method !== 'POST') return fail(405, 'method_not_allowed', 'Method not allowed.')
+  if (crossSite(req, siteHosts(process.env))) return fail(403, 'cross_site', CROSS_SITE_MESSAGE)
   const e = env()
   if (!e.url || !e.anon) return fail(500, 'not_configured', 'The server is missing its Supabase settings.')
 
   const who = await caller(req, e)
   if (!who) return fail(401, 'unauthorized', 'Please sign in.')
 
-  let body
-  try { body = await req.json() } catch { return fail(400, 'bad_json', 'Invalid request.') }
+  const read = await readJson(req, MAX_BODY)
+  if (!read.ok) return read.reason === 'too_big' ? fail(413, 'too_big', TOO_BIG_MESSAGE) : fail(400, 'bad_json', 'Invalid request.')
+  const body = read.body
   const cfg = paymentConfig(process.env)
 
   try {

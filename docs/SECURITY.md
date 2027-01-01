@@ -1,4 +1,6 @@
-# Security headers and the content security policy
+# Security: headers, the content security policy and API requests
+
+Two parts. **Headers and the content security policy** (what a browser agrees to do with the site's pages) come first. **API requests** (what the server does before it looks at a request's words: size limits, other websites, error text, the brake on AI feedback) start at [API requests](#api-requests).
 
 Every page and file of the site is sent with a set of safety headers, and every page is protected by a **content security policy** (CSP): a list, written for the browser, of where a page may load scripts, pictures, fonts and data from. If someone ever managed to put a script into a page, the browser would refuse to run it, because the script is not on the list.
 
@@ -93,9 +95,72 @@ In a real browser (Chromium, phone size, the built site served with its real `di
 
 Not done: the live site has not been run through an outside scanner such as <https://securityheaders.com/> or <https://observatory.mozilla.org/>, and the result of those is not claimed here. Run them after deployment and look at the headers, not only at the grade.
 
+## API requests
+
+Every handler in `api/` is called with a `Request` and answers with a `Response` (they run unchanged on Cloudflare and on Vercel). Before a handler looks at what a caller wrote, it makes two checks. Both come from one small file, `src/lib/requestGuard.js`, so they are the same everywhere, and `tests/apiHardening.test.mjs` goes through the real handlers one by one.
+
+### A body is read only up to a limit
+
+`readJson` and `readText` read a body **up to a limit in bytes** and stop there. A request that says in its `Content-Length` that it is too big is refused without reading a byte. One that does not say (or lies) is cut off as soon as it crosses the limit, and the sender is told to stop. Nothing beyond the limit is kept in memory. Before, each handler read the whole body first and looked at its size afterwards, so a body that never ended could fill a Worker's memory.
+
+| Handler | Reads at most | If it is too big |
+| --- | --- | --- |
+| `account` (delete my account) | 2 KiB | 413 `too_big` |
+| `admin`, `mentor` | 64 KiB | 413 `too_big` |
+| `unlock` (payment) | 8 KiB | 413 `too_big` |
+| `library` (a mentor changing an article) | 256 KiB | 413 `too_big` |
+| `email` (the welcome call) | 2 KiB | 413 `too_big` |
+| `email` (the unsubscribe page's own form) | 2,000 bytes | 413, the same friendly page as before |
+| `chat`, `league` | 4 KiB | 400 `bad_request` (as before) |
+| `visit` (the visit counter) | 2 KiB | 204 with `x-visits: bad` (as before) |
+| `feedback` (AI feedback) | about 15 MB: three pictures of 5,000,000 letters, a 12,000-character prompt and some room (worked out from the handler's own limits) | 413 `too_big` |
+| `unlock-webhook` (the payment provider's server) | 1 MiB, read exactly as sent, because the provider's signature is over those bytes | 413 `too_big` |
+
+Where a sign-in is needed it comes first, so someone who is not signed in gets "please sign in" and none of their body is read (`chat`, `league` and `visit` look at their small body first and cut it at 4 KiB, 4 KiB and 2 KiB). The numbers are written out in the tests on purpose: raising one should be a decision.
+
+### Another website cannot call the site's own API
+
+Browsers say where a request came from: `Sec-Fetch-Site` on every request from current Chrome, Edge, Firefox and Safari, and `Origin` on every POST from older ones. `crossSite()` says "this came from a page of another website" when `Sec-Fetch-Site` is anything but `same-origin` (or `none`, something the person did directly), or, when that header is missing, when `Origin` is not the site's own address (the address the request was sent to, or the host of `SITE_URL`). A request with neither header did not come from a web page (a server, a script, the daily job), so it is not what this guards against; it still needs its own password (a sign-in token, `CRON_SECRET`, a signature).
+
+It was not an open door before: the API uses no cookies, answers no cross-site preflight, and every change needs a sign-in token that a page of another website cannot read. This is a second lock on the same door. It is applied, before anything else happens, to `account`, `admin`, `mentor`, `unlock`, `library` (changing it; reading stays open), `email` (the JSON call), `chat`, `league`, `feedback` and `visit`. The answer is `403 cross_site` ("This request did not come from the site itself."), and for the visit counter the same quiet `204` with `x-visits: cross-site`.
+
+It is **not** applied to the unsubscribe page's form (its signed link is the password, and mail programs send one-click unsubscribes from their own servers), to the payment webhook (the signature is the password) or to the daily jobs (`CRON_SECRET`). A test keeps this list (`NOT_FOR_BROWSER_PAGES` in `tests/apiHardening.test.mjs`): a new handler must either call `crossSite()` or be listed there with its reason.
+
+Nothing that works today is refused: the site's own pages only ever call their own address, and `www.elltpulse.com` redirects to `elltpulse.com` before any call. A page of a sister address (`same-site`) counts as another site here.
+
+### What a failing daily job says
+
+`api/send-reminder.js` and `api/send-lifecycle.js` used to answer an unexpected failure with the error's own text, which could name a database address or part of an answer from another service. They now answer `{ "error": "server_error" }` and write the first 120 characters of the reason to the log (Cloudflare: the Worker's Logs; Vercel: Logs). Only a caller holding `CRON_SECRET` ever saw the old text, so this was tidiness, not a hole.
+
+### Links in library articles
+
+`safeHref` (`src/lib/library.js`) decides which links an article may hold: a page of the site, a place on the page, or an `https://` address. A link such as `/\evil.example` used to pass as "a page of the site", but browsers read a backslash as a slash, so it led to `evil.example`. Only a mentor can write an article, but the link is now refused (its words are shown without a link), as `//evil.example` always was.
+
+### The brake on AI feedback
+
+`api/feedback.js` costs money on every call. It already counted calls per student per day (40, `FEEDBACK_DAILY_LIMIT`). It now also has a short brake (8 in a minute, with a `Retry-After` time), and both are kept for at most 5,000 students at a time (`src/lib/rateLimit.js`: the least recently seen are forgotten first), so a flood of different accounts cannot fill the memory.
+
+These limits belong to **one running copy** of the Worker and start again after a restart. They slow down a loop that asks again and again; they are not a quota. What holds everywhere is Google's own limit on the Gemini key (set it in Google AI Studio) and a Cloudflare rate-limiting rule on `/api/` (docs/CLOUDFLARE.md). The visit counter has no brake of its own on purpose: it keeps no address, so it cannot count per person, and counting one beacon per page view is the whole point.
+
+### What was checked, and with what result
+
+Automated (`node --test tests/*.test.mjs`, 1,647 tests, all passing when this was written): every limit in the table above, on the handler it belongs to, three ways (a body that is too big, a request that *says* it is too big in its `Content-Length`, and a body that never ends and must be cancelled); that nobody who is not signed in has a body read; that each browser-facing handler refuses `Sec-Fetch-Site: cross-site` and `same-site` and a foreign `Origin` without contacting the sign-in service, and lets through the site's own pages and callers without those headers; that the unsubscribe form, the webhook, the daily jobs and reading the library are not held back; that a failing daily job hides its error text and logs it; the AI feedback brake (8 a minute, then the daily limit); the backslash link; and three tests that hold the rules for the next handler (no `req.json()` or `req.text()` in `api/`, every handler is guarded or listed with its reason, one place for the reader).
+
+As a negative control the same test file was run against the unchanged handlers: 22 of the 39 tests that do not send an endless body failed, as they should. The first try, with the endless-body tests included, was stopped by the machine running out of memory, which is the problem in a nutshell.
+
+Over a real network connection (a small Node web server around the real Worker code and a stand-in sign-in service, requests sent with `curl`, one run each): a signed-in student posting a **200 MB body** to `/api/account` got `413` after 13 ms, with 65,524 bytes taken from the connection and the server at 58 MB of memory. The unchanged code took all 200,000,000 bytes, grew to 647 MB and answered `400` after 492 ms. A body that never ends, sent to `/api/admin`, got `413` after 2 ms and 131,049 bytes. A request marked `Sec-Fetch-Site: cross-site`, or with `Origin: https://evil.example`, got `403 cross_site` (the unchanged code answered `200` to the same request); the same request marked `same-origin` got `200`.
+
+In a real browser (Chromium, phone size, the built site behind the real Worker router and handlers, a pretend signed-in student): the app's own calls to `/api/mentor`, `/api/admin`, `/api/library`, `/api/unlock`, `/api/league`, `/api/chat`, `/api/account` and `/api/email`, made from the page, all reached their handler (Chromium sent `Sec-Fetch-Site: same-origin` and the site's own `Origin`; the answers were `200`, or `400` for the two calls that were sent empty on purpose), with no console message and no page error. A page on another site (`http://localhost:4199`, a different site from `127.0.0.1`) that posted to `/api/account` from that browser got `403 cross_site`, and its post to `/api/visit` got the quiet `204` with `x-visits: cross-site`.
+
+The page does not send its visit beacon from a browser that is being driven by a program (`navigator.webdriver`), so the run above did not show it. A second run with that flag off showed the page's own beacon to `/api/visit` arriving as `same-origin` and passing the check (it was counted as `x-visits: not-set-up`, because the local stand-in has no service key).
+
+Not done: none of this ran in Cloudflare's own runtime (`workerd`) before release, only in Node, with the same standard `Request` and `ReadableStream` calls; the deployed site is checked after each release instead.
+
 ## Known limits
 
 - Inline styles are allowed (`style-src 'unsafe-inline'`). A style injection can change how a page looks, not run code.
 - Pictures may come from any https address. That is needed for students' own picture links; a picture cannot run code either.
 - No report address is set, so a blocked load is visible only in the visitor's own console.
 - Only Cloudflare writes the policy. The Vercel copy of the site has the basic headers but no policy.
+- The "another website" check trusts the headers a browser sends. A program that is not a browser can send anything, so it is a second lock only: the sign-in token (or the signature, or `CRON_SECRET`) is the first.
+- Limits kept in memory (the AI feedback brake) are per running copy and are forgotten on a restart.

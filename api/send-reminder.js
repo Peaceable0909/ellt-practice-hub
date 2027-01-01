@@ -120,6 +120,7 @@ export default async function handler(req) {
       ...(out.problem ? { problem: out.problem, message: PROBLEM_TEXT[out.problem] } : {}),
     })
   } catch (err) {
-    return json(500, { error: err.message })
+    console.error('send-reminder: unexpected failure', String(err?.message || err).slice(0, 120))   // the details stay in the log
+    return json(500, { error: 'server_error' })
   }
 }
