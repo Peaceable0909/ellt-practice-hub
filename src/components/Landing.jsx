@@ -153,7 +153,8 @@ function Mascot({ className = '' }) {
   return (
     <div className={className} aria-hidden="true">
       <div className="lp-orb"><i /><i /><i /></div>
-      {/* The biggest thing on the first screen: fetched first (fetchpriority, lower case because React 18 does not know the camel-case name), not after the scripts */}
+      {/* The biggest thing on the first screen. fetchpriority is written in lower case because React 18 does not know the camel-case name. Chromium
+          still asks for an <img> at low priority, so the home page's head also carries a high-priority preload for this file (scripts/prerender.mjs). */}
       <img className="lp-mascot" src="/brand/mascot.webp" alt="" width="560" height="448" fetchpriority="high" decoding="async" />
     </div>
   )
