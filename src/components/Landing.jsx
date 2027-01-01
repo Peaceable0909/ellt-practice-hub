@@ -9,6 +9,7 @@ import ProfileCard from './landing/ProfileCard'
 import { ListeningDemo, ReadingDemo, SpeakingDemo, WritingDemo } from './landing/demos'
 import { prefersReducedMotion, useInView, useMedia, useReveal, useScrollVars, useSmoothScroll } from './landing/hooks'
 import { levelFor } from '../lib/game'
+import { consumeTakeOver } from '../lib/boot'
 import {
   BUDDY_UNLOCKS, CHALLENGE_QUESTIONS, DAILY5_KINDS, EXAMPLE_BUDDY, EXAMPLE_STREAK, EXAMPLE_XP, MARQUEE, REVIEW_DAYS_SHOWN, TRY_QUESTION, checkTry,
 } from '../lib/landing'
@@ -152,7 +153,8 @@ function Mascot({ className = '' }) {
   return (
     <div className={className} aria-hidden="true">
       <div className="lp-orb"><i /><i /><i /></div>
-      <img className="lp-mascot" src="/brand/mascot.webp" alt="" width="560" height="448" />
+      {/* The biggest thing on the first screen: fetched first (fetchpriority, lower case because React 18 does not know the camel-case name), not after the scripts */}
+      <img className="lp-mascot" src="/brand/mascot.webp" alt="" width="560" height="448" fetchpriority="high" decoding="async" />
     </div>
   )
 }
@@ -182,12 +184,20 @@ export default function Landing({ dark, setDark }) {
     return () => { delete document.body.dataset.lp }
   }, [])
 
-  // Arriving from another page starts at the top, and a link such as /#faq scrolls to its section
+  // Arriving from another page starts at the top, and a link such as /#faq scrolls to its section. When the app takes over the ready-made
+  // copy, a reader who has already scrolled it keeps their place.
   useEffect(() => {
     const id = hash ? decodeURIComponent(hash.slice(1)) : ''
     const target = id ? document.getElementById(id) : null
-    if (target) target.scrollIntoView(); else window.scrollTo(0, 0)
+    if (target) target.scrollIntoView(); else if (!consumeTakeOver()) window.scrollTo(0, 0)
   }, [hash])
+
+  // The app's copy skipped the start-up animation when it took over a page that was already on screen (landing.css). Once this page has
+  // been left, a later visit is introduced as designed.
+  useEffect(() => () => {
+    document.documentElement.classList.remove('ellt-resumed')
+    document.documentElement.style.removeProperty('--ellt-resumed')
+  }, [])
 
   // The tilting tiles behind the headline: only where there is room for them, a decent device, and no request for less motion or less data
   useEffect(() => {

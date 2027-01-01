@@ -107,8 +107,8 @@ test('nothing is kept on a device without being listed on the Cookies and storag
   // (src/main.jsx hands it to hasStoredSession, which only looks whether a sign-in is there: it keeps nothing.)
   // (The delete-your-account page hands it to forgetThisDevice, which only removes keys listed here; tests/account.test.mjs checks that.)
   const HANDS_OVER_STORAGE = new Set(['src/components/game/parts.jsx', 'src/main.jsx', 'src/components/trust/DeleteAccount.jsx'])
-  // Names that start like a storage key but are not one: the results table in the database.
-  const NOT_STORAGE = new Set(['ellt_test_results'])
+  // Names that start like a storage key but are not one: the results table in the database, and the class the page gets while the app takes over a page that was already on screen.
+  const NOT_STORAGE = new Set(['ellt_test_results', 'ellt-resumed'])
   const listedFiles = new Set(STORAGE_ITEMS.map(i => i.file))
   for (const file of SRC) {
     const text = code(read(file))

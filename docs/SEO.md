@@ -94,13 +94,29 @@ two buttons into the site (create an account, try the Daily 5).
 | The guides | `src/lib/topics.js`, `src/components/topics/`, `src/lib/inline.js` | The list of guides, each guide's text, and the template that draws them. The footer's **Guides** column, the routes, the build's list of sources and the sitemap all read the list, so a guide cannot be half added (a test checks) |
 | The Worker | `worker/router.js`, `wrangler.jsonc` (`not_found_handling: "none"`) | A real file is served straight from the static files. Anything else reaches the Worker: the app's addresses get `app.html` (200, noindex); a public address typed in capitals is redirected; every other address gets `404.html` with the status 404 `/library`, `/library/*` and `/sitemap.xml` always reach the Worker first (`run_worker_first`), which draws the library pages from the database, or hands back the plain file or a 404 (`worker/library.js`) |
 | The library | `worker/library.js`, `api/library.js`, `src/lib/library*.js`, `src/components/library/`, `scripts/prerender.mjs` | The build writes two templates (`dist/library.tpl`, `dist/library-article.tpl`) and the empty-library page (`dist/library.html`, `noindex`). For each visit the Worker reads what is published, fills the template, writes the page's own head and data, and the app takes over from that data. Details, limits and the owner's steps: [docs/LIBRARY.md](LIBRARY.md) |
-| Taking over | `src/main.jsx`, `src/lib/pages.js`, `src/lib/lazyPage.js`, `src/lib/boot.js` | The app loads the page's script, then replaces the ready-made copy with the same page in one step. A reader who had scrolled keeps their place. Signed-in browsers (and sign-in links) skip the ready-made copy and go through the loading screen as before |
+| Taking over | `src/main.jsx`, `src/lib/pages.js`, `src/lib/lazyPage.js`, `src/lib/boot.js` | The app loads the page's script, then replaces the ready-made copy with the same page in one step. A reader who had scrolled keeps their place (the home page too). Signed-in browsers (and sign-in links) skip the ready-made copy and go through the loading screen as before |
 | The head follows the address | `src/App.jsx` (`applyHead`) | When the app moves from one page to another without loading a new document, the title, description, canonical link, share tags, robots tag and structured data follow |
-| Early script | `index.html` (inline, first thing in `<body>`) | Sets the dark or light theme before anything is drawn (no white flash) and marks the page when a sign-in is stored |
+| Early script | `index.html` (inline, first thing in `<body>`) | Sets the dark or light theme before anything is drawn (no white flash), marks the page when a sign-in is stored (`ellt-session`) and when the address is a sign-in link (`ellt-callback`). Only those two hide the ready-made copy (`src/index.css`). `tests/first-screen.test.mjs` runs this script against `src/lib/landing.js` so the two never disagree |
 
-The **home page** is the one page that is animated. Its ready-made copy is hidden while the app loads (so the animation plays once, as
-before), and shown after six seconds if the app is very slow, or at once when scripts are off. All other public pages show their
-ready-made copy immediately, so text appears before the app has loaded.
+Every public page, the home page included, **shows its ready-made copy at once**, so the text and the first picture appear before the app has
+loaded (this is what Google's Largest Contentful Paint measures). The only visitors who wait for the app are a browser that looks signed in (it is
+about to see the student's own page) and a sign-in link (it must not flash the home page).
+
+The **home page** is the one page with a start-up animation. The ready-made copy is shown finished (nothing waits to be revealed). When the app takes
+over, `src/main.jsx` adds the class `ellt-resumed` to `<html>` and sets `--ellt-resumed` to how long the ready-made copy has been on screen
+(`shownForMs` in `src/lib/boot.js`), and `src/components/landing/landing.css` starts the app's copy of every animation already finished, or part-way
+through for the headline block that was still moving. The visitor sees no flash and no second start-up. `Landing.jsx` clears the class when the page is
+left, so a later visit in the same session is introduced as designed. `tests/first-screen.test.mjs` holds all of this.
+
+### What the public pages download
+
+A public page downloads React, the database client, the page itself and a small shared part: about 220 kB compressed for the home page (it was about 440 kB). The four
+big screens (a lesson from the plan, Practice, the mock tests, Progress) carry the charts library and every test question (over 200 kB more), so
+`src/App.jsx` loads them on first visit with `lazyPage`, and starts loading them in the background (idle time, not on a phone set to save data)
+once a student is signed in, so opening one is still instant. `vite.config.js` (`manualChunks`) gives React and the database client a file each and
+the test questions a file of their own, and deliberately does not name the charts library: naming it as a chunk put React inside it and every page
+then downloaded the charts library. `tests/seo-build.test.mjs` builds the site and fails if a public page's first load reaches the charts library,
+the test questions or a big screen, or grows past 300 kB compressed.
 
 ### Settings (both optional)
 

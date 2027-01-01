@@ -4,11 +4,7 @@ import { supabase, loadResults, loadLearnRows, onAuthChange, getProfile } from '
 import Auth from './components/Auth'
 import Nav from './components/Nav'
 import Today from './components/Today'
-import TodaySession from './components/TodaySession'
 import Plan, { PlanEdit } from './components/Plan'
-import Practice from './components/Practice'
-import MockTests from './components/MockTests'
-import Progress from './components/Progress'
 import SessionReminder from './components/SessionReminder'
 import Celebrate from './components/game/Celebrate'
 import AudioUnlock from './components/game/AudioUnlock'
@@ -31,6 +27,26 @@ import { applyHead, buildHead, cleanPath, isAppPath, siteOrigin } from './lib/se
 import useVisitCounter from './lib/useVisitCounter'
 import { forgetLeagueAnswer, useLeagueSync } from './lib/leagueApi'
 import useLearnSync from './components/learn/useLearnSync'
+import lazyPage from './lib/lazyPage'
+
+// The four big screens (a lesson from the plan, Practice, the mock tests and Progress) bring the charts library and all the test questions with
+// them, so they load on first visit and add nothing to the first load of the home page and the other public pages. A signed-in student gets
+// them in the background once the app is up (preloadBigScreens), so opening one is still instant.
+const TodaySession = lazyPage(() => import('./components/TodaySession'))
+const Practice = lazyPage(() => import('./components/Practice'))
+const MockTests = lazyPage(() => import('./components/MockTests'))
+const Progress = lazyPage(() => import('./components/Progress'))
+function preloadBigScreens() {
+  // A phone set to save data keeps its data: each screen then loads when it is opened
+  if (navigator.connection?.saveData) return undefined
+  const run = () => [TodaySession, Practice, MockTests, Progress].forEach(page => page.preload().catch(() => {}))
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(run, { timeout: 8000 })
+    return () => window.cancelIdleCallback(id)
+  }
+  const timer = window.setTimeout(run, 3000)
+  return () => window.clearTimeout(timer)
+}
 
 // The DET practice area and the mentor tools load on first visit, so they add nothing to the first page load
 const DET = lazy(() => import('./components/DET'))
@@ -190,6 +206,11 @@ export default function App() {
   const unlock = useUnlock(isPasswordRecovery ? null : session?.user, learnRows)
   // After practice, tells the weekly league (docs/LEAGUE.md) so that other students see the XP. Does nothing for someone who has not joined.
   useLeagueSync(isPasswordRecovery ? null : session?.user?.id, results, resultsReady, session?.user?.user_metadata?.avatar)
+  // Once a signed-in student's data is in, the four big screens come down in the background
+  useEffect(() => {
+    if (!session?.user?.id || !resultsReady || isPasswordRecovery) return undefined
+    return preloadBigScreens()
+  }, [session?.user?.id, resultsReady, isPasswordRecovery])
 
   // Loading screen (not over a public page that is already there: see atOnce)
   if (!authReady && !atOnce) return (
@@ -256,6 +277,7 @@ export default function App() {
       <Celebrate userId={session.user.id} results={results} ready={resultsReady} avatar={avatar} todayKey={todayKey} />
       <ScheduleProvider value={scheduleStore}>
         <SessionReminder />
+        <Suspense fallback={<div className="app-container" style={{ textAlign: 'center', color: 'var(--textM)', fontWeight: 700, fontSize: 14, paddingTop: 60 }}>Loading…</div>}>
         <Routes>
           <Route path="/" element={<RedirectTo to="/today" />} />
           <Route path="/today" element={<Today {...sharedProps} profile={profile} user={session.user} learnRows={learnRows} learnReady={resultsReady} unlock={unlock} />} />
@@ -292,6 +314,7 @@ export default function App() {
           <Route path="/admin/*" element={<AdminRoute user={session.user} />} />
           <Route path="*" element={<RedirectTo to="/today" />} />
         </Routes>
+        </Suspense>
       </ScheduleProvider>
     </div>
   )

@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App.jsx'
-import { hasStoredSession, markTakeOver } from './lib/boot.js'
+import { hasStoredSession, markTakeOver, shownForMs } from './lib/boot.js'
 import { preloadFor } from './lib/pages.js'
 import { watchInstall } from './lib/install.js'
 import { registerServiceWorker } from './lib/serviceWorker.js'
@@ -15,7 +15,16 @@ watchInstall()
 const root = document.getElementById('root')
 
 function start() {
-  if (root.dataset.prerendered) markTakeOver()
+  if (root.dataset.prerendered) {
+    markTakeOver()
+    // The home page has a start-up animation. If the ready-made copy is already on screen, the app's copy carries on from where it got to
+    // instead of playing it again (src/components/landing/landing.css, ".ellt-resumed").
+    const shown = root.dataset.prerendered === '/' ? shownForMs(root, performance, window) : null
+    if (shown != null) {
+      document.documentElement.style.setProperty('--ellt-resumed', `${shown}ms`)
+      document.documentElement.classList.add('ellt-resumed')
+    }
+  }
   const app = ReactDOM.createRoot(root)
   // One swap, with nothing in between: the page that came in the HTML is replaced by the same page drawn by the app
   flushSync(() => {
