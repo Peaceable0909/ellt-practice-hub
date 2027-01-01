@@ -4,6 +4,7 @@ import { useAdminData } from '../../lib/adminApi'
 import { LEAGUE_SQL } from '../../lib/leagueSql'
 import { FRIENDS_SQL } from '../../lib/friendsSql'
 import { CHAT_SQL } from '../../lib/chatSql'
+import { SECURITY_CHECK_SQL } from '../../lib/securityCheckSql'
 import { Card, Empty, Head, Loaded, SqlSetup, StatusRow, When, logWords } from './ui'
 
 const RUNTIME = { cloudflare: 'Cloudflare', vercel: 'Vercel', other: 'a server' }
@@ -26,9 +27,17 @@ export default function System() {
       {state.data?.database.tables.league === 'ok' && state.data?.database.tables.friends === 'missing' && <div style={{ marginTop: 22 }}><SqlSetup sql={FRIENDS_SQL} title="Turn on friends in the league (one step, once)" intro="Friends keep who is friends with whom, the requests waiting for an answer and the students someone blocked, as account numbers only. This text creates the tables. It leaves what you already have alone." /></div>}
       {state.data?.database.tables.league === 'ok' && state.data?.database.tables.friends === 'ok' && state.data?.database.tables.chat === 'missing' && <div style={{ marginTop: 22 }}><SqlSetup sql={CHAT_SQL} title="Turn on chat between friends (one step, once)" intro="Chat keeps the messages between friends (the newest 100 for each pair), who has switched it on, and the reports. This text creates the tables. It leaves what you already have alone." /></div>}
       <HistoryCard state={history} missing={state.data?.database.tables.adminLog === 'missing'} />
+      <div style={{ marginTop: 22 }}><SqlSetup sql={SECURITY_CHECK_SQL} title="Check the database locks (read-only, safe any time)" intro="This asks your database whether each table is locked the way the site expects: one student cannot read or change another student's rows, the tables only the server uses are closed to browsers, and nothing is left open by mistake. It only reads. Whatever it tries in order to test a lock is undone at once." steps={SECURITY_CHECK_STEPS} /></div>
     </>
   )
 }
+
+const SECURITY_CHECK_STEPS = [
+  'Press Copy.',
+  'Open your project in Supabase and choose SQL Editor, then New query.',
+  'Paste and press Run. You can run it as often as you like.',
+  'Read the table that appears: the first row is a summary, and the rows marked PROBLEM come first, then WARNING. Keep a copy of the table to show whoever helps you.',
+]
 
 // The history box shows the setup text when the history table is missing. When only the newer tables are missing, this shows it instead.
 const setupLater = s => !!s && s.database.tables.adminLog !== 'missing' && (s.database.tables.scheduled === 'missing' || s.database.tables.visits === 'missing')

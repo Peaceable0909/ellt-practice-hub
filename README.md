@@ -65,6 +65,8 @@ Every page and file is sent with safety headers (https only, no framing by other
 
 Every handler in `api/` also makes two checks before it looks at what a caller wrote (`src/lib/requestGuard.js`): a body is read only up to a limit (a body that is too big, or never ends, is refused with `413` without being kept in memory), and a request made by a page of another website is refused (`403 cross_site`). The daily jobs do not put error text in their answers, and the AI feedback handler has a short brake as well as a daily one. The limits and the tests behind them are in [docs/SECURITY.md](docs/SECURITY.md#api-requests).
 
+The database's own locks (row level security in Supabase) can be checked at any time with a read-only script: `docs/sql/security-check.sql`, also on **Admin → System** with a Copy button ([docs/SECURITY.md](docs/SECURITY.md#the-database-check-supabase)). How to report a security problem is in [SECURITY.md](SECURITY.md) and `/.well-known/security.txt`; `.github/dependabot.yml` asks GitHub for one pull request a month with small package updates.
+
 ## Profile pictures
 
 Each student builds a **buddy** at `/profile` (husky, cat, bear or bunny, with fur, face, extras and a background; a new part unlocks at every level from 2 to 10, from an explorer hat to a golden halo). It shows in the top bar, on the level card and to mentors. There are no uploads, so nothing needs moderating, and the choice is saved in the student's own account with no new table. See [docs/PROFILE.md](docs/PROFILE.md).

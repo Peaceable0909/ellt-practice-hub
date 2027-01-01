@@ -1,0 +1,19 @@
+# Keeps the website's own packages up to date. Small updates arrive as ONE pull request a month; big version jumps are left alone, because
+# they can break things and need a person to look. Fixes for known security problems are a separate switch: turn on "Dependabot security
+# updates" in the repository settings (docs/SECURITY.md says how). There is no automatic test run on GitHub, so run `npm test` and
+# `npm run build` before merging any of these pull requests.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    groups:
+      small-updates:
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: "deps"

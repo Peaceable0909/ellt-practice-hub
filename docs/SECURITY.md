@@ -1,4 +1,4 @@
-# Security: headers, the content security policy and API requests
+# Security: headers, the content security policy, API requests and the database check
 
 Two parts. **Headers and the content security policy** (what a browser agrees to do with the site's pages) come first. **API requests** (what the server does before it looks at a request's words: size limits, other websites, error text, the brake on AI feedback) start at [API requests](#api-requests).
 
@@ -155,6 +155,45 @@ In a real browser (Chromium, phone size, the built site behind the real Worker r
 The page does not send its visit beacon from a browser that is being driven by a program (`navigator.webdriver`), so the run above did not show it. A second run with that flag off showed the page's own beacon to `/api/visit` arriving as `same-origin` and passing the check (it was counted as `x-visits: not-set-up`, because the local stand-in has no service key).
 
 Not done: none of this ran in Cloudflare's own runtime (`workerd`) before release, only in Node, with the same standard `Request` and `ReadableStream` calls; the deployed site is checked after each release instead.
+
+## The database check (Supabase)
+
+The three tables the app opens straight from the browser (`profiles`, `student_schedules`, `ellt_test_results`) and every table the server alone uses (league, friends, chat, library, admin) are protected by **row level security** in Supabase, not by the website's code. Only the database can say whether that lock is really on, so there is a script that asks it: [`docs/sql/security-check.sql`](sql/security-check.sql).
+
+**How to run it (about a minute).** Supabase dashboard → your project → **SQL Editor** → **New query** → paste the whole file → **Run**. The same text is on the site: **Admin → System → "Check the database locks"**, with a Copy button. It can be run as often as you like.
+
+**What you get:** one table. The first row is a **Summary** (`OK`, `WARNING` or `PROBLEM`, with counts). Below it every finding, with `PROBLEM` first, then `WARNING`, then `OK` and `INFO`. Each `PROBLEM` and `WARNING` says what is wrong in plain words and, where there is one, the line that fixes it. The areas it looks at:
+
+| Area | Question |
+| --- | --- |
+| Tables | Is the lock (row level security) on for every table, and which rights do signed-out and signed-in browsers hold? |
+| Policies | Does any rule let a browser see or change more than its own rows (for example `true`, or no condition)? |
+| Functions | Can a browser call a function that runs with the owner's full power? Is its search path fixed? |
+| Views | Does a view skip the lock of the table under it? |
+| Storage | Which file buckets exist, and who may upload or read? |
+| Realtime | Which tables send live changes? |
+| Roles | Can `anon` or `authenticated` skip row level security? (They must not.) |
+| Test | Really act as two different students and as a signed-out visitor: read, change and add rows that belong to someone else. |
+
+**It only reads.** The one thing it creates is a helper function that lives for your visit and disappears when it ends (`pg_temp`). The "try to change someone else's row" tests each run inside their own step and are undone at once (a test holds the script to this: two such tries, each followed by its undo, nothing else that writes). The one thing a database never takes back is a used-up counter number, so a table that numbers its own rows may skip one number. That does no harm.
+
+### What was checked, and with what result
+
+Run on a scratch **PostgreSQL 16** on the build machine, with stand-ins for Supabase's three roles (`anon`, `authenticated`, `service_role`) and its `auth.uid()`, and the SQL files of this repository loaded:
+
+- **A correctly locked database** (the three browser tables with row level security and own-rows-only rules; every other table closed to browsers): `WARNING`, **0 problems, 3 warnings, 40 ok, 0 notes**. The three warnings say a signed-out visitor holds table rights that the lock refuses; they are warnings because the lock is on, and the fix (`revoke all ... from anon`) is a single line the row spells out.
+- **A database broken on purpose** with seven kinds of mistake: the Supabase starter policy that lets anyone read every profile; a table with the lock off; an "everything, always true" rule on the results; a function that runs with full power and is open to everyone; two views that skip the lock; a browser role allowed to skip the lock; a public file bucket anyone may upload to, and a table streamed live. Result: `PROBLEM`, **18 problems, 4 warnings, 21 ok, 2 notes**. Every planted mistake was named, and the "Test" rows showed a signed-out visitor reading every row and a signed-in student reading and changing other students' rows (and adding one in another student's name on the results table), each change undone at once.
+- A first run on the correct database showed 7 problems. That was my own experiment's leftover, not the script: roles belong to the whole database server, and the broken database's setup had given `authenticated` the skip-the-lock right, which the "act as a student" tests then correctly reported. With the role put back, the correct database gives the result above.
+- The row counts of the three tables were the same before and after the runs.
+
+**Not done:** it has **not been run against the real Supabase project** (nobody can run it there but the owner). Supabase's SQL Editor should allow `set local role authenticated` (the editor's user can become `anon` and `authenticated`); if it does not, each "Test" row says `INFO: Could not test` instead of failing, and the other areas still work. **Please run it and keep the result**, then fix any `PROBLEM` row first.
+
+## Reporting a problem, updates and the contact file
+
+- **[`SECURITY.md`](../SECURITY.md)** (repository root) tells a researcher how to report a problem privately and what is covered. It points to GitHub's **Report a vulnerability**. That button only exists when the owner switches it on (see below). Until a public contact address is set on the site's contact page (the `VITE_CONTACT_EMAIL` build variable), there is no email address to offer, and none is written anywhere in the repository.
+- **[`/.well-known/security.txt`](../public/.well-known/security.txt)** is the standard file that tells tools and researchers where to report (RFC 9116). It must carry an `Expires` date, and it is set to **1 December 2027**. **Renew it once a year**: change the date, keep it less than a year ahead. A test keeps the file's shape; it does not watch the date.
+- **[`.github/dependabot.yml`](../.github/dependabot.yml)** asks GitHub for one pull request a month with the small version updates of the site's packages. Big version jumps are ignored on purpose. There is no automatic test run on GitHub, so **run `npm test` and `npm run build` before merging** such a pull request.
+- **GitHub settings only the owner can switch on** (Settings of the repository, **Code security**): **Private vulnerability reporting**, **Dependabot alerts**, **Dependabot security updates**, **Secret scanning** and **Push protection**. Also a branch rule on `main` that blocks force-pushes and deleting the branch, and two-step sign-in on the owner's GitHub account. The code cannot do these for you.
 
 ## Known limits
 
