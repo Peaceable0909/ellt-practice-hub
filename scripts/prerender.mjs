@@ -88,6 +88,9 @@ function fontPreloads(bundle, base, families) {
   })
 }
 
+// The home page's hero picture (src/components/Landing.jsx draws it from the same file, public/brand/)
+const MASCOT_FILE = 'brand/mascot.webp'
+
 // A page that already holds its content (everything but the app's empty shell) does not need its scripts in order to be seen, so the
 // scripts are fetched after the stylesheet, the typefaces and the page's big picture. The app's shell is empty until its script runs, so
 // that script keeps its normal priority. Measured on the live site with the same throttled phone (Pixel 7, slow 4G, a processor 4 times
@@ -157,6 +160,12 @@ export default function prerender({ origin: rawOrigin, verification: rawVerifica
           const tags = [
             // the typefaces first: they are small and the first screen's text waits for them
             ...fontPreloads(bundle, base, path === '/' ? ['nunito', 'fredoka'] : ['nunito']),
+            // The home page's biggest element is the mascot picture. Chromium asks for an <img> at low priority even with
+            // fetchpriority="high" on the tag (tried in Chromium 158: the request went out as Low, the same as without the attribute), but a
+            // preload link with the attribute goes out as High. Live home page, same throttled phone, five runs each, largest element:
+            // 2.11 s (median) as served, 1.69 s with this link. It has no crossorigin on purpose: an <img> is not a CORS request, and a
+            // preload that differs would be fetched twice. tests/seo-build.test.mjs keeps the address equal to the picture's.
+            ...(path === '/' ? [`    <link rel="preload" as="image" href="${base}${MASCOT_FILE}" type="image/webp" fetchpriority="high">`] : []),
             ...scripts.map(f => `    <link rel="modulepreload" crossorigin href="${base}${f}">`),
             ...css.map(f => `    <link rel="stylesheet" crossorigin href="${base}${f}">`),
             // Without scripts the home page's "appear as you scroll" items would stay invisible

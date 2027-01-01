@@ -186,6 +186,22 @@ test('a page that holds its content has its scripts fetched last; the stylesheet
   assert.match(page('/'), /<img class="lp-mascot"[^>]*fetchpriority="high"/)
 })
 
+test('the home page preloads its big picture at high priority, for exactly the address the picture uses; no other page preloads a picture', () => {
+  const home = page('/')
+  const preloads = tagsOf(head(home), 'link').filter(l => l.rel === 'preload' && l.as === 'image')
+  assert.equal(preloads.length, 1, 'one picture is preloaded on the home page')
+  const [pre] = preloads
+  assert.equal(pre.fetchpriority, 'high')
+  assert.equal(pre.type, 'image/webp')
+  assert.ok(!('crossorigin' in pre), 'an <img> is not a CORS request: a preload with crossorigin would fetch the file twice')
+  const hero = tagsOf(body(home), 'img').find(i => /\blp-mascot\b/.test(i.class || ''))
+  assert.ok(hero, 'the hero picture is in the page')
+  assert.equal(pre.href, hero.src, 'the preload and the picture name the same file')
+  assert.ok(existsSync(join(OUT, pre.href)), 'and the file is in the build')
+  for (const p of PAGES.filter(p => p.path !== '/')) assert.equal(tagsOf(head(page(p.path)), 'link').filter(l => l.as === 'image').length, 0, `${p.path}: no picture preload`)
+  assert.equal(tagsOf(head(file(OUT, 'app.html')), 'link').filter(l => l.as === 'image').length, 0, 'the app shell has none either')
+})
+
 test('scriptsLast changes the two tags Vite writes, once, and nothing else', () => {
   const html = '<script type="module" crossorigin src="/a.js"></script><link rel="modulepreload" crossorigin href="/b.js"><link rel="stylesheet" crossorigin href="/c.css"><script async src="/ads.js"></script>'
   const out = scriptsLast(html)
@@ -443,7 +459,8 @@ test('the home page\'s first load stays small', () => {
 // ── typefaces ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('every page preloads the Latin file of the text typeface (the home page also the headline one), and the files are real', () => {
-  const preloadsOf = html => tagsOf(head(html), 'link').filter(l => l.rel === 'preload')
+  // font preloads only: the home page's picture preload has a test of its own
+  const preloadsOf = html => tagsOf(head(html), 'link').filter(l => l.rel === 'preload' && l.as === 'font')
   const assets = readdirSync(join(OUT, 'assets'))
   const fontFile = prefix => assets.find(n => n.startsWith(`${prefix}-latin-wght-normal-`) && n.endsWith('.woff2'))
   const nunito = `/assets/${fontFile('nunito')}`
