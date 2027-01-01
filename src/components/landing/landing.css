@@ -409,6 +409,21 @@ body[data-lp] { padding-bottom: 0 !important; }
 .lp-points li { display: flex; align-items: flex-start; gap: 10px; font-size: 14.5px; font-weight: 700; line-height: 1.5; color: var(--lp-soft); }
 .lp-points svg { flex: none; margin-top: 2px; color: var(--greenT); }
 
+/* ── from the library: four articles and a link to the rest ─────────────────────────────────────────────────────────── */
+.lp-lib { display: grid; gap: 18px; margin-top: 38px; list-style: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.lp-lib-card {
+  display: flex; flex-direction: column; gap: 10px; height: 100%; padding: 24px 22px 20px; border-radius: 26px; background: var(--bg2); color: var(--text); text-decoration: none;
+  border: 2px solid var(--border); border-bottom-width: 5px; transition: border-color .2s;
+}
+.lp-lib-card:hover { border-color: var(--lp-sky); }
+.lp-lib-card:focus-visible { outline: 3px solid var(--lp-ring); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) { .lp-lib-card { transition: transform .3s var(--lp-ease), border-color .2s; } .lp .lp-lib-card:hover { transform: translateY(-7px); } }
+.lp-lib-cat { align-self: flex-start; padding: 4px 11px; border-radius: 99px; font-size: 12px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; color: var(--blueT); background: var(--blueBg); border: 1.5px solid var(--blueBdr); }
+.lp-lib-title { font-size: 19px; font-weight: 900; line-height: 1.3; }
+.lp-lib-line { font-size: 15px; font-weight: 600; line-height: 1.55; color: var(--lp-soft); }
+.lp-lib-go { display: inline-flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 6px; font-size: 15px; font-weight: 900; color: var(--blueT); }
+.lp-lib-more { display: flex; justify-content: center; margin-top: 30px; }
+
 /* ── how a lesson works: a path that fills in as you scroll ─────────────────────────────────────────────────────────── */
 .lp-path-sec { margin-top: clamp(64px, 10vw, 124px); padding: clamp(56px, 9vw, 108px) 0; background: var(--bg2); border-block: 2px solid var(--border); }
 .lp-path-grid { display: grid; gap: 44px; }

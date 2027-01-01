@@ -18,7 +18,8 @@
 // Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (already used by the app), SUPABASE_SERVICE_ROLE_KEY, MENTOR_EMAILS.
 
 import { articleProblems, cleanArticle, publicArticle, relatedTo, summary, wordCount, SLUG } from '../src/lib/library.js'
-import { StoreError, deleteArticle, getById, getPublished, insertArticle, listAll, listPublished, storeConfig, updateArticle } from '../src/lib/libraryStore.js'
+import { StoreError, deleteArticle, getById, insertArticle, listAll, storeConfig, updateArticle } from '../src/lib/libraryStore.js'
+import { publishedArticle, publishedList } from '../src/lib/libraryCatalog.js'
 import { isMentorUser } from '../src/lib/mentorList.js'
 import { CROSS_SITE_MESSAGE, TOO_BIG_MESSAGE, crossSite, readJson, siteHosts } from '../src/lib/requestGuard.js'
 
@@ -62,17 +63,18 @@ const PUBLIC_CACHE = 'public, max-age=30'
 
 async function readPublic(req, cfg) {
   const slug = new URL(req.url).searchParams.get('slug')
-  // The site is not connected to a database (the settings are missing): for a reader that is the same as a library with nothing in it
-  if (!cfg.url || !cfg.anon) return slug === null ? json(200, { ok: true, articles: [], setup: false }) : fail(404, 'not_found', 'There is no article at that address.')
   try {
-    if (slug === null) return json(200, { ok: true, articles: (await listPublished(cfg)).map(summary) }, PUBLIC_CACHE)
+    // The library is the articles that come with the site and the ones published in the database (src/lib/libraryCatalog.js). A database that
+    // is not connected or has no table yet adds nothing: with nothing built in either, a reader sees a library with nothing in it.
+    if (slug === null) {
+      const { articles, setup } = await publishedList(cfg)
+      return json(200, articles.length || setup ? { ok: true, articles: articles.map(summary) } : { ok: true, articles: [], setup: false }, PUBLIC_CACHE)
+    }
     if (!SLUG.test(slug)) return fail(404, 'not_found', 'There is no article at that address.')
-    const [article, all] = await Promise.all([getPublished(cfg, slug), listPublished(cfg)])
+    const [article, all] = await Promise.all([publishedArticle(cfg, slug), publishedList(cfg)])
     if (!article) return fail(404, 'not_found', 'There is no article at that address.')
-    return json(200, { ok: true, article: publicArticle(article), related: relatedTo(article, all).map(summary) }, PUBLIC_CACHE)
+    return json(200, { ok: true, article: publicArticle(article), related: relatedTo(article, all.articles).map(summary) }, PUBLIC_CACHE)
   } catch (e) {
-    // The table not being there yet is the same as an empty library, for the pages that only list; for one article it is "not found"
-    if (e instanceof StoreError && e.code === 'not_set_up') return slug === null ? json(200, { ok: true, articles: [], setup: false }) : fail(404, 'not_found', 'There is no article at that address.')
     return storeFail(e)
   }
 }

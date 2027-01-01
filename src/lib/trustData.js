@@ -12,7 +12,7 @@ const link = path => {
 
 /**
  * The four columns of the footer, the same on every public page. The privacy page is older than the others and
- * lives in game/, so it is listed here by hand. Someone who is signed in is offered the app instead of the log in page.
+ * lives in game/, and the Daily 5 and the Learning Library are pages of their own, so those are listed here by hand. Someone who is signed in is offered the app instead of the log in page.
  * The study guides (src/lib/topics.js) have their own column, so that every public page links to every guide.
  * `wide` marks a long column: on a phone it takes the whole row and lays its links out in two columns.
  */
@@ -21,6 +21,7 @@ export function footerColumns(loggedIn = false) {
     { heading: 'Explore', links: [
       { to: '/', label: 'Home' },
       { to: '/play', label: 'Daily 5' },
+      { to: '/library', label: 'Library' },
       link('/about'),
       link('/whats-new'),
       { to: '/today', label: loggedIn ? 'Open the app' : 'Log in' },
@@ -152,6 +153,7 @@ export const STORAGE_ITEMS = [
  * When you ship something a student would notice, add a line at the top. Leave out work behind the scenes.
  */
 export const WHATS_NEW = [
+  { date: '2027-01-01', title: 'The Learning Library has its first 18 articles. Read them free at elltpulse.com/library, or from the Library link in the footer: how to choose a, an, the or nothing, the present perfect and the past simple, the four conditionals, True, False, Not Given, the Task 2 essay, Task 1 graphs, the Speaking Part 2 cue card, linking words, collocations, paraphrasing, word families, why marks are lost in listening, how to choose a test, a 30-day study plan, an error log and a test-day checklist. The Daily 5 page now explains each kind of question too.' },
   { date: '2026-12-31', title: 'Practice for any English test. ELLTPulse is for IELTS, the ELLT, the Duolingo English Test, Pearson PTE, TOEFL and any other English test. When you add your exam date you can now choose Pearson PTE, and the home page has a card for other tests. The lessons, the Daily 5 and the four-skill practice build the skills every test checks.' },
   { date: '2026-12-30', title: 'Chat with your friends. Chat is off until you turn it on: open the Weekly League, tap Chat and switch it on. Then you can send short text messages to friends who have turned it on too, and practise your English together. Only the two of you can read a chat, there are no links, pictures or phone numbers, and every chat has a Report button. You can block a friend or turn chat off at any time.' },
   { date: '2026-12-30', title: 'Friends in the weekly league. Add a friend with their friend code or league name, say yes to the requests you get, and see you and your friends on a private friends board ranked by this week\'s XP. Tap any name on the league board to add, block or report that student. A friend sees only your league name, your buddy, your league and your weekly XP. You can remove a friend, block anyone, or switch friend requests off at any time.' },

@@ -1,19 +1,22 @@
 // The Learning Library's public pages, drawn for each visit: /library, /library/<address> and the library's lines in /sitemap.xml.
 //
-// The articles live in the database and change without a new build, so these pages cannot be files. The build writes two page
-// templates (dist/library.tpl and dist/library-article.tpl: scripts/prerender.mjs) with a marker wherever an article's words go;
-// this code reads what has been published, puts the words in, and answers with a complete page, exactly as the study guides and the
-// information pages are complete. A search engine (and a phone on a slow connection) gets the article without running a script; the app
-// then draws the same page again from the data in the page, so nothing moves (src/components/library).
+// The library is the articles that come with the site plus the ones the mentors publish in the database (src/lib/libraryCatalog.js), and
+// the database ones change without a new build, so these pages cannot be files. The build writes two page templates (dist/library.tpl and
+// dist/library-article.tpl: scripts/prerender.mjs) with a marker wherever an article's words go; this code reads what has been published,
+// puts the words in, and answers with a complete page, exactly as the study guides and the information pages are complete. A search engine
+// (and a phone on a slow connection) gets the article without running a script; the app then draws the same page again from the data in
+// the page, so nothing moves (src/components/library).
 //
-// Nothing here can ruin the rest of the site: if the database is not set up, not reachable or empty, the answer is the plain file
-// that the build wrote (dist/library.html, "noindex") or a real 404, never a half page, and every other address never comes here.
+// Nothing here can ruin the rest of the site: if there is nothing to show (no built-in articles and a database that is not set up or
+// empty), the answer is the plain file that the build wrote (dist/library.html, "noindex") or a real 404, never a half page, and every
+// other address never comes here.
 //
 // Kept free of Cloudflare-only imports so tests can run it with plain Node (tests/library-worker.test.mjs).
 
 import { articleView, fillTemplate, indexView, publicArticle, relatedTo, summary, templateValues } from '../src/lib/library.js'
 import { LIBRARY_PATH, isSlug, libraryKind, newestDay } from '../src/lib/libraryCore.js'
-import { StoreError, getPublished, listPublished, storeConfig } from '../src/lib/libraryStore.js'
+import { StoreError, storeConfig } from '../src/lib/libraryStore.js'
+import { publishedArticle, publishedList } from '../src/lib/libraryCatalog.js'
 import { PAGES, buildArticleHead, buildLibraryHead, buildSitemap, headHtml, jsonLdText, libraryPages, siteOrigin } from '../src/lib/seo.js'
 import { pageHeadersFrom } from '../src/lib/securityHeaders.js'
 
@@ -83,13 +86,12 @@ function unavailable(request) {
 
 const redirect = (to, ttl = 3600) => new Response(null, { status: 301, headers: { Location: to, 'Cache-Control': `public, max-age=${ttl}` } })
 
-/** Reads the published articles (summaries, newest first). Throws StoreError. */
+/** Reads the published articles, built in and from the database (summaries, newest first). Throws StoreError. */
 async function published(cfg) {
-  return (await listPublished(cfg)).map(summary)
+  return (await publishedList(cfg)).articles.map(summary)
 }
 
 async function indexPage(request, env, { cfg, origin }) {
-  if (!cfg.url || !cfg.anon) return null
   let all
   try { all = await published(cfg) } catch (e) {
     if (e instanceof StoreError && e.code === 'not_set_up') return null
@@ -103,9 +105,8 @@ async function indexPage(request, env, { cfg, origin }) {
 }
 
 async function articlePage(request, env, slug, { cfg, origin }) {
-  if (!cfg.url || !cfg.anon) return null
   let article, all
-  try { [article, all] = await Promise.all([getPublished(cfg, slug), published(cfg)]) } catch (e) {
+  try { [article, all] = await Promise.all([publishedArticle(cfg, slug), published(cfg)]) } catch (e) {
     if (e instanceof StoreError && e.code === 'not_set_up') return null
     return unavailable(request)
   }
@@ -121,7 +122,7 @@ async function articlePage(request, env, slug, { cfg, origin }) {
 /** The sitemap: the file the build wrote, plus the library's index and every published article when there are any. */
 async function sitemap(request, env, { cfg, origin }) {
   const plain = await env.ASSETS.fetch(request)
-  if (!plain.ok || !cfg.url || !cfg.anon) return plain
+  if (!plain.ok) return plain
   let all
   try { all = await published(cfg) } catch { return plain }
   const lines = libraryPages(all)
@@ -133,9 +134,9 @@ async function sitemap(request, env, { cfg, origin }) {
 
 /**
  * Answers a request for a library address, or returns null to leave it to the plain files (the router then sends the file the build
- * wrote, or a real 404): that is what happens for an address that is not an article, for a library with nothing in it, and when the
- * database is not set up. Only a database that is set up but not answering gets a 503, so that a search engine comes back later
- * instead of forgetting the page.
+ * wrote, or a real 404): that is what happens for an address that is not an article, and for a library with nothing in it. A database that
+ * is not set up or not answering costs the library only its own articles; the built-in ones are still there. An address that is not built
+ * in, while the database is not answering, gets a 503, so that a search engine comes back later instead of forgetting the page.
  */
 export async function handleLibrary(request, env) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } })

@@ -14,6 +14,7 @@ import { build } from 'vite'
 import { handle } from '../worker/router.js'
 import { APP_PATHS, DEFAULT_ORIGIN, PAGES, PUBLIC_PATHS, buildHead, headHtml, isAppPath, pageFor } from '../src/lib/seo.js'
 import { fileOf, scriptsLast } from '../scripts/prerender.mjs'
+import { BUILT_IN } from '../src/data/library/index.js'
 import { BASE_HEADERS, CLOUDFLARE_BEACON_HOST, buildCsp } from '../src/lib/securityHeaders.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -142,7 +143,9 @@ test('every internal link and in-page anchor goes somewhere that exists', () => 
       assert.ok(href.startsWith('/') && !href.startsWith('//'), `${path}: odd link ${href}`)
       const url = new URL(href, DEFAULT_ORIGIN)
       const target = url.pathname.replace(/\/+$/, '') || '/'
-      assert.ok(pages.has(target) || isAppPath(target) || (existsSync(join(OUT, url.pathname)) && statSync(join(OUT, url.pathname)).isFile()), `${path}: ${href} goes nowhere (it would be a 404)`)
+      // an article's page is drawn by the Worker for each visit, so it is not a file of the build: it is a real page when it is one of the articles that come with the site
+      const article = BUILT_IN.some(a => target === `/library/${a.meta.slug}`)
+      assert.ok(pages.has(target) || article || isAppPath(target) || (existsSync(join(OUT, url.pathname)) && statSync(join(OUT, url.pathname)).isFile()), `${path}: ${href} goes nowhere (it would be a 404)`)
       if (url.hash && pages.has(target)) assert.ok(ids(pages.get(target)).has(decodeURIComponent(url.hash.slice(1))), `${path}: ${href} points at a heading that no longer exists`)
     }
   }

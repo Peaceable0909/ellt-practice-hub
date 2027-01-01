@@ -34,10 +34,12 @@ const row = (n, over = {}) => ({
 })
 
 const original = { fetch: globalThis.fetch, env: { ...process.env } }
+// The articles that come with the site are switched off here, so that these tests are about the database's articles alone (the built-in
+// ones, and how they mix with these, are in tests/library-builtin.test.mjs).
 function setup(options = {}, env = {}) {
   const fake = fakeLibraryDb({ users: USERS, ...options })
   globalThis.fetch = fake.fetch
-  Object.assign(process.env, { VITE_SUPABASE_URL: URL_BASE, VITE_SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, MENTOR_EMAILS: 'teacher@example.org' }, env)
+  Object.assign(process.env, { VITE_SUPABASE_URL: URL_BASE, VITE_SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, MENTOR_EMAILS: 'teacher@example.org', LIBRARY_BUILTIN: 'off' }, env)
   for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]
   return fake
 }
