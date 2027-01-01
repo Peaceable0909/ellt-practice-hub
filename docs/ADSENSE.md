@@ -77,6 +77,24 @@ Afterwards, **Cookie settings** (footer, Legal column, only when ads are live) o
 - Keep the Privacy and Cookies pages true. They already describe Google's cookies for the live state, including the opt-out links Google requires (Ads Settings, aboutads.info, Google's partner-sites page).
 - **The site's content security policy steps aside while ads are on.** With `VITE_ADSENSE_LIVE=true` the build sends only the rules that cannot disturb ads, because Google supports only a per-page random-nonce policy for its ad code (<https://support.google.com/adsense/answer/16283098>). Details in [SECURITY.md](SECURITY.md). If ads ever stop showing after a change to the headers, set the build variable `CSP_MODE` to `off`, rebuild, and look again.
 
+## To-do: Adsterra in the meantime, AdSense after (not built yet)
+
+The plan the owner chose on 1 January 2027: show ads from Adsterra while AdSense is still reviewing the site, then switch to AdSense when Google approves it. **Nothing of Adsterra is in the site yet.** It waits for the owner's go and for the ad code from their own Adsterra account (the code is public, but only the account holder can get it, and it must never be made up).
+
+What to know before building it:
+
+- **Banner or native-banner formats only.** Google does not allow its ads on a site that contains or triggers pop-unders, and it holds the site owner responsible for how other networks show their ads ([Google's note on pop-unders](https://blog.google/products/adsense/clarification-around-pop-unders/), [AdSense policy](https://support.google.com/adsense/answer/1346295?hl=en)). Adsterra's Popunder is exactly that. Its Direct Link and Social Bar formats send visitors to other pages or open new tabs, so treat them the same way (off) unless Google's policy pages say otherwise when the time comes. Anything like that must be gone before Google is asked to review the site again.
+- **Adsterra does not help or pause the AdSense review.** "Low value content" is about the site's own pages, so keep the site in the AdSense account and keep adding original pages. Waiting for the review with no ads at all is also fine.
+- **Library pages only, only after "Allow ads", never inside the Play app.** The same three rules as for AdSense: `AD_PAGE_PREFIXES` in `src/lib/adsense.js`, the choice box, and `inPlayApp()` in `src/lib/playApp.js`. Adsterra has been linked to malicious ads in the past ([TechTarget](https://www.techtarget.com/cybersecurity/feature/Inside-Master134-Adsterras-history-shows-red-flags-abuses); Adsterra disputes it and describes its scanning in [its own post](https://adsterra.com/blog/adsterra-malvertising-prevention-techniques/)), and this site is for students, so keep it small and off anything to do with an exam.
+- **Consent.** Nothing from Adsterra may load before the visitor taps "Allow ads", which is how the site already treats AdSense ([why, from a consent vendor](https://www.consentstack.io/vendors/adsterra)).
+- **`public/ads.txt` gets Adsterra's line next to Google's**, exactly as their dashboard shows it. Never write it from memory.
+- **Privacy, Cookies and Terms name Adsterra only while it is on**, the way they follow `VITE_ADSENSE_LIVE` today.
+- **Content security policy.** Adsterra's ad addresses change, so if the policy has to be loosened, do it for the library pages only, not the whole site.
+- **Adsterra's own rules.** Real visitors only: no clicking your own ads, no paid or bot traffic. Approval is quick for small sites ([Adsterra says there is no minimum traffic](https://adsterra.com/blog/google-adsense-requirements/)) but not guaranteed. Payment limits and methods depend on the country; the owner reads them on the Payments page of the account (outside summaries: [minimum payout](https://adsterra.com/blog/adsterra-minimum-payout-for-publishers/)).
+- **Money.** Close to nothing until the site has visitors, so Search Console, the sitemap and steady posting come first.
+
+**When Google approves AdSense:** turn Adsterra off (its build variable), set `VITE_ADSENSE_LIVE=true` as in step 4 above, take Adsterra's line out of `ads.txt` and its name out of the Privacy, Cookies and Terms wording, and check a library page. Only one network should be on a page.
+
 ## Where everything is
 
 | File | What it does |
