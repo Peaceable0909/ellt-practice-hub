@@ -39,6 +39,16 @@ test('the site address comes from SITE_URL, then the visitor, then the real addr
   assert.equal(siteOrigin({ SITE_URL: 'http://insecure.example.org' }, ''), FALLBACK_SITE, 'an http SITE_URL is ignored')
 })
 
+test('a SITE_URL that holds a host\'s temporary address is ignored: a link there leads to a website the reader is not signed in to', () => {
+  const temporary = 'https://my-site.someone.workers.dev'
+  assert.equal(siteOrigin({ SITE_URL: temporary }, ''), FALLBACK_SITE, 'a job with no visitor uses the real address')
+  assert.equal(siteOrigin({ SITE_URL: temporary }), FALLBACK_SITE)
+  assert.equal(siteOrigin({ SITE_URL: temporary }, 'https://c.example.org/x'), 'https://c.example.org', 'the address a mentor is really on still counts')
+  for (const t of ['https://a.vercel.app', 'https://a.pages.dev', 'https://a.netlify.app:8443']) assert.equal(siteOrigin({ SITE_URL: t }, ''), FALLBACK_SITE, t)
+  assert.equal(siteOrigin({ SITE_URL: 'https://learn.example.org' }, ''), 'https://learn.example.org', 'a real domain still wins')
+  assert.equal(cleanOrigin(temporary), temporary, 'cleanOrigin only checks the shape: "is it set" questions are unchanged')
+})
+
 test('a domain Vercel lists for the project is never trusted: it may not be connected to the site yet', () => {
   const env = { VERCEL_PROJECT_PRODUCTION_URL: 'www.parked.example' }
   assert.equal(siteOrigin(env, ''), FALLBACK_SITE)

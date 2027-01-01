@@ -23,7 +23,7 @@ Button names in the Cloudflare dashboard change now and then. If a label below i
 6. Under **Build variables and secrets** add the values the website is built with. They apply to the build only:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
-   - `SITE_URL` (optional: the build already assumes `https://elltpulse.com`; set it only to build for a different address, such as `https://practice.yourdomain.com`, with no slash and no path at the end). It sets the canonical links, `sitemap.xml`, `robots.txt` and the share-card addresses for every public page.
+   - `SITE_URL` (optional: the build already assumes `https://elltpulse.com`; set it only to build for a different address, such as `https://practice.yourdomain.com`, with no slash and no path at the end). It sets the canonical links, `sitemap.xml`, `robots.txt` and the share-card addresses for every public page. A host's temporary address (`workers.dev`, `pages.dev`, `vercel.app`, `netlify.app`) is ignored and `https://elltpulse.com` is used.
    - `GOOGLE_SITE_VERIFICATION` (optional): the token for verifying the site in Google Search Console with the HTML tag method. See [SEO.md](SEO.md).
    - `VITE_CONTACT_EMAIL` (optional): the address the Privacy page shows. Until it is set the page says the address is being set up.
    - `VITE_SPONSOR_URL` and `VITE_SPONSOR_TITLE` (optional, both needed): switch on the sponsored link. See [GAME.md](GAME.md).
@@ -48,7 +48,7 @@ The website only needs the two values above. The server code (the `/api/*` route
 | `GEMINI_API_KEY` | Secret | AI feedback on writing and speaking |
 | `APPS_SCRIPT_URL` | Text | Your email script's web-app address (see [EMAIL.md](EMAIL.md)) |
 | `APPS_SCRIPT_SECRET` | Secret | Your email script's shared secret |
-| `SITE_URL` | Text | Your site's address (this one is a runtime variable; the build one above is separate). Emails link to it and load the logo from it. Optional: without it emails already use `https://elltpulse.com`, so set it only if the site is at another address |
+| `SITE_URL` | Text | Your site's address (this one is a runtime variable; the build one above is separate). Emails link to it and load the logo from it, and so do the library's pages and sitemap. Optional: without it everything already uses `https://elltpulse.com`, so set it only if the site is at another address. A host's temporary address (`workers.dev`, `pages.dev`, `vercel.app`, `netlify.app`) is ignored, so if this variable still holds your old `workers.dev` address, delete it |
 | `EMAIL_REPLY_TO` | Text | Optional: one address for all replies |
 | `CRON_SECRET` | Secret | Any long random string |
 | `VISITS` | Text | Optional: `off` stops the visit counter ([VISITS.md](VISITS.md)). Leave it out to count |

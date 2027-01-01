@@ -183,7 +183,7 @@ set up but not answering, for an address that is not a built-in article, gives a
 
 Safety: article text is escaped everywhere; the only HTML is what `renderBody` writes (a small fixed set of elements, links only to `/…`, `#…` or `https://…`); the database refuses writes
 from the public key; mentors are checked on the server (`MENTOR_EMAILS`, confirmed address) for every change; the table's checks repeat the limits.
-`SITE_URL`, if set as a **runtime** variable, is the origin the library pages use (the rest of the site reads it at build time); leave it unset to use `https://elltpulse.com`.
+`SITE_URL`, if set as a **runtime** variable, is the origin the library pages use (the rest of the site reads it at build time); leave it unset to use `https://elltpulse.com`. A value that is a host's temporary address (`workers.dev`, `pages.dev`, `vercel.app`, `netlify.app`) is always ignored and the real domain is used instead (`src/lib/siteHosts.js`), because a canonical link or a sitemap line on a temporary address tells search engines that the site lives there. A leftover value like that once made the live sitemap list every page on the workers.dev address; the best fix is still to delete the variable.
 
 Tests: `tests/library.test.mjs` (body format, rules, HTML pieces, escaping, search), `tests/library-api.test.mjs` (the API against a stand-in database, with the built-in articles off),
 `tests/library-builtin.test.mjs` (what each built-in article must be, how the two kinds mix, the API with and without a database, and the links from the rest of the site),

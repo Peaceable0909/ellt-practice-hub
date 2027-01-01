@@ -10,6 +10,7 @@
 import { TRUST_PAGES } from './trust.js'
 import { TOPIC_PAGES, TOPICS_PUBLISHED } from './topics.js'
 import { LIBRARY_PATH, categoryLabel, isoDay, newestDay } from './libraryCore.js'
+import { isTemporaryHost } from './siteHosts.js'
 
 export const SITE_NAME = 'ELLTPulse'
 
@@ -24,10 +25,14 @@ export const LOGO_PATH = '/icon-512.png'
 
 const ORIGIN_SHAPE = /^https:\/\/[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{2,5})?$/i
 
-/** The address of the site: `value` (SITE_URL) when it is a plain https address, otherwise the real domain. No slash at the end. */
+/**
+ * The address of the site: `value` (SITE_URL) when it is a plain https address, otherwise the real domain. No slash at the end.
+ * A host's temporary address (workers.dev, vercel.app, ...) is never the site's address, whatever the setting says (src/lib/siteHosts.js).
+ */
 export function siteOrigin(value) {
   const raw = String(value ?? '').trim().replace(/\/+$/, '')
-  return ORIGIN_SHAPE.test(raw) ? raw : DEFAULT_ORIGIN
+  if (!ORIGIN_SHAPE.test(raw)) return DEFAULT_ORIGIN
+  return isTemporaryHost(raw.replace(/^https:\/\//i, '').replace(/:\d+$/, '')) ? DEFAULT_ORIGIN : raw
 }
 
 // ── the public pages ─────────────────────────────────────────────────────────────────────────────────────────────
