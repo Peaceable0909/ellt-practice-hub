@@ -22,7 +22,7 @@ ELLTPulse is a web app that can be **installed**. A student puts it on their hom
 Honest version, because it is easy to promise too much:
 
 - **Works:** the app opens. Pages a student has already opened open again. The scripts, styles and pictures the app has used are kept. A practice test's typed answers are already saved on the device (`ellt-draft-…`), and a lesson finished without a connection already waits on the device and uploads later (`ellt-learn-pending:…`, see `docs/LEARN.md`).
-- **Does not work:** anything that comes from the database. Today's plan, results, XP and mentor messages need a connection to load; offline, Today shows its "Could not load your plan" message with a "Try again" button. Audio files for listening tests are not kept (they are large), nor is anything from another site (the sign-in service, fonts, ads).
+- **Does not work:** anything that comes from the database. Today's plan, results, XP and mentor messages need a connection to load; offline, Today shows its "Could not load your plan" message with a "Try again" button. Audio files for listening tests are not kept (they are large), nor is anything from another site (the sign-in service, ads). The typefaces are files of the site itself, so they are kept and the pages look the same offline.
 - **A page that was never opened** shows the "You are offline" page, which reloads itself when the connection returns.
 
 The Help answer says exactly this, and the tests keep the Help wording, the Cookies page and the code from drifting apart.

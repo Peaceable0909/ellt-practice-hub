@@ -293,7 +293,8 @@ export default function Landing({ dark, setDark }) {
             </div>
 
             <div className="lp-hero-art" data-drift="-0.06">
-              <div data-intro style={{ '--d': 2 }}>
+              {/* "fade": this block appears in place instead of rising 30px like the headline block (see landing.css) */}
+              <div data-intro="fade" style={{ '--d': 2 }}>
                 <Mascot className="lp-stage" />
                 <TryOne />
               </div>

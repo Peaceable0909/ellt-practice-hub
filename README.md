@@ -23,7 +23,7 @@ Visitors who are not signed in see a home page at the bare address (`/`). It scr
 - It loads on its own, so signed-in students never download it. The tiles need `gsap`, so they come in a second, later download; smooth mouse-wheel scrolling uses `lenis` and is switched on only for a mouse or trackpad.
 - Everything moves only when the visitor has not asked their device for less motion: with "reduce motion" on, the cards simply follow one another, the tiles and strip stand still, and every little picture shows its finished state.
 - Everything it says is a real feature of the app, so change the page when the app changes. The numbers it quotes (review days, challenge size, which buddy parts unlock at which level) are checked against the app by `tests/landing.test.mjs`.
-- The headline font (Fredoka) is loaded from Google Fonts in `index.html`, next to Nunito in `src/index.css`; the privacy page already says so.
+- Both typefaces (Nunito for text, Fredoka for the home page's headlines) are files in `src/fonts/`, served by the site itself: no request goes to Google Fonts and the privacy page says so. Their licence (SIL Open Font License) is `public/fonts/LICENSE.txt`.
 
 ## Game layer: XP, levels and the Daily 5
 

@@ -71,4 +71,4 @@ Afterwards, **Cookie settings** (footer, Legal column, only when ads are live) o
 
 - Open `https://elltpulse.com/ads.txt`: it shows the one line.
 - On a computer, open the site, right-click, **View page source**, and look in the head for `google-adsense-account`. The Google tag is there too, with `type="text/plain"`.
-- With the browser's developer tools open on the Network tab, load any page: there is no request to Google's ad servers. (There is one to Google Fonts for the typefaces; the Privacy page names it.)
+- With the browser's developer tools open on the Network tab, load any page: there is no request to Google's ad servers, and none to any other company either: the typefaces are served by the site itself.

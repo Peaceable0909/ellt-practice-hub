@@ -8,7 +8,7 @@ import { quietCard } from '../PlanBits'
 // Google's ad code is the one thing that could add cookies, and only if the owner switches ads on (ADS_LIVE, src/lib/adsense.js)
 // and the visitor allows them: the wording below follows ADS_LIVE, and tests/adsense.test.mjs holds it to the code.
 
-const UPDATED = '28 December 2026'
+const UPDATED = '1 January 2027'
 
 const code = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 12.5, fontWeight: 600, background: 'var(--bg3)', borderRadius: 6, padding: '1px 6px', wordBreak: 'break-all' }
 
@@ -53,7 +53,7 @@ export default function Cookies(props) {
       <P>The site counts how often it is opened, with a small counter of its own. It uses no cookie and keeps nothing on your device: your browser simply tells our server which kind of page opened, and the server adds one to the day's totals. What is stored is whole numbers, not you. Nothing is counted if your browser sends "Do Not Track" or "Global Privacy Control". The <A to="/privacy#visits">privacy page</A> has the details.</P>
 
       <H2>On other websites</H2>
-      <P>When you use a service run by someone else, that service can set its own cookies on its own page, under its own rules. That is the case when you sign in with Google, and when you pay for something with Stripe, Paystack or Flutterwave. The site also asks Google's servers for its typefaces, which shows Google your IP address. The <A to="/privacy">privacy page</A> says who receives what.</P>
+      <P>When you use a service run by someone else, that service can set its own cookies on its own page, under its own rules. That is the case when you sign in with Google, and when you pay for something with Stripe, Paystack or Flutterwave. The <A to="/privacy">privacy page</A> says who receives what.</P>
 
       {ADS_LIVE ? (<>
         <H2>Cookies from Google, if you allow ads</H2>

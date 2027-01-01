@@ -103,6 +103,15 @@ test('the big picture on the first screen is asked for first, not after the scri
   assert.ok(!/<img className="lp-mascot"[^>]*loading="lazy"/.test(landing), 'the first-screen picture must not be lazy')
 })
 
+test('the picture block fades in where it stands, so the app\'s copy is not measured as a bigger picture after the swap', () => {
+  const css = read('src/components/landing/landing.css')
+  assert.match(css, /\.lp \[data-intro="fade"\]\s*\{\s*animation-name:\s*lp-fade;?\s*\}/)
+  assert.match(css, /@keyframes lp-fade\s*\{\s*from\s*\{\s*opacity:\s*0;?\s*\}\s*\}/)
+  const fade = css.match(/@keyframes lp-fade\s*\{[^}]*\}\s*\}/)[0]
+  assert.ok(!/transform/.test(fade), 'a fade that moves would clip the picture at the bottom of a phone screen again')
+  assert.match(read('src/components/Landing.jsx'), /<div data-intro="fade" style=\{\{ '--d': 2 \}\}>\s*<Mascot/)
+})
+
 test('main.jsx marks the takeover only for the home page, and the home page clears the mark when it is left', () => {
   const main = read('src/main.jsx')
   assert.match(main, /root\.dataset\.prerendered === '\/'/)

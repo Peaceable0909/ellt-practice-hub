@@ -3,6 +3,19 @@
    Colours: cobalt and lime come from the mascot and the share picture; the cards use the app's four skill colours with navy text.
    Anything that moves is inside prefers-reduced-motion: no-preference, so the page is complete and still without it. */
 
+/* The headline typeface, Fredoka, is served from the site itself (src/fonts/, licence in public/fonts/LICENSE.txt), like Nunito (src/index.css).
+   The build preloads the Latin file in the home page (scripts/prerender.mjs). */
+@font-face {
+  font-family: 'Fredoka'; font-style: normal; font-weight: 300 700; font-display: swap;
+  src: url('../../fonts/fredoka-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+141-142, U+160-161, U+178, U+17D-17E, U+192, U+2C7, U+2DD, U+300-301, U+303-304, U+308, U+30C, U+2020, U+20AA;
+}
+@font-face {
+  font-family: 'Fredoka'; font-style: normal; font-weight: 300 700; font-display: swap;
+  src: url('../../fonts/fredoka-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212;
+}
+
 /* There is no bottom bar on this page (the attribute is set by Landing.jsx while the page is open) */
 body[data-lp] { padding-bottom: 0 !important; }
 
@@ -37,6 +50,10 @@ body[data-lp] { padding-bottom: 0 !important; }
   .lp [data-rv][data-in] { animation: lp-rise .85s var(--lp-ease) backwards; animation-delay: calc(var(--d, 0) * 90ms); }
   .lp [data-rv="pop"][data-in] { animation-name: lp-pop; }
   .lp [data-intro] { animation: lp-rise .95s var(--lp-ease) backwards; animation-delay: calc(var(--d, 0) * 110ms + 120ms); }
+  /* The picture block fades in where it stands. If it also rose 30px, its bottom would start below the edge of a phone screen, and the
+     browser would measure the picture smaller when it is first drawn than after the page has been taken over by the app (which starts with the
+     rise already done): Google's Largest Contentful Paint then counts the app's copy as a new, bigger picture and is reported later. */
+  .lp [data-intro="fade"] { animation-name: lp-fade; }
 }
 /* The ready-made copy of the page (before the app takes over) shows everything at once: nothing waits for a script to reveal it. */
 #root[data-prerendered] .lp [data-rv]:not([data-in]) { opacity: 1 !important; }
@@ -51,6 +68,7 @@ body[data-lp] { padding-bottom: 0 !important; }
 .ellt-resumed .lp [data-rv]:not([data-in]) { opacity: 1 !important; }
 .ellt-resumed .lp [data-rv="words"]:not([data-in]) .lp-w > span { transform: none !important; }
 @keyframes lp-rise { from { opacity: 0; transform: translateY(30px); } }
+@keyframes lp-fade { from { opacity: 0; } }
 @keyframes lp-pop { from { opacity: 0; transform: translateY(18px) scale(.82) rotate(calc(var(--r, 0deg) * -2)); } }
 
 /* A heading whose words rise one after another (Landing.jsx splits it; the words are plain text for screen readers) */

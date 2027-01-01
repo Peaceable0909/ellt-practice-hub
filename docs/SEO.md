@@ -118,6 +118,20 @@ the test questions a file of their own, and deliberately does not name the chart
 then downloaded the charts library. `tests/seo-build.test.mjs` builds the site and fails if a public page's first load reaches the charts library,
 the test questions or a big screen, or grows past 300 kB compressed.
 
+### Typefaces
+
+Nunito (all text) and Fredoka (the home page's headlines) are files of the site itself, in `src/fonts/` (see the note there), not Google Fonts: a
+visitor's browser makes no request to a font company, and the text does not wait for a second connection. They are variable fonts, one file per
+alphabet holding every weight. `src/index.css` and `src/components/landing/landing.css` say which letters each file holds, so an ordinary English
+page downloads the Latin file (42 kB and 29 kB) and nothing else; `scripts/prerender.mjs` preloads those Latin files in each built page (the Fredoka one
+on the home page only). `font-display: swap` keeps the text readable in a system font if a file is late. The licence (SIL Open Font License) is published at
+`/fonts/LICENSE.txt`. `tests/fonts.test.mjs` and `tests/seo-build.test.mjs` hold this: no font company's address anywhere, the right letters in the
+right files, a preload on every page, real WOFF2 files that are never written into a style sheet.
+
+The home page's main picture (the mascot) carries `fetchpriority="high"` so the browser asks for it first, and its block fades in where it stands
+instead of rising: a picture that starts below the edge of a phone screen is measured smaller the first time it is drawn than after the app takes
+over, and Google's Largest Contentful Paint would then be reported at the takeover.
+
 ### Settings (both optional)
 
 | Variable | Where | What it does |

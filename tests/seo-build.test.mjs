@@ -4,7 +4,7 @@
 // It takes about half a minute because it really builds, twice (the second time with SITE_URL and the Search Console token set).
 import test, { after, before } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
@@ -319,4 +319,38 @@ test('the home page\'s first load stays small', () => {
   assert.ok(gz < 300 * 1024, `the home page's scripts are ${Math.round(gz / 1024)} kB compressed: something big is loading on every page again (${names.join(', ')})`)
   assert.ok(names.some(n => n.startsWith('react-vendor-')), 'React has a file of its own')
   assert.ok(file(OUT, `assets/${names.find(n => n.startsWith('react-vendor-'))}`).length > 100000, 'the React file is empty: React was put in another file')
+})
+
+
+// ── typefaces ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('every page preloads the Latin file of the text typeface (the home page also the headline one), and the files are real', () => {
+  const preloadsOf = html => tagsOf(head(html), 'link').filter(l => l.rel === 'preload')
+  const assets = readdirSync(join(OUT, 'assets'))
+  const fontFile = prefix => assets.find(n => n.startsWith(`${prefix}-latin-wght-normal-`) && n.endsWith('.woff2'))
+  const nunito = `/assets/${fontFile('nunito')}`
+  const fredoka = `/assets/${fontFile('fredoka')}`
+  assert.ok(fontFile('nunito') && fontFile('fredoka'), 'the build must contain the Latin files of both typefaces')
+  const wanted = path => (path === '/' ? [nunito, fredoka] : [nunito])
+  for (const p of [...PAGES.map(x => x.path), '/404']) {
+    const html = p === '/404' ? file(OUT, '404.html') : page(p)
+    const links = preloadsOf(html)
+    assert.deepEqual(links.map(l => l.href), wanted(p), `${p}: font preloads`)
+    for (const l of links) {
+      assert.equal(l.as, 'font'); assert.equal(l.type, 'font/woff2')
+      assert.ok('crossorigin' in l, `${p}: a font preload needs crossorigin, or the browser fetches the file twice`)
+    }
+  }
+  for (const name of ['app.html', 'library.tpl', 'library-article.tpl']) assert.deepEqual(preloadsOf(file(OUT, name)).map(l => l.href), [nunito], `${name}: font preloads`)
+  // every alphabet file really is a separate WOFF2 file (none was written into a style sheet)
+  const woff = assets.filter(n => n.endsWith('.woff2'))
+  assert.equal(woff.length, 5, `expected five font files, found ${woff.join(', ')}`)
+  for (const n of woff) assert.equal(readFileSync(join(OUT, 'assets', n)).subarray(0, 4).toString('latin1'), 'wOF2', `${n} is not a WOFF2 file`)
+  for (const n of assets.filter(x => x.endsWith('.css'))) assert.ok(!/data:(font|application\/(font|x-font|octet))/.test(file(OUT, `assets/${n}`)), `${n} carries a font as text`)
+})
+
+test('nothing in the built site points at a font company', () => {
+  const all = [...readdirSync(OUT).filter(n => /\.(html|txt|xml|webmanifest|json)$/.test(n)), ...readdirSync(join(OUT, 'assets')).filter(n => /\.(css|js)$/.test(n)).map(n => `assets/${n}`)]
+  for (const name of all) assert.ok(!/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(file(OUT, name)), `${name} still names Google Fonts`)
+  assert.ok(file(OUT, 'fonts/LICENSE.txt').includes('SIL Open Font License'), 'the font licence is published at /fonts/LICENSE.txt')
 })
