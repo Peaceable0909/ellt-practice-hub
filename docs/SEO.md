@@ -26,12 +26,12 @@ to find, read and trust, and keep everything private out of the way.
 | `/about` | About ELLTPulse: free English exam practice | What the site is, what it is not |
 | `/whats-new` | What's new: latest changes | Changes people can see |
 | `/help` | Help centre and FAQ | Common questions |
-| `/contact` | Contact us | How to reach us, report a problem |
-| `/terms` | Terms of use | The rules, in plain language |
+| `/contact` | Contact ELLTPulse: ask a question or report a problem | How to reach us, report a problem |
+| `/terms` | Terms of use: the rules for using ELLTPulse | The rules, in plain language |
 | `/cookies` | Cookies and storage | Everything kept in the browser |
-| `/ai` | How we use AI | Where AI is used and how far to trust it |
+| `/ai` | How ELLTPulse uses AI, and how far to trust it | Where AI is used and how far to trust it |
 | `/disclaimer` | Exam disclaimer | Independent study tool, not an exam board |
-| `/accessibility` | Accessibility | What helps, what is still missing |
+| `/accessibility` | Accessibility: how ELLTPulse works for different users | What helps, what is still missing |
 | `/english-learning` | Learn English online: a simple study plan | Study guide: how to learn English on your own |
 | `/english-grammar-practice` | English grammar practice: rules and exercises | Study guide: the grammar mistakes that cost marks |
 | `/english-vocabulary-practice` | English vocabulary: learn words that stick | Study guide: remembering and using words |
@@ -241,6 +241,7 @@ price, a pass mark you have not read, or "official".
 | `tests/worker.test.mjs` | The Worker's routing: files, the app shell, real 404s, redirects, only-GET, the Vercel and `_headers` rules |
 | `tests/headers.test.mjs` | The security headers and content security policy ([SECURITY.md](SECURITY.md)): the policy, the file the build writes, the Worker's headers, `vercel.json`, and that the app's code uses nothing the policy blocks |
 | `tests/sponsor.test.mjs`, `tests/trust.test.mjs` | `robots.txt` and `sitemap.xml` text, and that no public page is taken for part of the app |
+| `tests/securityFiles.test.mjs` | The database check's text and its read-only promise, `SECURITY.md`, `security.txt`, `dependabot.yml`, and the Daily 5 page's explanation (true words, links, more than 190 words) |
 
 ## Things to decide (the owner's, not the code's)
 
@@ -305,6 +306,21 @@ work, links to other pages stay inside the app); a mentor writing, saving, publi
 processing time per library page (1 to 3 ms, free plan limit 10 ms).
 
 **Not claimed.** There are **no articles yet**, so nothing in the library is listed or can rank. Whether Google lists the articles, and when, is up to Google.
+
+### Stage 4: after the audit of 1 January 2027
+
+A full check of the site for search readiness (and speed and safety, which [SECURITY.md](SECURITY.md) reports) found the foundation sound and a few small things to improve. Nothing was redesigned and nothing was removed.
+
+**Checked on the built site** (a one-off scan of every built page; the build test `tests/seo-build.test.mjs` keeps checking most of this on every build): of the **22 pages that may be listed**, **22** have exactly one `<h1>`, a canonical address that points at the page itself, a title of 15 to 60 characters and a description of 80 to 160, a share card (`og:` and `twitter:` tags), structured data that parses, and no picture without alt text; none has a title or a description that another page has; all 22 are in `sitemap.xml`, which lists nothing else; `robots.txt` names the sitemap and blocks no search engine. The shortest titles were 22 to 27 characters.
+
+**Changed.**
+- Four short titles say more: `/contact`, `/terms`, `/ai` and `/accessibility` (the table above). The `/whats-new` description is longer.
+- The **Daily 5** page (`/play`) had 113 words a crawler could read. It now has 246: a short section under the Start button, "How the Daily 5 works", says what the five questions are, that an answer comes with a short reason, that no account is needed, that what you answered stays on your own device, and links to the study guides and the sign-up. It is shown only before the first question, outside the mascot grid.
+- Speed (the same round, pull requests #68 and #69): the first screen shows at once, heavy screens load when opened, and the two typefaces are served from the site itself instead of Google Fonts. Home page, measured on the build machine in a phone-sized browser (lab numbers, not what real visitors see): first paint 3.98 to 4.58 s before and 1.16 s after; largest element 5.2 to 5.9 s before and 2.64 s after; layout shift 0.0014 (the target is 0.1 or less).
+
+**Left as it is, on purpose.** `/play/`, `/index.html`, `/play.html` and `//about` answer with a **307** (temporary) redirect. That status comes from Cloudflare's own handling of static files; changing it to **301** would mean sending every `.html` and trailing-slash address through the Worker (more Worker calls against the free plan's 100,000 a day, and a change to how files are found that cannot be tried in Cloudflare's own runtime from here). Nothing on the site links to those addresses (checked in the built pages and the sitemap), and Google follows a 307 too. If it is ever wanted, a free Cloudflare **Redirect Rule** does it from the dashboard without touching the code.
+
+**Not done, and not claimed.** Nothing says a page is listed, ranked or indexed: that is Google's decision, and Search Console (below) is where to watch it. The scan reads the build, not what Google has stored. The contact page still says the contact address is "being set up"; a public address (`VITE_CONTACT_EMAIL`, see above) helps people and is something Google's quality guidance and ad reviewers look for on a site like this.
 
 ### Not done yet
 

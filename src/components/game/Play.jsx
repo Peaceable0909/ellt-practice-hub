@@ -72,6 +72,25 @@ function PlayDay({ today, loggedIn, dark, setDark }) {
     </div>
   )
 
+  // What the page is, in words a search engine and a first-time visitor can both read. It is only shown before the first question.
+  const about = (
+    <section className="d5-about" aria-labelledby="d5-about-h">
+      <h2 id="d5-about-h">How the Daily 5 works</h2>
+      <p>
+        Every day there are five new questions, and everyone gets the same five: one on vocabulary, one on word choice, one on grammar, one on fixing a
+        sentence and one on reading a short text. After each answer you see whether it was right and a short reason why, and at the end you get a score
+        out of five that you can share with friends.
+      </p>
+      <p>
+        It is free, and you do not need an account. What you answered stays on your own device, only to count your days in a row. A new Daily 5 opens at midnight.
+      </p>
+      <p>
+        Want more? <Link to="/english-learning">Read the study guides</Link> for IELTS, Oxford ELLT, Duolingo English Test, Pearson PTE, TOEFL and other English tests,
+        or <Link to={loggedIn ? '/today' : '/today?signup=1'}>{loggedIn ? 'open the app' : 'make a free account'}</Link> for full practice tests.
+      </p>
+    </section>
+  )
+
   const cta = (
     <div style={{ ...quietCard, marginTop: 18, padding: '16px 16px 14px', textAlign: 'center' }}>
       <div style={{ fontSize: 17, fontWeight: 900, color: 'var(--text)', marginBottom: 4 }}>Want more than five questions?</div>
@@ -87,7 +106,7 @@ function PlayDay({ today, loggedIn, dark, setDark }) {
   return (
     <PublicShell loggedIn={loggedIn} dark={dark} setDark={setDark} wide>
       <AudioUnlock />
-      {phase === 'intro' && intro}
+      {phase === 'intro' && <>{intro}{about}</>}
 
       {phase === 'playing' && (
         <section aria-label="Daily 5" className="d5-focus" style={{ ...quietCard, padding: 16 }}>

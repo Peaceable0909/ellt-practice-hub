@@ -160,8 +160,10 @@ export function Field({ label, hint, htmlFor, children }) {
   )
 }
 
-/** The one-time database setup: the steps, the text to copy, and a Copy button. It is safe to run twice, so it also adds what a later version needs. `sql` is the Admin tables unless another set is given (the league's). */
-export function SqlSetup({ title, intro, sql = ADMIN_SQL }) {
+const SETUP_STEPS = ['Press Copy.', 'Open your project in Supabase and choose SQL Editor.', 'Paste, then press Run. It is safe to run twice.', 'Come back and press Refresh.']
+
+/** The one-time database setup: the steps, the text to copy, and a Copy button. It is safe to run twice, so it also adds what a later version needs. `sql` is the Admin tables unless another set is given (the league's). `steps` replaces the four usual steps (the security check has its own). */
+export function SqlSetup({ title, intro, sql = ADMIN_SQL, steps = SETUP_STEPS }) {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try { await navigator.clipboard.writeText(sql); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch { setCopied(false) }
@@ -170,10 +172,7 @@ export function SqlSetup({ title, intro, sql = ADMIN_SQL }) {
     <Card title={title}>
       {intro && <p style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--textM)', lineHeight: 1.55, margin: '2px 0 6px' }}>{intro}</p>}
       <ol style={{ margin: '4px 0 10px', paddingLeft: 20, fontSize: 13, fontWeight: 600, color: 'var(--text)', lineHeight: 1.7 }}>
-        <li>Press Copy.</li>
-        <li>Open your project in Supabase and choose SQL Editor.</li>
-        <li>Paste, then press Run. It is safe to run twice.</li>
-        <li>Come back and press Refresh.</li>
+        {steps.map(step => <li key={step}>{step}</li>)}
       </ol>
       <pre style={{ margin: 0, padding: 12, borderRadius: 12, background: 'var(--bg3)', color: 'var(--text)', fontSize: 12, lineHeight: 1.55, overflowX: 'auto', whiteSpace: 'pre', tabSize: 2, maxHeight: 320 }}><code>{sql}</code></pre>
       <div style={{ marginTop: 10 }}><Btn small tone="blue" onClick={copy}><Copy size={14} aria-hidden="true" /> {copied ? 'Copied' : 'Copy'}</Btn></div>

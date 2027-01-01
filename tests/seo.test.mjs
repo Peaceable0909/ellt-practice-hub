@@ -246,7 +246,7 @@ test('applyHead moves the open page to another page\'s head, and a second call c
   assert.deepEqual(snapshot(doc), once, 'nothing is added twice')
 
   applyHead(doc, buildHead('/terms', ORIGIN))
-  assert.equal(doc.title, 'Terms of use | ELLTPulse')
+  assert.equal(doc.title, 'Terms of use: the rules for using ELLTPulse')
   assert.equal(doc.head.querySelector('link[rel="canonical"]').getAttribute('href'), `${ORIGIN}/terms`)
   assert.equal(doc.head.children.filter(c => c.tag === 'link').length, 1)
 

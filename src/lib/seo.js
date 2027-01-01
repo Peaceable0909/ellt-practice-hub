@@ -64,14 +64,14 @@ const TRUST_SEO = {
   },
   '/whats-new': {
     schema: 'WebPage', title: "What's new: latest changes | ELLTPulse",
-    description: 'What has changed on ELLTPulse lately: new units, new practice, and fixes you can see.',
+    description: 'What has changed on ELLTPulse lately: new lessons and units, new practice, improvements to the app, and fixes you can see.',
   },
   '/help': {
     modified: '2026-12-30', schema: 'WebPage', title: 'Help centre and FAQ | ELLTPulse',
     description: 'Answers to common questions about ELLTPulse: accounts, passwords, lessons, the Daily 5, XP, speaking practice and your information.',
   },
   '/contact': {
-    modified: '2026-12-24', schema: 'ContactPage', title: 'Contact us | ELLTPulse',
+    modified: '2026-12-24', schema: 'ContactPage', title: 'Contact ELLTPulse: ask a question or report a problem',
     description: 'How to reach ELLTPulse, report a problem, ask about your information, or tell us about a mistake in a lesson.',
   },
   '/delete-account': {
@@ -79,7 +79,7 @@ const TRUST_SEO = {
     description: 'How to delete your ELLTPulse account and everything kept on it: what is removed, what is kept for a short time, and what to do if you cannot log in.',
   },
   '/terms': {
-    modified: '2026-12-30', schema: 'WebPage', title: 'Terms of use | ELLTPulse',
+    modified: '2026-12-30', schema: 'WebPage', title: 'Terms of use: the rules for using ELLTPulse',
     description: 'The rules for using ELLTPulse, in plain language: who can use it, how to use it fairly, what your scores mean and what we cannot promise.',
   },
   '/cookies': {
@@ -87,7 +87,7 @@ const TRUST_SEO = {
     description: "ELLTPulse sets no cookies of its own. This page lists everything it keeps in your browser's storage, why, and for how long.",
   },
   '/ai': {
-    schema: 'WebPage', title: 'How we use AI | ELLTPulse',
+    schema: 'WebPage', title: 'How ELLTPulse uses AI, and how far to trust it',
     description: 'Where ELLTPulse uses AI, what it sends, who sees the feedback and why you should treat it as a second opinion, not an examiner.',
   },
   '/disclaimer': {
@@ -95,7 +95,7 @@ const TRUST_SEO = {
     description: 'ELLTPulse is an independent study tool, not an exam board. What your practice scores mean, where the questions come from, and who owns what.',
   },
   '/accessibility': {
-    schema: 'WebPage', title: 'Accessibility | ELLTPulse',
+    schema: 'WebPage', title: 'Accessibility: how ELLTPulse works for different users',
     description: 'What ELLTPulse does for people who use it in different ways, what it does not do yet, and how to tell us what would help.',
   },
 }

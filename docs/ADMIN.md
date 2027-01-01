@@ -97,6 +97,7 @@ The **League** screen is where reported names land (the league itself is explain
 
 - A viewer (a mentor while `ADMIN_EMAILS` is not set) sees the names and gets no buttons.
 - Everything you do is one line in the history on the System screen (with the league name, never an email address).
+- At the bottom of the System screen, always there, is **Check the database locks (read-only, safe any time)**: a Copy button for `docs/sql/security-check.sql`. Paste it in Supabase's SQL Editor and press Run to get one table that says whether each table is locked the way the site expects ([SECURITY.md](SECURITY.md#the-database-check-supabase) says how to read it). It only reads.
 - If the league tables do not exist yet, the screen says so and shows the one step to run (`docs/sql/league.sql`, with a Copy button). The same text is on the System screen.
 - **Chat between friends** is the last part of this screen ([CHAT.md](CHAT.md), next section). **Friends** ([FRIENDS.md](FRIENDS.md)) are not shown here: the owner does not see who is friends with whom. The System screen has a "Friends tables" row and a "Friends in the league" row, and, once the league step is done and friends are still missing, a box with `docs/sql/friends.sql` and a Copy button. **Remove from league** also deletes the friend requests that student sent (their friendships stay for **Restore**).
 
