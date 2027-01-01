@@ -82,10 +82,10 @@ const CONFIGURED = { VITE_SUPABASE_URL: URL_BASE, VITE_SUPABASE_ANON_KEY: ANON, 
 const UNCONFIGURED = { VITE_SUPABASE_URL: undefined, VITE_SUPABASE_ANON_KEY: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined, SITE_URL: undefined }
 
 /** One request to the Worker with the built site behind it. `db` is the database stand-in (or none); `vars` are the settings. */
-async function ask(path, { db, vars = CONFIGURED, method = 'GET', origin = SITE, headers } = {}) {
+async function ask(path, { db, vars = CONFIGURED, method = 'GET', origin = SITE, headers, assets = siteAssets(OUT) } = {}) {
   const calls = []
   const fetchImpl = db ? db.fetch : async (...a) => { calls.push(a); throw new Error('the page should not have called the database') }
-  const res = await withWorld({ env: vars, fetch: fetchImpl }, () => handle(new Request(`${origin}${path}`, { method, headers }), { ASSETS: siteAssets(OUT) }))
+  const res = await withWorld({ env: vars, fetch: fetchImpl }, () => handle(new Request(`${origin}${path}`, { method, headers }), { ASSETS: assets }))
   const text = await res.text()
   return { res, text, status: res.status, calls, header: name => res.headers.get(name) }
 }
@@ -407,6 +407,54 @@ test('with the database not answering, a library page says "try again" (503) and
   const map = await ask('/sitemap.xml', { db })
   assert.equal(map.status, 200)
   assert.equal(map.text, file('sitemap.xml'))
+})
+
+// The host puts the safety headers on the files it serves (public/_headers), the templates among them. The Worker writes the library's pages
+// itself, so it passes those headers on: the page runs exactly the scripts its template has, and nothing else the template says (noindex) comes along.
+const POLICY = `default-src 'self'; script-src 'self' 'sha256-${'B'.repeat(43)}='`
+function templatesWithHeaders(extra) {
+  const assets = siteAssets(OUT)
+  return { fetch: async request => {
+    const res = await assets.fetch(request)
+    if (!/\.tpl$/.test(new URL(request.url).pathname)) return res
+    const headers = new Headers(res.headers)
+    for (const [k, v] of Object.entries(extra)) headers.set(k, v)
+    return new Response(await res.text(), { status: res.status, headers })
+  } }
+}
+
+test('a library page carries the safety headers of the template it is made from, and not the template\'s own noindex or caching', async () => {
+  const db = fakeLibraryDb({ rows: TWO() })
+  const assets = templatesWithHeaders({
+    'Content-Security-Policy': POLICY, 'X-Frame-Options': 'SAMEORIGIN', 'Strict-Transport-Security': 'max-age=31536000',
+    'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'max-age=999999',
+  })
+  for (const path of ['/library', '/library/article-number-1']) {
+    const { status, header } = await ask(path, { db, assets })
+    assert.equal(status, 200, path)
+    assert.equal(header('content-security-policy'), POLICY, `${path}: the policy of the template`)
+    assert.equal(header('x-content-type-options'), 'nosniff', path)
+    assert.equal(header('permissions-policy') !== null, true, path)
+    assert.equal(header('x-robots-tag'), null, `${path}: a public page must not inherit the template's noindex`)
+    assert.equal(header('cache-control'), 'public, max-age=30', path)
+  }
+})
+
+test('a library page made from a template that has no policy sends the basic headers and invents no policy', async () => {
+  const db = fakeLibraryDb({ rows: TWO() })
+  const { status, header } = await ask('/library', { db })
+  assert.equal(status, 200)
+  assert.equal(header('content-security-policy'), null)
+  for (const name of ['x-content-type-options', 'x-frame-options', 'strict-transport-security', 'referrer-policy', 'permissions-policy', 'cross-origin-opener-policy']) assert.ok(header(name), name)
+})
+
+test('the "try again" page has a small policy of its own and the basic headers', async () => {
+  const db = fakeLibraryDb({ rows: TWO(), down: true })
+  const { status, header } = await ask('/library', { db })
+  assert.equal(status, 503)
+  assert.equal(header('content-security-policy'), "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'")
+  assert.equal(header('x-content-type-options'), 'nosniff')
+  assert.ok(header('strict-transport-security'))
 })
 
 test('a broken database cannot touch any other page, and the other pages never reach it', async () => {

@@ -54,6 +54,7 @@ Afterwards, **Cookie settings** (footer, Legal column, only when ads are live) o
 - Do not edit the script tag, and do not put ads on answers, results or exam screens.
 - The site is for people aged 13 and over. If AdSense asks whether the site is directed at children under 13, the true answer is no.
 - Keep the Privacy and Cookies pages true. They already describe Google's cookies for the live state, including the opt-out links Google requires (Ads Settings, aboutads.info, Google's partner-sites page).
+- **The site's content security policy steps aside while ads are on.** With `VITE_ADSENSE_LIVE=true` the build sends only the rules that cannot disturb ads, because Google supports only a per-page random-nonce policy for its ad code (<https://support.google.com/adsense/answer/16283098>). Details in [SECURITY.md](SECURITY.md). If ads ever stop showing after a change to the headers, set the build variable `CSP_MODE` to `off`, rebuild, and look again.
 
 ## Where everything is
 

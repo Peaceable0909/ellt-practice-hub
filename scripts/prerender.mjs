@@ -11,6 +11,7 @@
 //   library.tpl, library-article.tpl   the same two pages with a marker wherever an article's words go. The Worker fills them in for
 //                 each visit (worker/library.js), because the articles live in the database and change without a new build.
 //   robots.txt, sitemap.xml
+//   _headers      the rules public/_headers holds, and the security headers and content security policy for every address (scripts/headers.mjs)
 //
 // The pages are drawn by src/entry-server.jsx, built here with Vite's server build, then written into the HTML Vite made.
 // If any step fails the build fails: a half-written site must never be deployed.
@@ -23,6 +24,8 @@ import { pathToFileURL } from 'node:url'
 import { PAGES, buildHead, buildRobots, buildSitemap, headHtml, siteOrigin } from '../src/lib/seo.js'
 import { TOPIC_PAGES } from '../src/lib/topics.js'
 import { LIBRARY_PATH } from '../src/lib/libraryCore.js'
+import { adsLive } from '../src/lib/adsense.js'
+import { writeHeadersFile } from './headers.mjs'
 
 const START = '<!--seo:start-->'
 const END = '<!--seo:end-->'
@@ -95,7 +98,7 @@ function intoTemplate(template, { head, body, route, tags, keepMarkers = false }
   return html
 }
 
-export default function prerender({ origin: rawOrigin, verification: rawVerification = '' } = {}) {
+export default function prerender({ origin: rawOrigin, verification: rawVerification = '', cspMode: rawCspMode = '' } = {}) {
   const origin = siteOrigin(rawOrigin)
   const verification = verificationToken(rawVerification)
   let config
@@ -168,6 +171,12 @@ export default function prerender({ origin: rawOrigin, verification: rawVerifica
       } finally {
         rmSync(serverDir, { recursive: true, force: true })
       }
+
+      // Last, because the content security policy names the inline scripts of the pages above by their hash
+      const headers = writeHeadersFile({
+        publicDir: config.publicDir, outDir, supabase: config.env?.VITE_SUPABASE_URL, adsLive: adsLive(config.env), mode: rawCspMode,
+      })
+      config.logger.info(`security headers written; content security policy: ${headers.adsLive ? 'ads are on, so only the rules that cannot disturb ads' : headers.mode}, ${headers.hashes.length} inline script(s) allowed by hash`)
     },
   }
 }

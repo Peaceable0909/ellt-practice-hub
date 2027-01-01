@@ -59,6 +59,10 @@ A student who is about to start a new unit can be shown **one short ad first** (
 
 The site is connected to AdSense: `public/ads.txt`, the account meta tag and Google's script tag (kept inactive with `type="text/plain"`) are in place. Google's ad code loads only when the build variable `VITE_ADSENSE_LIVE` is `true` **and** the visitor taps "Allow ads", and only on pages that can carry ads (`AD_PAGE_PREFIXES` in `src/lib/adsense.js`). The steps, and why it is built this way, are in `docs/ADSENSE.md`.
 
+## Security headers
+
+Every page and file is sent with safety headers (https only, no framing by other sites, no guessing of file types, a short list of what the browser may ask for) and a **content security policy**: a list of where scripts, pictures and data may come from, so that a script someone injects into a page is refused. The list is in `src/lib/securityHeaders.js`; the build writes it into `dist/_headers`, and the Worker adds the same kind of headers to the answers it writes itself. A build variable `CSP_MODE` (`report-only` or `off`) is the emergency switch if the policy ever blocks something, and the policy steps aside for Google's ad code while `VITE_ADSENSE_LIVE` is `true`. See [docs/SECURITY.md](docs/SECURITY.md).
+
 ## Profile pictures
 
 Each student builds a **buddy** at `/profile` (husky, cat, bear or bunny, with fur, face, extras and a background; a new part unlocks at every level from 2 to 10, from an explorer hat to a golden halo). It shows in the top bar, on the level card and to mentors. There are no uploads, so nothing needs moderating, and the choice is saved in the student's own account with no new table. See [docs/PROFILE.md](docs/PROFILE.md).

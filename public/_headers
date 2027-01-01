@@ -1,8 +1,9 @@
-# Cloudflare reads this file; Vercel ignores it.
-/*
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
-  X-Frame-Options: SAMEORIGIN
+# Cloudflare reads this file; Vercel ignores it (vercel.json has the same headers).
+#
+# The rule for every address (/*) is not here: the build adds it when it writes dist/_headers (scripts/headers.mjs), because the content security
+# policy names the scripts that may run by their hash, and those are only known once the pages are written. The headers themselves (nosniff,
+# Referrer-Policy, frame rules, HSTS, Permissions-Policy, the policy) are in src/lib/securityHeaders.js and explained in docs/SECURITY.md.
+# Cloudflare's limits: 100 rules, 2,000 characters in a line. The build stops if the finished file is over them.
 
 # The empty shell of the signed-in app and the "page not found" page must never be listed by a search engine
 # (worker/router.js adds the same header when it serves them for other addresses).

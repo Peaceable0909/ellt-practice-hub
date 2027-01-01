@@ -27,6 +27,7 @@ Button names in the Cloudflare dashboard change now and then. If a label below i
    - `GOOGLE_SITE_VERIFICATION` (optional): the token for verifying the site in Google Search Console with the HTML tag method. See [SEO.md](SEO.md).
    - `VITE_CONTACT_EMAIL` (optional): the address the Privacy page shows. Until it is set the page says the address is being set up.
    - `VITE_SPONSOR_URL` and `VITE_SPONSOR_TITLE` (optional, both needed): switch on the sponsored link. See [GAME.md](GAME.md).
+   - `CSP_MODE` (optional, an emergency switch): `report-only` or `off`. Leave it out. It is only for the day the site's content security policy blocks something it should not. See [SECURITY.md](SECURITY.md).
 
    These are baked into the website when it is built, so after you change one, run a new build (Deployments → Retry build, or push any small commit) or nothing changes.
 7. Save and deploy. After a minute or two you get a test address like `https://ellt-practice-hub.<your-name>.workers.dev`.
@@ -178,4 +179,5 @@ Waiting for another service, such as Gemini or Supabase, does not count as proce
 - `worker/index.js` is the entry point and `worker/router.js` holds the routing and the timer's work (the ten-minute tick: the daily emails, the morning summary and the due emails for later). Both are tested in `tests/worker.test.mjs`.
 - `wrangler.jsonc` serves `dist/` as static files and sends `/api/*`, `/library`, `/library/*` and `/sitemap.xml` to the Worker first (`run_worker_first`). Any other address that is not a file also reaches the Worker, which answers the signed-in app's addresses with the app shell (`noindex`) and everything else with a real 404 (`worker/router.js`, `docs/SEO.md`).
 - Add every new `api/*.js` file to the route table in `worker/router.js`. A test fails if you forget.
+- The security headers and the content security policy are written into `dist/_headers` by the build and added by the Worker to the answers it writes itself (`src/lib/securityHeaders.js`, [SECURITY.md](SECURITY.md)). Cloudflare applies `_headers` to the files it serves, not to answers the Worker writes, which is why the Worker adds them too.
 - To try it locally: `npm run build`, create a `.dev.vars` file (git-ignored) with the same names as step 2, then run `npx wrangler dev`.

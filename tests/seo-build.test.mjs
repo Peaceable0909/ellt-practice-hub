@@ -1,9 +1,11 @@
 // Builds the real site (the same `vite build` the host runs) and checks what search engines, link previews and visitors get:
 // one title, description and canonical address per page, no accidental noindex, no private page listed, working internal links,
 // alt text, one h1, valid structured data, a correct sitemap.xml and robots.txt, and the Worker's answers for every kind of address.
-// It takes about half a minute because it really builds, twice (the second time with SITE_URL and the Search Console token set).
+// It takes about half a minute because it really builds, three times (the second time with SITE_URL and the Search Console token set,
+// the third with Google ads switched on and the content security policy only reporting).
 import test, { after, before } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
@@ -12,11 +14,13 @@ import { build } from 'vite'
 import { handle } from '../worker/router.js'
 import { APP_PATHS, DEFAULT_ORIGIN, PAGES, PUBLIC_PATHS, buildHead, headHtml, isAppPath, pageFor } from '../src/lib/seo.js'
 import { fileOf } from '../scripts/prerender.mjs'
+import { BASE_HEADERS, CLOUDFLARE_BEACON_HOST, buildCsp } from '../src/lib/securityHeaders.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const OUT = join(root, 'node_modules/.cache', `ellt-test-site-${process.pid}`)
 const OUT2 = join(root, 'node_modules/.cache', `ellt-test-site2-${process.pid}`)
-const ENV_KEYS = ['SITE_URL', 'GOOGLE_SITE_VERIFICATION', 'VITE_ADSENSE_LIVE', 'VITE_CONTACT_EMAIL']
+const OUT3 = join(root, 'node_modules/.cache', `ellt-test-site3-${process.pid}`)
+const ENV_KEYS = ['SITE_URL', 'GOOGLE_SITE_VERIFICATION', 'VITE_ADSENSE_LIVE', 'VITE_CONTACT_EMAIL', 'VITE_SUPABASE_URL', 'CSP_MODE']
 
 async function buildInto(outDir, env) {
   const saved = Object.fromEntries(ENV_KEYS.map(k => [k, process.env[k]]))
@@ -27,7 +31,7 @@ async function buildInto(outDir, env) {
 }
 
 before(async () => { await buildInto(OUT, {}) }, { timeout: 240000 })
-after(() => { rmSync(OUT, { recursive: true, force: true }); rmSync(OUT2, { recursive: true, force: true }) })
+after(() => { for (const dir of [OUT, OUT2, OUT3]) rmSync(dir, { recursive: true, force: true }) })
 
 // ── reading HTML (no browser, so a few plain helpers) ─────────────────────────────────────────────
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'" }
@@ -264,7 +268,7 @@ test('ads.txt is exactly Google\'s line, and the headers file marks the app shel
 // ── SITE_URL and the Search Console token ────────────────────────────────────────────────────────
 
 test('SITE_URL and the Search Console token reach every page, the sitemap and robots.txt', async () => {
-  await buildInto(OUT2, { SITE_URL: 'https://staging.example.org/', GOOGLE_SITE_VERIFICATION: 'AbCdEfGhIjKlMnOp_-0123456789' })
+  await buildInto(OUT2, { SITE_URL: 'https://staging.example.org/', GOOGLE_SITE_VERIFICATION: 'AbCdEfGhIjKlMnOp_-0123456789', VITE_SUPABASE_URL: 'https://abcdefghijklmnop.supabase.co' })
   for (const p of PAGES) {
     const html = page(p.path, OUT2)
     const url = p.path === '/' ? 'https://staging.example.org/' : `https://staging.example.org${p.path}`
@@ -277,6 +281,87 @@ test('SITE_URL and the Search Console token reach every page, the sitemap and ro
   assert.ok(!file(OUT2, 'sitemap.xml').includes('elltpulse.com'))
   assert.ok(file(OUT2, 'robots.txt').includes('Sitemap: https://staging.example.org/sitemap.xml'))
   assert.ok(!file(OUT2, 'app.html').includes('google-site-verification'))
+  // the policy allows exactly the database address the site was built with
+  assert.match(file(OUT2, '_headers'), /connect-src 'self' https:\/\/abcdefghijklmnop\.supabase\.co;/)
+  assert.ok(!file(OUT2, '_headers').includes('*.supabase.co'))
+}, { timeout: 240000 })
+
+// ── security headers and the content security policy ─────────────────────────────────────────────
+
+/** The hash of every script a browser would run from the page itself, found by a reader of its own (not the one the build uses). */
+function inlineScriptHashes(dir) {
+  const hashes = new Map()
+  const walk = folder => {
+    for (const name of readdirSync(folder)) {
+      const path = join(folder, name)
+      if (name === 'assets' || name === 'node_modules') continue
+      if (statSync(path).isDirectory()) { walk(path); continue }
+      if (!/\.(html|tpl)$/.test(name)) continue
+      for (const m of readFileSync(path, 'utf8').matchAll(/<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/gi)) {
+        if (/type\s*=\s*["']?(application\/(ld\+)?json|text\/plain)/i.test(m[1])) continue
+        const hash = `'sha256-${createHash('sha256').update(m[2]).digest('base64')}'`
+        hashes.set(hash, [...(hashes.get(hash) ?? []), name])
+      }
+    }
+  }
+  walk(dir)
+  return hashes
+}
+/** The header lines of the rule for every address in a built _headers file. */
+function everyAddressRule(text) {
+  const blocks = [...text.matchAll(/^\/\*\n((?:[ \t]+.*\n?)+)/gm)]
+  assert.equal(blocks.length, 1, 'exactly one rule for every address (two would send each header twice)')
+  return Object.fromEntries(blocks[0][1].trimEnd().split('\n').map(l => { const i = l.indexOf(':'); return [l.slice(0, i).trim(), l.slice(i + 1).trim()] }))
+}
+
+test('the built headers file gives every address the basic headers and a content security policy that trusts exactly the scripts the built pages contain', () => {
+  const text = file(OUT, '_headers')
+  const rule = everyAddressRule(text)
+  for (const [name, value] of Object.entries(BASE_HEADERS)) assert.equal(rule[name], value, name)
+  const policy = rule['Content-Security-Policy']
+  assert.ok(policy, 'the policy is in force')
+  assert.ok(!('Content-Security-Policy-Report-Only' in rule))
+  const trusted = policy.match(/script-src ([^;]+)/)[1].split(' ')
+  const hashesInPolicy = trusted.filter(s => s.startsWith("'sha256-"))
+  const inPages = inlineScriptHashes(OUT)
+  assert.deepEqual([...hashesInPolicy].sort(), [...inPages.keys()].sort(), 'the policy names every inline script of every page, and no other')
+  assert.ok(inPages.size >= 2 && inPages.size <= 6, `${inPages.size} inline scripts: every one is trusted by the policy, so keep them few and small`)
+  assert.deepEqual(trusted.filter(s => !s.startsWith("'sha256-")), ["'self'", CLOUDFLARE_BEACON_HOST])
+  // the start-up script of every page (it marks a signed-in student before the page is drawn) is among them
+  const startUp = [...readFileSync(join(OUT, 'index.html'), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1])
+  assert.equal(startUp.length, 1, 'the home page has one classic inline script: the start-up script')
+  assert.ok(hashesInPolicy.includes(`'sha256-${createHash('sha256').update(startUp[0]).digest('base64')}'`), 'the start-up script is trusted')
+  assert.equal(policy, buildCsp({ scriptHashes: hashesInPolicy, supabase: '' }), 'the file holds exactly what buildCsp gives for those scripts')
+  // the limits Cloudflare reads the file by
+  assert.ok(text.split('\n').every(l => l.length <= 2000))
+  assert.ok(text.split('\n').filter(l => /^\S/.test(l) && !l.startsWith('#')).length <= 100)
+  // the hand-written rules are all still there
+  for (const path of ['/app', '/404', '/offline', '/offline.html', '/library.tpl', '/library-article.tpl', '/sw.js', '/assets/*', '/audio/*', '/brand/*']) assert.ok(text.includes(`\n${path}\n`) || text.startsWith(`${path}\n`), `${path} keeps its rule`)
+})
+
+test('every inline script of every built page is one the policy trusts, none is written with an event attribute or a javascript: address, and the offline page is covered too', () => {
+  const trusted = new Set(everyAddressRule(file(OUT, '_headers'))['Content-Security-Policy'].match(/'sha256-[^']+'/g))
+  const seen = inlineScriptHashes(OUT)
+  for (const [hash, names] of seen) assert.ok(trusted.has(hash), `${names.join(', ')}: an inline script the policy does not trust (it would not run)`)
+  assert.ok([...seen.values()].flat().includes('offline.html'), 'the offline page has scripts of its own, and they are trusted')
+  const walk = folder => readdirSync(folder).flatMap(name => {
+    const path = join(folder, name)
+    if (name === 'assets' || name === 'node_modules') return []
+    return statSync(path).isDirectory() ? walk(path) : /\.(html|tpl)$/.test(name) ? [path] : []
+  })
+  for (const path of walk(OUT)) {
+    const html = readFileSync(path, 'utf8')
+    assert.ok(!/<[a-z][^>]*\son[a-z]{3,}\s*=/i.test(html), `${path}: an event attribute (onclick and the like) would be blocked by the policy`)
+    assert.ok(!/\b(?:href|src|action|formaction)\s*=\s*["']?\s*javascript:/i.test(html), `${path}: a javascript: address`)
+  }
+})
+
+test('with Google ads on and the policy only reporting, the file says so: the ads-safe rules, sent as a report', async () => {
+  await buildInto(OUT3, { VITE_ADSENSE_LIVE: 'true', CSP_MODE: 'report-only' })
+  const rule = everyAddressRule(file(OUT3, '_headers'))
+  assert.ok(!('Content-Security-Policy' in rule), 'reporting does not also enforce')
+  assert.equal(rule['Content-Security-Policy-Report-Only'], "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'")
+  for (const [name, value] of Object.entries(BASE_HEADERS)) assert.equal(rule[name], value, name)
 }, { timeout: 240000 })
 
 
