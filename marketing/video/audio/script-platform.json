@@ -1,0 +1,14 @@
+{
+  "note": "The words of the 'One platform. Many tests.' video (platform.html): one narrator. Same rules as script.json: 'text' is what the voice is given (letters are spaced out so ELLT is read right), 'say' is what a reader sees. Each line is timed to its scene in platform.html (the VO table there), so after changing a line, record it again (tts.py --only=<id>) and check the page still fits it.",
+  "voice": "af_heart",
+  "lang": "en-us",
+  "speed": 0.97,
+  "lines": [
+    { "id": "hook",      "say": "Different tests. Different goals. One important skill.", "text": "Different tests. Different goals. One important skill.", "speed": 0.95 },
+    { "id": "overwhelm", "say": "But preparing for your English language test doesn't have to feel overwhelming.", "text": "But preparing for your English language test doesn't have to feel overwhelming.", "speed": 1.0 },
+    { "id": "meet",      "say": "Meet ELLTPULSE. Your online destination for English language test preparation, practice and learning.", "text": "Meet E L L T Pulse. Your online destination for English language test preparation, practice and learning.", "speed": 0.97 },
+    { "id": "explore",   "say": "Explore different test preparation options, sharpen your English skills and build the confidence to take your next step.", "text": "Explore different test preparation options, sharpen your English skills and build the confidence to take your next step.", "speed": 1.03 },
+    { "id": "start",     "say": "Whatever your English language test, start your journey with ELLTPULSE.", "text": "Whatever your English language test, start your journey with E L L T Pulse.", "speed": 1.1 },
+    { "id": "tag",       "say": "ELLTPULSE. Prepare. Practise. Progress.", "text": "E L L T Pulse. Prepare. Practise. Progress.", "speed": 1.08 }
+  ]
+}

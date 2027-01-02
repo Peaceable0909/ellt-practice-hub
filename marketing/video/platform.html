@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080">
+<title>ELLTPulse "One platform. Many tests." video (9:16)</title>
+<style>
+  @font-face { font-family: 'Fredoka'; font-weight: 700; src: url('node_modules/@fontsource/fredoka/files/fredoka-latin-700-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Nunito'; font-weight: 700; src: url('node_modules/@fontsource/nunito/files/nunito-latin-700-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Nunito'; font-weight: 800; src: url('node_modules/@fontsource/nunito/files/nunito-latin-800-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Nunito'; font-weight: 900; src: url('node_modules/@fontsource/nunito/files/nunito-latin-900-normal.woff2') format('woff2'); }
+
+  :root { --ink: #131F24; --green: #58CC02; --sun: #FFC800; --coral: #FF6B6B; --violet: #A56CF0; --sky: #1CB0F6; --blue: #3F5FE0;
+          --navy: #061C57; --navy2: #0E328A; --navy3: #1E4BC0; --lime: #9BF03A; }
+  * { box-sizing: border-box; margin: 0; padding: 0; animation: none !important; transition: none !important; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #fff; -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #fff; font-family: 'Nunito', system-ui, sans-serif; color: var(--ink); }
+  #world { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; will-change: transform; }
+  .fill { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+  svg { display: block; }
+
+  /* A clean white page with a very soft blue edge, and three soft colour glows that arrive with the question */
+  #bg { background: radial-gradient(ellipse at 50% 42%, #fff 0%, #fff 46%, #E9F0FF 100%); }
+  .blob { position: absolute; border-radius: 50%; will-change: transform, opacity; background: radial-gradient(circle at 50% 50%, currentColor 0%, rgba(255, 255, 255, 0) 68%); }
+
+  /* Scene 1: the test names, as stickers with a thick ink edge */
+  .nm { position: absolute; left: 0; top: 0; text-align: center; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; text-transform: uppercase; line-height: 0.96; letter-spacing: -0.01em;
+        white-space: nowrap; padding: 20px 40px 30px; border: 9px solid var(--ink); border-radius: 56px; box-shadow: 0 14px 0 rgba(19, 31, 36, 0.22); will-change: transform, opacity; }
+
+  /* Scene 2: the question */
+  #q { position: absolute; left: 0; top: 0; width: 1080px; text-align: center; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1100px; line-height: 1; color: var(--blue);
+       -webkit-text-stroke: 26px var(--ink); paint-order: stroke fill; text-shadow: 0 30px 0 rgba(19, 31, 36, 0.20); will-change: transform, opacity; }
+  #ask { position: absolute; left: 0; top: 292px; width: 1080px; text-align: center; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 150px; line-height: 1.02; color: var(--ink); }
+  #ask span { display: inline-block; text-shadow: 0 8px 0 rgba(19, 31, 36, 0.16); will-change: transform, opacity; }
+
+  /* The logo: one picture all the way through, moved from place to place */
+  #logo { position: absolute; left: 0; top: 0; width: 640px; will-change: transform, opacity; }
+
+  /* Scene 3: the four skills */
+  .sk { position: absolute; left: 0; top: 0; width: 290px; height: 280px; border-radius: 46px; border: 9px solid var(--ink); box-shadow: 0 16px 0 rgba(19, 31, 36, 0.24);
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; will-change: transform, opacity; }
+  .sk .ic { width: 124px; height: 124px; border-radius: 50%; background: #fff; border: 8px solid var(--ink); display: flex; align-items: center; justify-content: center; }
+  .sk .ic svg { width: 70px; height: 70px; fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .sk b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 40px; letter-spacing: 0.01em; text-transform: uppercase; line-height: 1; }
+
+  /* The devices (the laptop and the phone are the ones of the moving-text video) */
+  .lapwrap { position: absolute; left: 20px; top: 0; width: 1040px; height: 640px; will-change: transform; }
+  .lap { position: absolute; left: 0; top: 0; width: 1040px; height: 640px; }
+  .lid { position: absolute; left: 48px; top: 0; width: 944px; height: 606px; padding: 22px 22px 21px; border-radius: 30px 30px 6px 6px; background: #0B1114;
+         box-shadow: 0 0 0 2px #2B3A43 inset, 0 30px 60px rgba(19, 31, 36, 0.32); }
+  .scr { position: relative; width: 900px; height: 563px; border-radius: 8px; overflow: hidden; background: #000; }
+  .scr img { position: absolute; left: 0; top: 0; width: 900px; height: 563px; will-change: transform, opacity; }
+  .glare { position: absolute; left: -400px; top: -100px; width: 360px; height: 900px; z-index: 5; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0)); will-change: transform; }
+  .cam { position: absolute; left: 50%; top: 8px; width: 7px; height: 7px; margin-left: -3px; border-radius: 50%; background: #1F2C33; }
+  .base { position: absolute; left: 0; top: 600px; width: 1040px; height: 30px; border-radius: 3px 3px 28px 28px / 3px 3px 30px 30px; background: linear-gradient(#E3E8EB, #B3BDC3 65%, #8F9AA1); box-shadow: 0 22px 34px rgba(19, 31, 36, 0.30), 0 2px 0 #fff inset; }
+  .base i { position: absolute; left: 50%; top: 0; width: 180px; height: 11px; margin-left: -90px; border-radius: 0 0 14px 14px; background: linear-gradient(#97A2A9, #C9D0D5); }
+
+  .phonewrap { position: absolute; left: 0; top: 0; width: 418px; height: 872px; will-change: transform; }
+  .phone { position: absolute; left: 0; top: 0; width: 418px; height: 872px; padding: 14px; border-radius: 54px; background: #0B1114; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.10) inset, 0 40px 70px rgba(19, 31, 36, 0.32); }
+  .pscr { position: relative; width: 390px; height: 844px; border-radius: 40px; overflow: hidden; background: #F4F6F8; }
+  .pscr img { position: absolute; left: 0; top: 0; width: 390px; height: 844px; will-change: transform, opacity; }
+  .hole { position: absolute; left: 202px; top: 22px; width: 14px; height: 14px; border-radius: 50%; background: #0B1114; z-index: 9; }
+  .finger { position: absolute; left: 0; top: 0; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(19, 31, 36, 0.24); border: 3px solid rgba(19, 31, 36, 0.45); opacity: 0; z-index: 8; }
+  .tapring { position: absolute; left: 0; top: 0; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; border: 7px solid rgba(88, 204, 2, 0.95); opacity: 0; z-index: 8; }
+
+  /* Scene 4: what the site offers, labelled with the site's own words, and the tests underneath */
+  .chip { position: absolute; left: 0; top: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 56px; text-transform: uppercase; line-height: 1; white-space: nowrap;
+          background: #fff; border: 8px solid var(--ink); border-radius: 28px; padding: 14px 34px 20px; box-shadow: 0 12px 0 rgba(19, 31, 36, 0.24); will-change: transform, opacity; }
+  .prow { position: absolute; left: 0; width: 1080px; display: flex; justify-content: center; gap: 16px; }
+  .pl { display: flex; align-items: center; height: 82px; padding: 0 30px 5px; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 48px; text-transform: uppercase; white-space: nowrap;
+        border: 6px solid var(--ink); border-radius: 99px; box-shadow: 0 8px 0 rgba(19, 31, 36, 0.24); will-change: transform, opacity; }
+  .cw { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; pointer-events: none; will-change: transform; }
+
+  /* Scene 5: the brand colours */
+  #iris { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; overflow: hidden; clip-path: circle(0px at 540px 960px);
+          background: radial-gradient(circle at 50% 44%, var(--navy3) 0%, var(--navy2) 36%, #07256E 68%, var(--navy) 100%); }
+  .rays { position: absolute; left: -760px; top: -340px; width: 2600px; height: 2600px; border-radius: 50%; will-change: transform;
+          background: repeating-conic-gradient(rgba(155, 240, 58, 0.13) 0deg 6deg, rgba(155, 240, 58, 0) 6deg 15deg);
+          -webkit-mask-image: radial-gradient(closest-side, transparent 7%, #000 30%, transparent 100%); mask-image: radial-gradient(closest-side, transparent 7%, #000 30%, transparent 100%); }
+  .arc { position: absolute; border-radius: 50%; border-style: solid; border-color: var(--green) transparent transparent transparent; will-change: transform, opacity; }
+  .ty { position: absolute; left: 0; width: 1080px; text-align: center; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; text-transform: uppercase; line-height: 1; letter-spacing: -0.012em; white-space: nowrap; color: #fff;
+        text-shadow: 0 7px 0 #0A2A80, 0 14px 0 #0A2A80, 0 22px 0 rgba(0, 0, 0, 0.32); will-change: transform, opacity; }
+  .ty.lime { color: var(--lime); text-shadow: 0 7px 0 #2E7D00, 0 14px 0 #2E7D00, 0 22px 0 rgba(0, 0, 0, 0.30), 0 0 44px rgba(155, 240, 58, 0.45); }
+  .w3 { position: absolute; left: 0; width: 1080px; text-align: center; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 158px; line-height: 1; letter-spacing: -0.01em;
+        text-shadow: 0 7px 0 rgba(0, 0, 0, 0.32), 0 14px 0 rgba(0, 0, 0, 0.16); will-change: transform, opacity; }
+  .cta { position: absolute; left: 0; top: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 72px; white-space: nowrap; background: var(--green); color: var(--ink); border: 8px solid var(--ink);
+         border-radius: 99px; padding: 14px 54px 24px; box-shadow: 0 14px 0 rgba(0, 0, 0, 0.30); will-change: transform, opacity; }
+  .cta b { font-weight: 700; color: #fff; }
+  .fine { position: absolute; left: 0; width: 1080px; text-align: center; font-weight: 800; font-size: 34px; letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.82); opacity: 0; will-change: opacity; }
+
+  /* Effects: rings, flashes, confetti, sparkles */
+  .ring { position: absolute; border-radius: 50%; border: 0 solid #fff; display: none; will-change: transform, opacity; }
+  #flash { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; background: #fff; opacity: 0; pointer-events: none; }
+  .shard { position: absolute; left: 0; top: 0; display: none; will-change: transform, opacity; }
+  .spark { position: absolute; left: 0; top: 0; width: 70px; height: 70px; margin: -35px 0 0 -35px; display: none; will-change: transform, opacity; }
+  .spark svg { width: 70px; height: 70px; }
+</style>
+</head>
+<body>
+<div id="stage">
+<div id="world">
+
+  <div id="bg" class="fill"></div>
+  <div class="blob" id="blob1" style="left: 520px; top: -300px; width: 900px; height: 900px; color: var(--blue); opacity: 0"></div>
+  <div class="blob" id="blob2" style="left: -420px; top: 1240px; width: 840px; height: 840px; color: var(--green); opacity: 0"></div>
+  <div class="blob" id="blob3" style="left: 660px; top: 1120px; width: 640px; height: 640px; color: var(--sun); opacity: 0"></div>
+
+  <!-- scene 1: the names (the stickers are made by the script below) -->
+  <div id="names" class="fill"></div>
+
+  <!-- scene 2: the question -->
+  <div id="ask"><span>Where</span> <span>do</span><br><span>you</span> <span>start?</span></div>
+  <div id="q">?</div>
+
+  <!-- scenes 3 and 4: each part that is pulled into the centre at the end has its own wrapper -->
+  <div class="cw" id="cw-dev"><div class="lapwrap" id="lapwrap"><div class="lap"><div class="lid"><div class="scr" id="lapscr"></div><i class="cam"></i></div><div class="base"><i></i></div></div></div>
+    <div class="phonewrap" id="phonewrap"><div class="phone"><div class="pscr" id="phonescr"><i class="hole"></i><div class="finger" id="finger"></div><div class="tapring" id="tapring"></div></div></div></div></div>
+  <div class="cw" id="cw-cards">
+    <div class="sk" id="sk0" style="background: var(--coral)"><div class="ic"><svg viewBox="0 0 24 24" data-icon="mic"></svg></div><b>Speaking</b></div>
+    <div class="sk" id="sk1" style="background: var(--sky)"><div class="ic"><svg viewBox="0 0 24 24" data-icon="headphones"></svg></div><b>Listening</b></div>
+    <div class="sk" id="sk2" style="background: var(--green)"><div class="ic"><svg viewBox="0 0 24 24" data-icon="book-open"></svg></div><b>Reading</b></div>
+    <div class="sk" id="sk3" style="background: var(--violet)"><div class="ic"><svg viewBox="0 0 24 24" data-icon="pen-line"></svg></div><b>Writing</b></div>
+  </div>
+  <div class="cw" id="cw-chip"><div class="chip" id="chip">Learn</div></div>
+  <div class="cw" id="cw-pills">
+    <div class="prow" style="top: 1494px">
+      <div class="pl" style="background: var(--blue); color: #fff">IELTS.</div><div class="pl" style="background: var(--coral)">TOEFL.</div><div class="pl" style="background: var(--sun)">PTE.</div><div class="pl" style="background: var(--sky)">DET.</div>
+    </div>
+    <div class="prow" style="top: 1590px">
+      <div class="pl" style="background: var(--violet); color: #fff">Cambridge.</div><div class="pl" style="background: var(--ink); color: #fff">And more.</div>
+    </div>
+  </div>
+
+  <!-- scene 5: the brand colours open out from the middle -->
+  <div id="iris">
+    <div class="rays" id="rays"></div>
+    <div class="arc" id="arc1" style="left: -260px; top: 1700px; width: 1600px; height: 1600px; border-width: 30px"></div>
+    <div class="arc" id="arc2" style="left: -120px; top: -1290px; width: 1320px; height: 1320px; border-width: 22px; border-color: var(--lime) transparent transparent transparent"></div>
+    <div class="ty" id="ty0">Your</div>
+    <div class="ty" id="ty1">English.</div>
+    <div class="ty" id="ty2">Your next</div>
+    <div class="ty lime" id="ty3">Level.</div>
+    <div class="w3" id="w0" style="top: 865px; color: #fff">Prepare.</div>
+    <div class="w3" id="w1" style="top: 1020px; color: var(--lime)">Practise.</div>
+    <div class="w3" id="w2" style="top: 1175px; color: var(--sky)">Progress.</div>
+    <div class="cta" id="cta">Visit <b>ELLTPULSE</b>.com</div>
+    <div class="fine" id="fine" style="top: 1562px"></div>
+  </div>
+
+  <img id="logo" src="assets/platform/logo-sticker.webp" alt="">
+  <div id="sparks"></div>
+</div>
+<div id="fx">
+  <div id="rings"></div>
+  <div id="shards"></div>
+  <div id="flash"></div>
+</div>
+</div>
+
+<script src="icons.js"></script>
+<script>
+// Every frame of the video is a pure function of the time t (in seconds), so each render is identical.
+// The picture, the sound and the voice all come from the numbers in this file: `node render.cjs --page=platform.html --cues` writes
+// the moment of every sound to out/cues-platform.json, and audio/build_platform.py turns that into music and sound.
+const W = 1080, H = 1920, FPS = 30
+const DURATION = 35.0
+// When each scene starts: the times of the script the video was written from. They all fall on the beat of the music (120 beats a minute).
+const T = { s2: 5.0, s3: 10.0, s4: 19.0, s5: 27.0 }
+// When each voice line starts (the recordings are in audio/vo-platform; its manifest.json says how long each one is and when each word starts)
+const VO = { hook: 0.4, overwhelm: 5.3, meet: 10.3, explore: 19.3, start: 26.3, tag: 31.3 }
+// The words the pictures are timed to (each is a moment inside a voice line, from audio/vo-platform/manifest.json)
+const WORD = {
+  meet: VO.meet + 0,
+  overwhelming: VO.overwhelm + 3.48,
+  sharpen: VO.explore + 2.72, build: VO.explore + 4.38, step: VO.explore + 6.16,
+  start: VO.start + 1.88,
+  prepare: VO.tag + 1.6, practise: VO.tag + 1.9, progress: VO.tag + 2.48,
+}
+const $ = id => document.getElementById(id)
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+const lerp = (a, b, p) => a + (b - a) * p
+const seg = (t, t0, d) => clamp((t - t0) / d)
+const easeOut = p => 1 - Math.pow(1 - clamp(p), 3)
+const easeIn = p => Math.pow(clamp(p), 3)
+const easeOutExpo = p => { p = clamp(p); return p >= 1 ? 1 : 1 - Math.pow(2, -10 * p) }
+const easeInOut = p => { p = clamp(p); return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2 }
+const easeBack = (p, s = 1.7) => { p = clamp(p); const c = s + 1; return 1 + c * Math.pow(p - 1, 3) + s * Math.pow(p - 1, 2) }
+// A damped spring: 1 at the start, swings past zero and settles. It drives the "slam": a word arrives big, squashes and settles.
+const spring = (lt, k = 13, w = 15) => lt < 0 ? 1 : Math.exp(-k * lt) * Math.cos(w * lt)
+const shk = (lt, amp, k = 15) => lt < 0 || !amp ? 0 : amp * Math.exp(-k * lt) * Math.sin(lt * 97)
+const shkY = (lt, amp, k = 15) => lt < 0 || !amp ? 0 : amp * Math.exp(-k * lt) * Math.cos(lt * 79)
+// A small seeded random number generator: the page never uses a real random number, so every render is the same
+const prng = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
+const put = (el, o) => {
+  const s = o.s == null ? 1 : o.s
+  el.style.transform = `translate(${(o.x || 0).toFixed(2)}px, ${(o.y || 0).toFixed(2)}px) rotate(${(o.r || 0).toFixed(3)}deg) scale(${(s * (o.sx == null ? 1 : o.sx)).toFixed(4)}, ${(s * (o.sy == null ? 1 : o.sy)).toFixed(4)})`
+  if (o.o != null) el.style.opacity = o.o
+}
+const show = (el, on, how) => { const d = on ? (how || 'block') : 'none'; if (el.style.display !== d) el.style.display = d }
+document.querySelectorAll('svg[data-icon]').forEach(s => { s.innerHTML = window.ICONS[s.dataset.icon] })
+
+// ── What happens when: the picture, the sound and the motion blur all come from these lists ──
+const CUES = [], MOTION = [], BURSTS = [], FLASHES = [], SHAKES = [], SHARDS = [], SPARKS = []
+const r3 = x => Math.round(x * 1000) / 1000
+const cue = (t, kind, o) => CUES.push(Object.assign({ t: r3(t), kind }, o || {}))
+// moving(a, b): things move fast between a and b, so the renderer draws each frame several times and blends them (motion blur)
+const moving = (a, b, n) => MOTION.push([r3(a), r3(b), n || 0])
+// An impact: a ring that flies out, a flash, a shake
+function punch(t, o = {}) {
+  if (o.ring !== false) BURSTS.push({ t, x: o.x == null ? 540 : o.x, y: o.y == null ? 960 : o.y, r: o.r || 520, c: o.c || '#fff', w: o.w || 22 })
+  if (o.flash) FLASHES.push({ t, peak: o.flash, d: o.fd || 0.16, c: o.fc || '#fff' })
+  if (o.shake) SHAKES.push({ t, amp: o.shake })
+}
+// Confetti: n pieces thrown out of (x, y), in these colours, falling back down
+function confetti(t, x, y, n, colors, o = {}) {
+  const rnd = prng(Math.round(t * 1000) + n)
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rnd() * 0.5, sp = (o.speed || 900) * (0.55 + rnd() * 0.6)
+    SHARDS.push({ t, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (o.lift || 240), g: o.g || 1700, r: rnd() * 360, vr: (rnd() - 0.5) * 900,
+      w: 22 + rnd() * 26, h: (o.round ? 0 : 1) * (18 + rnd() * 30), c: colors[i % colors.length], life: o.life || 1.1 })
+  }
+}
+// A star that twinkles: grows and shrinks over `d` seconds
+const sparkle = (t, x, y, s, c, d) => SPARKS.push({ t, x, y, s, c: c || '#fff', d: d || 0.7 })
+
+// ── Words are fitted to a width, so each one fills the screen the way a poster would ──
+const meas = document.createElement('canvas').getContext('2d')
+function textWidth100(txt) { meas.font = '700 100px Fredoka'; if ('letterSpacing' in meas) meas.letterSpacing = '-1px'; return meas.measureText(txt).width }
+const TYPE = [{ id: 'ty0', w: 650 }, { id: 'ty1', w: 990 }, { id: 'ty2', w: 960 }, { id: 'ty3', w: 990 }]
+function fitAll() {
+  stickers.forEach(s => {
+    const w = Math.max(...s.name.lines.map(l => textWidth100(l)))
+    s.el.style.fontSize = Math.floor(s.name.w / w * 100) + 'px'
+    s.el.style.marginLeft = -(s.el.offsetWidth / 2) + 'px'; s.el.style.marginTop = -(s.el.offsetHeight / 2) + 'px'
+  })
+  // YOUR / ENGLISH. / YOUR NEXT / LEVEL.: each line as wide as the page allows, stacked with an even gap, the block centred on the page
+  const sizes = TYPE.map(o => Math.floor(o.w / textWidth100($(o.id).textContent.toUpperCase()) * 100))
+  const mids = [0]
+  for (let i = 1; i < sizes.length; i++) mids.push(mids[i - 1] + 0.36 * (sizes[i - 1] + sizes[i]) + 30)
+  const mid = (mids[0] - 0.36 * sizes[0] + mids[3] + 0.36 * sizes[3]) / 2
+  TYPE.forEach((o, i) => { const el = $(o.id); el.style.fontSize = sizes[i] + 'px'; el.style.top = Math.round(900 + mids[i] - mid - sizes[i] * 0.53) + 'px' })
+  // the words of the question and the end card turn about their own middle
+  document.querySelectorAll('#ask span, .w3, .ty').forEach(el => { el.style.transformOrigin = '50% 55%' })
+}
+
+// ── Scene 1: the names. Five of them fly in, one on each beat, then more of them fill the screen ──
+const NAMES = [
+  { lines: ['IELTS.'],                         bg: 'var(--blue)',   fg: '#fff',       w: 560, x: 380, y: 520,  r: -6, from: [-1000, -120, -30], at: 0.5 },
+  { lines: ['TOEFL.'],                         bg: 'var(--coral)',  fg: 'var(--ink)', w: 600, x: 700, y: 770,  r: 5,  from: [1000, 80, 28],     at: 1.0 },
+  { lines: ['PTE.'],                           bg: 'var(--sun)',    fg: 'var(--ink)', w: 470, x: 330, y: 1020, r: -4, from: [-60, -1500, -20],  at: 1.5 },
+  { lines: ['DUOLINGO', 'ENGLISH', 'TEST.'],   bg: 'var(--green)',  fg: 'var(--ink)', w: 600, x: 690, y: 1300, r: 3,  from: [80, 1300, 24],     at: 2.0 },
+  { lines: ['CAMBRIDGE', 'ENGLISH.'],          bg: 'var(--violet)', fg: '#fff',       w: 660, x: 410, y: 1570, r: -3, from: [1000, 900, -26],   at: 2.5 },
+]
+const stickers = []
+const FILL = { from: 2.3, to: 4.7 }
+;(function makeStickers() {
+  const host = $('names'), rnd = prng(11)
+  const add = (name, k, x, y, r, t0, from, z, main) => {
+    const el = document.createElement('div')
+    el.className = 'nm'; el.innerHTML = name.lines.join('<br>'); el.style.background = name.bg; el.style.color = name.fg; el.style.zIndex = z
+    host.appendChild(el)
+    stickers.push({ el, name, k, x, y, r, t0, from, main, ph: rnd() * 6.28, ax: 16 + rnd() * 26, ay: 14 + rnd() * 22, w: 1.4 + rnd() * 1.6, dir: 0, spin: 0 })
+  }
+  // the extra ones: a loose grid over the whole page, in a shuffled order, arriving faster and faster
+  const grid = []
+  for (let row = 0; row < 6; row++) for (let col = 0; col < 4; col++) grid.push({ x: 100 + col * 295 + (rnd() - 0.5) * 150, y: 290 + row * 270 + (rnd() - 0.5) * 120 })
+  for (let i = grid.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [grid[i], grid[j]] = [grid[j], grid[i]] }
+  grid.forEach((g, i) => {
+    const name = NAMES[(i * 3 + Math.floor(i / 5)) % 5], side = i % 4
+    const t0 = FILL.from + (FILL.to - FILL.from) * (1 - Math.pow(1 - i / grid.length, 1.5))
+    const from = [[-900, (rnd() - 0.5) * 600, -25], [900, (rnd() - 0.5) * 600, 25], [(rnd() - 0.5) * 600, -1100, 20], [(rnd() - 0.5) * 600, 1100, -20]][side]
+    add(name, 0.55 + rnd() * 0.5, g.x, g.y, (rnd() - 0.5) * 34, t0, from, 1, false)
+  })
+  NAMES.forEach(n => add(n, 1, n.x, n.y, n.r, n.at, n.from, 10, true))
+  stickers.forEach(s => { s.dir = Math.atan2(s.y - 960, s.x - 540) + (rnd() - 0.5) * 0.7; s.spin = (rnd() - 0.5) * 520 })
+})()
+function updateNames(t) {
+  const sc = T.s2
+  for (const s of stickers) {
+    const on = t >= s.t0 && t < sc + 0.85
+    show(s.el, on)
+    if (!on) continue
+    const lt = t - s.t0, te = Math.min(t, sc)
+    const flight = s.main ? 0.5 : 0.36
+    const p = easeOutExpo(lt / flight)
+    // after landing it keeps moving: a slow loop, and the whole pile grows a little as it fills the screen
+    const idle = seg(te, s.t0 + flight * 0.6, 0.8)
+    const grow = s.main ? 1 + 0.14 * easeInOut(seg(te, 2.6, 2.4)) : 1
+    let x = s.x + s.from[0] * (1 - p) + idle * s.ax * Math.sin(s.w * (te - s.t0) + s.ph)
+    let y = s.y + s.from[1] * (1 - p) + idle * s.ay * Math.cos(s.w * 1.2 * (te - s.t0) + s.ph)
+    let r = s.r + s.from[2] * (1 - p) + idle * 2.5 * Math.sin(s.w * 0.9 * (te - s.t0) + s.ph * 2)
+    // a squash as it lands
+    const land = lt - flight * 0.55, sq = land > 0 ? spring(land, 13, 24) * 0.07 : 0
+    let sx = (1 + sq) * grow * s.k, sy = (1 - sq) * grow * s.k
+    // the pile starts to shake just before it goes
+    if (t > sc - 0.5 && t < sc) { const u = (t - (sc - 0.5)) / 0.5; x += Math.sin(t * 150 + s.ph) * 9 * u; y += Math.cos(t * 130 + s.ph) * 7 * u; r += Math.sin(t * 90 + s.ph) * 1.6 * u }
+    // the scatter: every one flies away from the middle, faster and faster, turning as it goes
+    let o = 1
+    if (t >= sc) {
+      const u = (t - sc) / 0.7, d = 2300 * u * u
+      x += Math.cos(s.dir) * d; y += Math.sin(s.dir) * d; r += s.spin * u; sx *= 1 + 0.35 * u; sy *= 1 + 0.35 * u
+      o = 1 - clamp((u - 0.85) / 0.15)
+    }
+    put(s.el, { x, y, r, sx, sy, o })
+  }
+}
+// the fly-ins: a sound when each one lands
+NAMES.forEach((n, i) => { cue(n.at + 0.3, 'name', { i }); punch(n.at + 0.3, { ring: false, shake: 7 + i * 2 }); moving(n.at - 0.02, n.at + 0.5, 6) })
+stickers.filter(s => !s.main).forEach((s, i) => cue(s.t0 + 0.16, 'pop', { i: i % 10 }))
+moving(FILL.from - 0.02, FILL.to + 0.5, 5)
+cue(T.s2 - 1.0, 'riser', { dur: 1.0 })
+
+// ── Scene 2: the question. The names scatter, a question mark appears, asks "Where do you start?" and turns into the logo ──
+const K2 = { q: 5.5, ask: [5.9, 6.2, 6.5, 6.8], squash: 8.45, morph: WORD.overwhelming + 0.07 }
+const askWords = [...$('ask').querySelectorAll('span')]
+function updateQ(t) {
+  const q = $('q'), on = t >= K2.q && t < K2.morph
+  show(q, on)
+  if (on) {
+    const lt = t - K2.q, pop = easeBack(lt / 0.5, 2.6)
+    // it nods, then worries more and more; in the last moments it squashes to get ready to burst
+    const worry = seg(t, K2.ask[3], K2.squash - K2.ask[3])
+    const wob = (2.5 + 5 * worry) * Math.sin(lt * (3.2 + 4 * worry))
+    const quiver = seg(t, K2.squash, K2.morph - K2.squash)
+    const beat = 1 + 0.03 * Math.exp(-((t * 2) % 1) * 7) * (1 + worry)
+    const sq = quiver * 0.2
+    put(q, { y: 556 + 10 * Math.sin(t * 2.6), s: pop * beat, sx: 1 + sq * 0.6, sy: 1 - sq, r: wob + Math.sin(t * 70) * 2.4 * quiver, o: 1 })
+  }
+  askWords.forEach((w, i) => {
+    const t0 = K2.ask[i], lt = t - t0
+    const vis = lt >= 0 && t < K2.morph + 0.25
+    w.style.visibility = vis ? 'visible' : 'hidden'
+    if (!vis) return
+    const e = easeBack(lt / 0.32, 2.4), out = seg(t, K2.morph, 0.22)
+    put(w, { y: (1 - e) * 140 - easeIn(out) * 260, s: (0.5 + 0.5 * e) * (1 + out * 0.12), r: (i % 2 ? 2 : -2) * (1 - easeOut(lt / 0.4)) + Math.sin(t * 2.4 + i) * 0.8, o: (1 - out) * clamp(lt / 0.06) })
+    w.style.color = i === 3 ? 'var(--coral)' : 'var(--ink)'
+  })
+}
+K2.ask.forEach((t, i) => cue(t, 'word', { i }))
+cue(T.s2, 'scatter'); punch(T.s2, { r: 760, c: '#131F24', flash: 0.55, shake: 24 })
+cue(K2.q, 'qpop'); punch(K2.q + 0.05, { x: 540, y: 1130, r: 640, c: '#131F24', shake: 16 })
+cue(K2.squash, 'squash')
+cue(K2.morph, 'morph'); punch(K2.morph, { y: 1120, r: 720, c: '#3F5FE0', flash: 0.7, fd: 0.2, shake: 26 }); punch(K2.morph + 0.06, { y: 1120, r: 520, c: '#58CC02', w: 16 })
+confetti(K2.morph, 540, 1120, 22, ['#3F5FE0', '#58CC02', '#FFC800', '#FF6B6B', '#A56CF0', '#1CB0F6'], { speed: 1250 })
+cue(K2.morph + 0.02, 'confetti')
+moving(T.s2 - 0.02, T.s2 + 0.85, 8); moving(K2.q - 0.02, K2.q + 0.3, 6); moving(K2.squash, K2.morph + 0.5, 8)
+
+// ── The soft colour glows behind the white scenes ──
+function updateBlobs(t) {
+  const on = t >= T.s2 - 0.05 && t < T.s5 + 0.9
+  ;['blob1', 'blob2', 'blob3'].forEach((id, i) => {
+    const el = $(id), a = easeOut(seg(t, T.s2, 0.8))
+    show(el, on)
+    put(el, { x: 60 * Math.sin(t * 0.5 + i * 2), y: 50 * Math.cos(t * 0.4 + i), s: 1 + 0.06 * Math.sin(t * 0.7 + i), o: [0.26, 0.24, 0.30][i] * a })
+  })
+}
+
+// ── The logo: one picture, moved from place to place. It is the question mark's answer (scene 2), the host of scene 3, a small mark in scene 4,
+//    and it grows out of the middle when everything is pulled in (scene 5) ──
+const K3 = { slide: T.s3, cards: [12.5, 13.0, 13.5, 14.0], out: T.s4 - 0.15 }
+const K5 = { wind: T.s5 - 0.8, suck: T.s5, iris: T.s5 + 0.2, boom: T.s5 + 1.0, type: [29.0, 29.5, 30.0, 30.5], typeOut: 31.1, back: VO.tag, words: [WORD.prepare, WORD.practise, WORD.progress], cta: 34.0, fine: 34.2 }
+const logo = $('logo'), LOGO_W = 640
+function logoState(t) {            // where the middle of the logo is, how wide it is, and a pop
+  if (t < K2.morph) return null
+  if (t < K3.slide) return { x: 540, y: 1120 + 6 * Math.sin(t * 2.2), w: 760, s: easeBack((t - K2.morph) / 0.5, 2.6), o: 1 }
+  if (t < T.s5) {
+    const p = easeInOut(seg(t, K3.slide, 0.75)), p4 = easeInOut(seg(t, T.s4 - 0.05, 0.55))
+    const bump = t < T.s4 ? 1 + 0.02 * Math.exp(-(t % 1) * 7) : 1
+    return { x: 540, y: lerp(lerp(1120, 450, p), 385, p4) + 5 * Math.sin(t * 2.2) * p, w: lerp(lerp(760, 440, p), 250, p4) * bump, s: 1, o: 1 }
+  }
+  if (t < K5.boom) {                // pulled towards the middle while it grows
+    const p = easeInOut(seg(t, K5.suck + 0.05, K5.boom - K5.suck - 0.05))
+    return { x: 540, y: lerp(385, 960, p), w: lerp(250, 700, p), s: 1, o: 1 }
+  }
+  if (t < K5.type[0] - 0.05) {      // big in the middle, with a little pop
+    const lt = t - K5.boom
+    return { x: 540, y: 960 + 6 * Math.sin(lt * 2.6), w: 700 * (1 + 0.1 * Math.exp(-lt * 5) * Math.sin(lt * 16)), s: 1, o: 1 }
+  }
+  if (t < K5.back) {                // it flies up and away while the words arrive
+    const u = easeIn(seg(t, K5.type[0] - 0.05, 0.3))
+    return { x: 540, y: lerp(960, 120, u), w: lerp(700, 330, u), s: 1, o: 1 - clamp((u - 0.6) / 0.4) }
+  }
+  const lt = t - K5.back            // back for the end card
+  return { x: 540, y: 530 + 6 * Math.sin(lt * 2.4), w: 600, s: easeBack(lt / 0.5, 2.4), o: 1 }
+}
+function updateLogo(t) {
+  const st = logoState(t)
+  show(logo, !!st && st.o > 0.001)
+  if (!st) return
+  const k = st.w / LOGO_W
+  logo.style.marginLeft = -LOGO_W / 2 + 'px'; logo.style.marginTop = -(LOGO_W * 839 / 847) / 2 + 'px'
+  put(logo, { x: st.x, y: st.y, s: k * st.s, o: st.o })
+  const onNavy = t >= K5.suck + 0.7
+  logo.style.filter = onNavy ? 'drop-shadow(0 16px 0 rgba(0, 0, 0, 0.30)) drop-shadow(0 30px 40px rgba(0, 0, 0, 0.35))'
+    : 'drop-shadow(0 16px 0 rgba(19, 31, 36, 0.22)) drop-shadow(0 30px 36px rgba(19, 31, 36, 0.22))'
+}
+cue(K2.morph + 0.05, 'logo')
+cue(K3.slide, 'whoosh'); moving(K3.slide - 0.02, K3.slide + 0.85, 8)
+moving(T.s4 - 0.02, T.s4 + 0.6, 6)
+
+// ── Scene 3: the laptop comes up, and the four skills fly in around it ──
+const lapwrap = $('lapwrap'), lapscr = $('lapscr'), phonewrap = $('phonewrap'), phonescr = $('phonescr')
+const LAP = ['screens/laptop-today.jpg', 'screens/laptop-learn.jpg', 'screens/laptop-practice.jpg', 'screens/laptop-progress.jpg']
+const lapImgs = LAP.map(src => { const im = document.createElement('img'); im.src = src; im.alt = ''; lapscr.appendChild(im); return im })
+const glare = document.createElement('div'); glare.className = 'glare'; lapscr.appendChild(glare)
+const PH = ['screens/lesson-q.jpg', 'screens/lesson-right.jpg', 'screens/daily-result.jpg']
+const phImgs = PH.map(src => { const im = document.createElement('img'); im.src = src; im.alt = ''; phonescr.insertBefore(im, phonescr.querySelector('.hole')); return im })
+// A stack of pictures on a device screen: the picture at times[i] takes over from the one before, sliding in from the right or fading in
+function carousel(imgs, times, types, t, w, dur = 0.42) {
+  let top = 0
+  imgs.forEach((_, i) => { if (t >= times[i]) top = i })
+  const ee = top === 0 ? 1 : easeInOut(seg(t, times[top], dur))
+  imgs.forEach((im, i) => {
+    let on = false, x = 0, o = 1
+    if (i === top) {
+      on = true
+      if (top > 0) { if (types[top] === 'slide') x = w * (1 - ee); else o = ee }
+    } else if (i === top - 1 && ee < 1) {
+      on = true
+      if (types[top] === 'slide') x = -w * ee          // the old picture slides out to the left as the new one comes in
+    }
+    show(im, on)
+    im.style.zIndex = i === top ? 2 : 1
+    put(im, { x, o })
+  })
+}
+const K4 = { item: [T.s4, 20.5, 22.0, 23.5, 25.0], pills: [19.5, 19.75, 20.0, 20.25, 20.5, 20.75], tap: 22.6 }
+const CHIPS = ['Learn', 'Practice', 'Lessons', 'Daily 5', 'Progress']
+const LAP_Y3 = 1120, LAP_Y4 = 1010
+function updateLaptop(t) {
+  const vis = t >= K3.slide && t < K5.suck + 0.9
+  show(lapwrap, vis)
+  if (!vis) return
+  const ent = easeBack(seg(t, K3.slide + 0.05, 0.85), 1.3)
+  let y = (1 - ent) * 1250
+  const rx = 38 * (1 - easeOut(seg(t, K3.slide + 0.05, 0.9)))
+  const still = easeOut(seg(t, K3.slide + 0.9, 0.6))
+  y += 6 * Math.sin(t * 1.7) * still
+  let ry = 5 * Math.sin(t * 0.9) * still
+  const toMont = easeInOut(seg(t, T.s4 - 0.05, 0.5))
+  const cy = lerp(LAP_Y3, LAP_Y4, toMont)
+  // a slow push towards the screen while it is on stage
+  const push = t < K4.item[2] ? 1 + 0.05 * seg(t, K3.slide + 1.0, K4.item[2] - K3.slide - 1.0) : 1 + 0.06 * seg(t, K4.item[4], 2.0)
+  // the phone's turn: the laptop leaves to the left at K4.item[2] and comes back from the left at K4.item[4]
+  const away = easeIn(seg(t, K4.item[2] - 0.05, 0.42)) * (1 - easeOutExpo(seg(t, K4.item[4] - 0.05, 0.5)))
+  ry += 34 * away
+  lapwrap.style.transform = `translate(${(-1350 * away).toFixed(2)}px, ${(cy - 320 + y).toFixed(2)}px) perspective(2200px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) scale(${push.toFixed(4)})`
+  // the laptop's screens: Today, then Learn and Practice, and (while the phone has its turn) Progress
+  carousel(lapImgs, [0, K4.item[0], K4.item[1], K4.item[4] - 0.3], ['', 'slide', 'slide', 'slide'], t, 900)
+  // a soft light sweeps over the glass, twice
+  const g1 = seg(t, K3.slide + 1.3, 1.2), g2 = seg(t, 16.6, 1.2)
+  glare.style.transform = `translate(${(Math.max(g1, g2 > 0 ? g2 : 0) * 1500).toFixed(1)}px, 0) rotate(18deg)`
+}
+function updatePhone(t) {
+  const a = K4.item[2], b = K4.item[4]
+  const vis = t >= a - 0.1 && t < b + 0.1
+  show(phonewrap, vis)
+  if (!vis) return
+  const enter = 1 - easeOutExpo(seg(t, a - 0.05, 0.5)), leave = easeIn(seg(t, b - 0.05, 0.4))
+  const x = 1350 * (enter + leave)
+  const ry = -34 * enter + 34 * leave + 2.5 * Math.sin(t * 1.3)
+  const s = 1.04 + 0.06 * seg(t, a, b - a)
+  phonewrap.style.transform = `translate(${(540 - 209 + x).toFixed(2)}px, ${(990 - 436 + 8 * Math.sin(t * 1.9)).toFixed(2)}px) perspective(2200px) rotateY(${ry.toFixed(2)}deg) scale(${s.toFixed(4)})`
+  carousel(phImgs, [0, K4.tap + 0.15, K4.item[3]], ['', 'fade', 'slide'], t, 390)
+  // the finger comes up from below, taps the right answer, and a ring opens
+  const f = $('finger'), tr = $('tapring')
+  const fx = 195, fy = 424
+  const fp = seg(t, K4.tap - 0.5, 0.5), fd = seg(t, K4.tap + 0.12, 0.25)
+  f.style.opacity = fp > 0 ? (1 - fd) : 0
+  f.style.transform = `translate(${fx + 40 * (1 - easeOut(fp))}px, ${fy + 260 * (1 - easeOut(fp))}px) scale(${1 - 0.18 * easeOut(seg(t, K4.tap - 0.08, 0.08))})`
+  const rp = seg(t, K4.tap, 0.4)
+  tr.style.opacity = rp > 0 && rp < 1 ? 1 - rp : 0
+  tr.style.transform = `translate(${fx}px, ${fy}px) scale(${0.4 + 1.1 * easeOut(rp)})`
+}
+// the four skills: each one arrives from its own corner, lands with a bounce, then floats on the beat
+const SKILL = [
+  { x: 172, y: 740,  r: -6, from: [-700, -300, -30] },   // speaking
+  { x: 908, y: 740,  r: 5,  from: [700, -300, 30] },     // listening
+  { x: 172, y: 1498, r: 5,  from: [-700, 300, 30] },     // reading
+  { x: 908, y: 1498, r: -5, from: [700, 300, -30] },     // writing
+]
+function updateCards(t) {
+  SKILL.forEach((c, i) => {
+    const el = $('sk' + i), t0 = K3.cards[i], lt = t - t0
+    const sideX = c.x < 540 ? -1 : 1, sideY = c.y < 1100 ? -1 : 1
+    const beat = 1 + 0.03 * Math.exp(-((t * 2) % 1) * 8)
+    if (t < K5.wind - 0.05) {
+      const out = t >= K3.out ? easeIn(seg(t, K3.out, 0.35)) : 0
+      const on = lt >= 0 && t < K3.out + 0.4
+      show(el, on, 'flex')
+      if (!on) return
+      const p = easeBack(lt / 0.55, 1.9), flt = seg(t, t0 + 0.5, 0.6)
+      put(el, { x: c.x - 145 + c.from[0] * (1 - p) + sideX * 900 * out, y: c.y - 140 + c.from[1] * (1 - p) + sideY * 800 * out + flt * 7 * Math.sin(t * 2.1 + i * 1.6),
+        r: c.r + c.from[2] * (1 - p) + out * 40 * (i % 2 ? 1 : -1), s: (0.55 + 0.45 * p) * beat * (1 - 0.5 * out), o: clamp(lt / 0.08) })
+    } else {
+      // the last rush: the four skills fly in from beyond the corners and are pulled into the middle with everything else
+      const u = seg(t, K5.wind, K5.boom - K5.wind - 0.05), e = easeInOut(u)
+      const on = u < 1
+      show(el, on, 'flex')
+      if (!on) return
+      put(el, { x: lerp(c.x - 145 + sideX * 900, 540 - 145, e), y: lerp(c.y - 140 + sideY * 800, 960 - 140, e), r: c.r + 360 * e * (i % 2 ? 1 : -1), s: lerp(0.9, 0.12, e), o: clamp((t - K5.wind) / 0.08) })
+    }
+  })
+}
+cue(K3.slide + 0.55, 'thud'); punch(K3.slide + 0.9, { ring: false, shake: 14 })
+K3.cards.forEach((t, i) => { cue(t + 0.3, 'card', { i }); punch(t + 0.3, { ring: false, shake: 6 }); moving(t - 0.02, t + 0.62, 6) })
+cue(K3.out, 'whoosh')
+
+// ── Scene 4: the site, screen after screen, and the tests underneath ──
+const chip = $('chip')
+function updateChip(t) {
+  let idx = -1
+  K4.item.forEach((a, i) => { if (t >= a) idx = i })
+  const on = idx >= 0 && t < K5.suck + 0.9
+  show(chip, on)
+  if (!on) return
+  chip.textContent = CHIPS[idx]
+  const lt = t - K4.item[idx] - 0.12, e = easeBack(lt / 0.35, 2.2)
+  put(chip, { x: 56, y: idx === 2 || idx === 3 ? 452 : 618, r: -5, s: 0.4 + 0.6 * e, o: clamp(lt / 0.06) })
+}
+const pills = [...document.querySelectorAll('#cw-pills .pl')]
+function updatePills(t) {
+  pills.forEach((p, i) => {
+    const t0 = K4.pills[i], lt = t - t0, on = lt >= 0 && t < K5.suck + 0.9
+    p.style.visibility = on ? 'visible' : 'hidden'
+    if (!on) return
+    const e = easeBack(lt / 0.32, 2.4)
+    put(p, { y: (1 - e) * 70, s: 0.5 + 0.5 * e, o: clamp(lt / 0.06) })
+  })
+}
+K4.item.forEach((a, i) => { if (i > 0) cue(a - 0.1, 'swish'); cue(a + 0.14, 'chip', { i }); moving(a - 0.03, a + 0.5, 8) })
+K4.pills.forEach((t, i) => cue(t, 'tick', { i }))
+cue(K4.tap, 'tap'); cue(K4.tap + 0.15, 'correct')
+cue(K4.item[3] + 0.4, 'confetti'); confetti(K4.item[3] + 0.4, 540, 900, 16, ['#58CC02', '#FFC800', '#1CB0F6', '#FF6B6B'], { speed: 800, lift: 300 })
+moving(K4.item[2] - 0.08, K4.item[2] + 0.55, 8); moving(K4.item[4] - 0.08, K4.item[4] + 0.6, 8)
+
+// ── Scene 5: everything is pulled into the middle, the brand colours open out from there, and the words arrive ──
+function collapse(id, cx, cy, t, push) {
+  const el = $(id), p = seg(t, K5.suck, 0.85), e = easeIn(p)
+  el.style.transformOrigin = `${cx}px ${cy}px`
+  // for a moment before it goes the whole thing trembles
+  const wind = seg(t, K5.wind, K5.suck - K5.wind) * (1 - seg(t, K5.suck, 0.05))
+  const sx = Math.sin(t * 120) * 6 * wind, sy = Math.cos(t * 100) * 5 * wind
+  put(el, { x: (540 - cx) * e + sx, y: (960 - cy) * e + sy, r: 220 * e, s: (1 - 0.97 * e) * push, o: p >= 1 ? 0 : 1 })
+}
+function updateCollapse(t) {
+  const on = t < K5.suck + 0.9
+  ;['cw-dev', 'cw-cards', 'cw-chip', 'cw-pills'].forEach(id => show($(id), on))
+  if (!on) return
+  // in scene 3 the laptop and the cards drift towards the viewer together
+  const push = 1 + 0.045 * easeInOut(seg(t, K3.slide + 1.0, 6.8)) * (1 - easeInOut(seg(t, T.s4 - 0.3, 0.6)))
+  collapse('cw-dev', 540, 1100, t, push); collapse('cw-cards', 540, 1100, t, push); collapse('cw-chip', 260, 700, t, 1); collapse('cw-pills', 540, 1580, t, 1)
+}
+const tyEls = TYPE.map(o => $(o.id))
+const w3 = [0, 1, 2].map(i => $('w' + i))
+$('fine').textContent = 'Independent study tool.'
+function updateBrand(t) {
+  // the opening disc: it grows from the middle and is the brand's deep blue
+  const ir = $('iris'), r = 1500 * easeIn(seg(t, K5.iris, K5.boom - K5.iris))
+  ir.style.clipPath = `circle(${r.toFixed(1)}px at 540px 960px)`
+  const on = t >= K5.iris
+  show(ir, on)
+  if (!on) return
+  put($('rays'), { r: (t - K5.boom) * 7, s: 0.6 + 0.4 * easeOut(seg(t, K5.boom, 0.9)), o: easeOut(seg(t, K5.boom, 0.5)) })
+  put($('arc1'), { y: 160 * (1 - easeOut(seg(t, K5.boom, 0.9))), o: 0.95 * easeOut(seg(t, K5.boom, 0.5)) })
+  put($('arc2'), { r: 180, y: -160 * (1 - easeOut(seg(t, K5.boom, 0.9))), o: 0.95 * easeOut(seg(t, K5.boom, 0.5)) })
+  // YOUR ENGLISH. YOUR NEXT LEVEL.: four lines, each one slams in on the beat, and they go together
+  tyEls.forEach((el, i) => {
+    const lt = t - K5.type[i]
+    const out = t >= K5.typeOut ? seg(t, K5.typeOut, 0.28) : 0
+    const vis = lt >= 0 && out < 1
+    el.style.visibility = vis ? 'visible' : 'hidden'
+    if (!vis) return
+    const sp = spring(lt, 12, 17), sq = 0.1, side = i % 2 ? 1 : -1
+    put(el, { x: shk(lt, 10) + side * 1400 * easeIn(out), y: shkY(lt, 10), s: 1 + 0.7 * sp, sx: 1 + sq * sp, sy: 1 - sq * sp, r: side * 5 * (1 - easeOut(lt / 0.3)) + side * 22 * easeIn(out), o: 1 })
+  })
+  // Prepare. Practise. Progress., said one after the other, then the address
+  w3.forEach((el, i) => {
+    const lt = t - K5.words[i]
+    el.style.visibility = lt >= 0 ? 'visible' : 'hidden'
+    if (lt < 0) return
+    const sp = spring(lt, 12, 17)
+    put(el, { x: shk(lt, 8), y: shkY(lt, 8), s: 1 + 0.55 * sp, sx: 1 + 0.08 * sp, sy: 1 - 0.08 * sp, r: (i - 1) * 2.2 * (1 - easeOut(lt / 0.3)), o: 1 })
+  })
+  const cta = $('cta'), lt = t - K5.cta
+  cta.style.visibility = lt >= 0 ? 'visible' : 'hidden'
+  cta.style.marginLeft = -(cta.offsetWidth / 2) + 'px'
+  put(cta, { x: 540, y: 1372 + (1 - easeBack(lt / 0.4, 2.0)) * 120, s: 0.6 + 0.4 * easeBack(lt / 0.4, 2.0), o: clamp(lt / 0.08) })
+  $('fine').style.opacity = clamp((t - K5.fine) / 0.3)
+}
+cue(K5.wind, 'riser', { dur: K5.suck - K5.wind })
+cue(K5.suck, 'suck'); moving(K5.suck - 0.05, K5.boom + 0.1, 10)
+cue(K5.boom, 'boom'); punch(K5.boom, { r: 1100, c: '#ffffff', flash: 0.8, fd: 0.25, shake: 30 }); punch(K5.boom + 0.08, { r: 760, c: '#9BF03A', w: 18 })
+confetti(K5.boom, 540, 960, 30, ['#58CC02', '#9BF03A', '#FFC800', '#1CB0F6', '#ffffff', '#FF6B6B'], { speed: 1500, lift: 200 })
+cue(K5.boom + 0.02, 'confetti')
+K5.type.forEach((t, i) => { cue(t, 'type', { i }); punch(t, { ring: false, shake: 12 + 2 * i }); moving(t - 0.03, t + 0.32, 6) })
+cue(K5.typeOut, 'whoosh'); moving(K5.typeOut - 0.02, K5.typeOut + 0.4, 6)
+cue(K5.back, 'logo'); punch(K5.back, { y: 530, r: 720, c: '#9BF03A', shake: 12 }); moving(K5.back - 0.02, K5.back + 0.4, 6)
+K5.words.forEach((t, i) => { cue(t, 'tag', { i }); punch(t, { ring: false, shake: 10 }); moving(t - 0.02, t + 0.3, 6) })
+cue(K5.cta - 0.02, 'swish'); cue(K5.cta, 'ding')
+sparkle(K2.morph + 0.2, 240, 760, 1, '#FFC800', 0.9); sparkle(K2.morph + 0.3, 850, 830, 0.8, '#1CB0F6', 0.8); sparkle(K2.morph + 0.4, 800, 1300, 1.1, '#58CC02', 0.9); sparkle(K2.morph + 0.5, 250, 1280, 0.7, '#FF6B6B', 0.8)
+sparkle(K5.boom + 0.3, 200, 640, 1.2, '#ffffff', 0.9); sparkle(K5.boom + 0.4, 880, 700, 1.0, '#9BF03A', 0.9); sparkle(K5.boom + 0.5, 850, 1240, 1.2, '#ffffff', 0.9); sparkle(K5.boom + 0.6, 230, 1230, 0.9, '#FFC800', 0.9)
+sparkle(K5.back + 0.3, 200, 330, 1.1, '#ffffff', 0.9); sparkle(K5.back + 0.42, 890, 350, 1.0, '#9BF03A', 0.9); sparkle(K5.back + 0.55, 870, 720, 0.9, '#ffffff', 0.9); sparkle(K5.back + 0.66, 200, 700, 1.0, '#FFC800', 0.9)
+
+// the marks the music follows (the sound builder, audio/platform.py, reads them by name)
+cue(0.0, 'mark', { name: 'open' }); cue(FILL.from, 'mark', { name: 'fill' }); cue(4.0, 'mark', { name: 'rush' }); cue(T.s2, 'mark', { name: 'question' })
+cue(8.0, 'mark', { name: 'build' }); cue(K2.morph, 'mark', { name: 'turn' }); cue(T.s3, 'mark', { name: 'drop' }); cue(T.s4, 'mark', { name: 'tour' })
+cue(K5.wind, 'mark', { name: 'rise' }); cue(K5.boom, 'mark', { name: 'boom' }); cue(K5.type[0], 'mark', { name: 'words' }); cue(K5.back, 'mark', { name: 'finish' })
+cue(K5.cta, 'mark', { name: 'ring' })
+
+// The voice-over: each line starts on its cue
+Object.keys(VO).forEach(k => cue(VO[k], 'vo', { line: k }))
+cue(DURATION, 'end')
+CUES.sort((a, b) => a.t - b.t)
+
+// ── The effects layer: rings, confetti, sparkles, flash ──
+const ringPool = [], shardPool = [], sparkPool = [], sparkSvg = '<svg viewBox="0 0 24 24"><path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0 Z" fill="currentColor"/></svg>'
+for (let i = 0; i < 10; i++) { const d = document.createElement('div'); d.className = 'ring'; $('rings').appendChild(d); ringPool.push(d) }
+for (let i = 0; i < 96; i++) { const d = document.createElement('div'); d.className = 'shard'; $('shards').appendChild(d); shardPool.push(d) }
+for (let i = 0; i < 16; i++) { const d = document.createElement('div'); d.className = 'spark'; d.innerHTML = sparkSvg; $('sparks').appendChild(d); sparkPool.push(d) }
+function updateFx(t) {
+  let n = 0
+  for (const b of BURSTS) {
+    const lt = t - b.t
+    if (lt < 0 || lt > 0.55 || n >= ringPool.length) continue
+    const d = ringPool[n++], p = easeOut(lt / 0.55), r = b.r * (0.25 + 0.95 * p)
+    d.style.display = 'block'
+    d.style.left = (b.x - r) + 'px'; d.style.top = (b.y - r) + 'px'; d.style.width = d.style.height = (2 * r) + 'px'
+    d.style.borderWidth = Math.max(2, b.w * (1 - p)) + 'px'; d.style.borderColor = b.c; d.style.opacity = 0.8 * (1 - p)
+  }
+  for (; n < ringPool.length; n++) ringPool[n].style.display = 'none'
+  let f = 0, fc = '#fff'
+  for (const x of FLASHES) { const lt = t - x.t; if (lt >= 0 && lt < x.d) { const v = x.peak * Math.pow(1 - lt / x.d, 2); if (v > f) { f = v; fc = x.c } } }
+  $('flash').style.opacity = f; $('flash').style.background = fc
+  // confetti
+  let m = 0
+  for (const s of SHARDS) {
+    const lt = t - s.t
+    if (lt < 0 || lt > s.life || m >= shardPool.length) continue
+    const d = shardPool[m++], x = s.x + s.vx * lt, y = s.y + s.vy * lt + 0.5 * s.g * lt * lt
+    d.style.display = 'block'; d.style.width = s.w + 'px'; d.style.height = (s.h || s.w) + 'px'; d.style.background = s.c
+    d.style.borderRadius = s.h ? '6px' : '50%'; d.style.marginLeft = -s.w / 2 + 'px'; d.style.marginTop = -(s.h || s.w) / 2 + 'px'
+    d.style.opacity = 1 - easeIn(lt / s.life)
+    d.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${(s.r + s.vr * lt).toFixed(1)}deg)`
+  }
+  for (; m < shardPool.length; m++) shardPool[m].style.display = 'none'
+  // sparkles
+  let k = 0
+  for (const s of SPARKS) {
+    const lt = t - s.t
+    if (lt < 0 || lt > s.d || k >= sparkPool.length) continue
+    const d = sparkPool[k++], p = lt / s.d, sc = s.s * Math.sin(Math.PI * p) * (1 + 0.15 * Math.sin(p * 12))
+    d.style.display = 'block'; d.style.color = s.c
+    d.style.transform = `translate(${s.x}px, ${s.y}px) rotate(${(p * 70).toFixed(1)}deg) scale(${(sc * 1.4).toFixed(3)})`
+  }
+  for (; k < sparkPool.length; k++) sparkPool[k].style.display = 'none'
+  let sx = 0, sy = 0
+  for (const s of SHAKES) { const lt = t - s.t; if (lt >= 0 && lt < 0.6) { sx += shk(lt, s.amp, 12); sy += shkY(lt, s.amp * 0.8, 12) } }
+  $('world').style.transform = `translate(${sx.toFixed(2)}px, ${sy.toFixed(2)}px) scale(${(1 + (Math.abs(sx) + Math.abs(sy)) / 620).toFixed(4)})`
+}
+
+window.seek = t => {
+  updateNames(t)
+  updateBlobs(t)
+  updateQ(t)
+  updateLaptop(t)
+  updatePhone(t)
+  updateCards(t)
+  updateChip(t)
+  updatePills(t)
+  updateCollapse(t)
+  updateBrand(t)
+  updateLogo(t)
+  updateFx(t)
+}
+window.ready = document.fonts.load('700 100px Fredoka').then(() => document.fonts.ready).then(fitAll).then(() => { window.seek(0) })
+window.VIDEO = { duration: DURATION, fps: FPS, cues: CUES, motion: MOTION }
+</script>
+</body>
+</html>

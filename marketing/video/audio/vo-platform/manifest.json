@@ -1,0 +1,436 @@
+{
+  "hook": {
+    "say": "Different tests. Different goals. One important skill.",
+    "text": "Different tests. Different goals. One important skill.",
+    "voice": "af_heart",
+    "speed": 0.95,
+    "seconds": 3.264,
+    "words": [
+      {
+        "w": "different",
+        "start": 0.0,
+        "end": 0.44
+      },
+      {
+        "w": "tests",
+        "start": 0.44,
+        "end": 0.84
+      },
+      {
+        "w": "different",
+        "start": 1.26,
+        "end": 1.4
+      },
+      {
+        "w": "goals",
+        "start": 1.4,
+        "end": 1.76
+      },
+      {
+        "w": "one",
+        "start": 2.26,
+        "end": 2.4
+      },
+      {
+        "w": "important",
+        "start": 2.4,
+        "end": 2.8
+      },
+      {
+        "w": "skill",
+        "start": 2.8,
+        "end": 3.08
+      }
+    ]
+  },
+  "overwhelm": {
+    "say": "But preparing for your English language test doesn't have to feel overwhelming.",
+    "text": "But preparing for your English language test doesn't have to feel overwhelming.",
+    "voice": "af_heart",
+    "speed": 1.0,
+    "seconds": 4.16,
+    "words": [
+      {
+        "w": "but",
+        "start": 0.0,
+        "end": 0.24
+      },
+      {
+        "w": "preparing",
+        "start": 0.24,
+        "end": 0.58
+      },
+      {
+        "w": "for",
+        "start": 0.58,
+        "end": 0.94
+      },
+      {
+        "w": "your",
+        "start": 0.94,
+        "end": 1.16
+      },
+      {
+        "w": "english",
+        "start": 1.16,
+        "end": 1.4
+      },
+      {
+        "w": "language",
+        "start": 1.4,
+        "end": 1.8
+      },
+      {
+        "w": "test",
+        "start": 1.8,
+        "end": 2.34
+      },
+      {
+        "w": "doesn't",
+        "start": 2.34,
+        "end": 2.82
+      },
+      {
+        "w": "have",
+        "start": 2.82,
+        "end": 3.08
+      },
+      {
+        "w": "to",
+        "start": 3.08,
+        "end": 3.22
+      },
+      {
+        "w": "feel",
+        "start": 3.22,
+        "end": 3.48
+      },
+      {
+        "w": "overwhelming",
+        "start": 3.48,
+        "end": 3.94
+      }
+    ]
+  },
+  "meet": {
+    "say": "Meet ELLTPULSE. Your online destination for English language test preparation, practice and learning.",
+    "text": "Meet E L L T Pulse. Your online destination for English language test preparation, practice and learning.",
+    "voice": "af_heart",
+    "speed": 0.97,
+    "seconds": 7.317,
+    "words": [
+      {
+        "w": "meet",
+        "start": 0.0,
+        "end": 0.52
+      },
+      {
+        "w": "e",
+        "start": 0.52,
+        "end": 0.82
+      },
+      {
+        "w": "-l",
+        "start": 0.82,
+        "end": 1.14
+      },
+      {
+        "w": "-l",
+        "start": 1.14,
+        "end": 1.46
+      },
+      {
+        "w": "-t",
+        "start": 1.46,
+        "end": 1.66
+      },
+      {
+        "w": "-pulse",
+        "start": 1.66,
+        "end": 2.1
+      },
+      {
+        "w": "your",
+        "start": 2.64,
+        "end": 2.8
+      },
+      {
+        "w": "online",
+        "start": 2.8,
+        "end": 3.16
+      },
+      {
+        "w": "destination",
+        "start": 3.16,
+        "end": 3.7
+      },
+      {
+        "w": "for",
+        "start": 3.7,
+        "end": 4.12
+      },
+      {
+        "w": "english",
+        "start": 4.12,
+        "end": 4.4
+      },
+      {
+        "w": "language",
+        "start": 4.4,
+        "end": 4.8
+      },
+      {
+        "w": "test",
+        "start": 4.8,
+        "end": 5.14
+      },
+      {
+        "w": "preparation",
+        "start": 5.14,
+        "end": 5.78
+      },
+      {
+        "w": "practice",
+        "start": 6.34,
+        "end": 6.5
+      },
+      {
+        "w": "and",
+        "start": 6.5,
+        "end": 6.88
+      },
+      {
+        "w": "learning",
+        "start": 6.88,
+        "end": 7.14
+      }
+    ]
+  },
+  "explore": {
+    "say": "Explore different test preparation options, sharpen your English skills and build the confidence to take your next step.",
+    "text": "Explore different test preparation options, sharpen your English skills and build the confidence to take your next step.",
+    "voice": "af_heart",
+    "speed": 1.03,
+    "seconds": 6.464,
+    "words": [
+      {
+        "w": "explore",
+        "start": 0.0,
+        "end": 0.5
+      },
+      {
+        "w": "different",
+        "start": 0.5,
+        "end": 0.92
+      },
+      {
+        "w": "test",
+        "start": 0.92,
+        "end": 1.16
+      },
+      {
+        "w": "preparation",
+        "start": 1.16,
+        "end": 1.6
+      },
+      {
+        "w": "options",
+        "start": 1.6,
+        "end": 2.28
+      },
+      {
+        "w": "sharpen",
+        "start": 2.72,
+        "end": 2.94
+      },
+      {
+        "w": "your",
+        "start": 2.94,
+        "end": 3.2
+      },
+      {
+        "w": "english",
+        "start": 3.2,
+        "end": 3.48
+      },
+      {
+        "w": "skills",
+        "start": 3.48,
+        "end": 3.9
+      },
+      {
+        "w": "and",
+        "start": 4.26,
+        "end": 4.38
+      },
+      {
+        "w": "build",
+        "start": 4.38,
+        "end": 4.58
+      },
+      {
+        "w": "the",
+        "start": 4.58,
+        "end": 5.02
+      },
+      {
+        "w": "confidence",
+        "start": 5.02,
+        "end": 5.08
+      },
+      {
+        "w": "to",
+        "start": 5.08,
+        "end": 5.44
+      },
+      {
+        "w": "take",
+        "start": 5.44,
+        "end": 5.7
+      },
+      {
+        "w": "your",
+        "start": 5.7,
+        "end": 5.84
+      },
+      {
+        "w": "next",
+        "start": 5.84,
+        "end": 6.16
+      },
+      {
+        "w": "step",
+        "start": 6.16,
+        "end": 6.38
+      }
+    ]
+  },
+  "start": {
+    "say": "Whatever your English language test, start your journey with ELLTPULSE.",
+    "text": "Whatever your English language test, start your journey with E L L T Pulse.",
+    "voice": "af_heart",
+    "speed": 1.1,
+    "seconds": 4.117,
+    "words": [
+      {
+        "w": "whatever",
+        "start": 0.0,
+        "end": 0.34
+      },
+      {
+        "w": "your",
+        "start": 0.34,
+        "end": 0.6
+      },
+      {
+        "w": "english",
+        "start": 0.6,
+        "end": 0.84
+      },
+      {
+        "w": "language",
+        "start": 0.84,
+        "end": 1.18
+      },
+      {
+        "w": "test",
+        "start": 1.18,
+        "end": 1.58
+      },
+      {
+        "w": "start",
+        "start": 1.88,
+        "end": 2.04
+      },
+      {
+        "w": "your",
+        "start": 2.04,
+        "end": 2.28
+      },
+      {
+        "w": "journey",
+        "start": 2.28,
+        "end": 2.5
+      },
+      {
+        "w": "with",
+        "start": 2.5,
+        "end": 2.92
+      },
+      {
+        "w": "e",
+        "start": 2.92,
+        "end": 3.1
+      },
+      {
+        "w": "-l",
+        "start": 3.1,
+        "end": 3.38
+      },
+      {
+        "w": "-l",
+        "start": 3.38,
+        "end": 3.56
+      },
+      {
+        "w": "-t",
+        "start": 3.56,
+        "end": 3.76
+      },
+      {
+        "w": "-pulse",
+        "start": 3.76,
+        "end": 4.04
+      }
+    ]
+  },
+  "tag": {
+    "say": "ELLTPULSE. Prepare. Practise. Progress.",
+    "text": "E L L T Pulse. Prepare. Practise. Progress.",
+    "voice": "af_heart",
+    "speed": 1.08,
+    "seconds": 3.2,
+    "words": [
+      {
+        "w": "e",
+        "start": 0.0,
+        "end": 0.28
+      },
+      {
+        "w": "-l",
+        "start": 0.28,
+        "end": 0.58
+      },
+      {
+        "w": "-l",
+        "start": 0.58,
+        "end": 0.76
+      },
+      {
+        "w": "-t",
+        "start": 0.76,
+        "end": 0.9
+      },
+      {
+        "w": "-pulse",
+        "start": 0.9,
+        "end": 1.44
+      },
+      {
+        "w": "prepare",
+        "start": 1.6,
+        "end": 1.9
+      },
+      {
+        "w": "practice",
+        "start": 1.9,
+        "end": 2.48
+      },
+      {
+        "w": "progress",
+        "start": 2.48,
+        "end": 2.98
+      }
+    ]
+  }
+}
